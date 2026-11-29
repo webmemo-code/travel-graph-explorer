@@ -23,6 +23,8 @@ import { haloTexture, makeEmblem, makePortrait } from './portrait';
 import { DOME_R, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topicsOverHotspots, type Headquarters } from '../data/globe';
 import { WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyStats, topicWheelLayout, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
+import { buildHub } from './hub';
+import { SERVED_KEYS, type Served } from '../hud/derive';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
 import type { Atlas } from '../data/atlas';
 import { CLASS_COLORS, GHOST_COLOR, ancestorOfType, entityColor, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor, type PlaceTree, type Vec3 } from '../data/model';
@@ -254,6 +256,8 @@ export class GraphScene {
   private wheelFx: WheelFx | null = null;
   /** What the wheel names at the camera's distance (#88). */
   private lod: WheelLod = 'inside';
+  /** Five outputs served, around the authors at the wheel's centre (#88). */
+  private hub = buildHub();
   /** Two lights (#88): who arrived last colours the globe. */
   private visitor = new VisitorLight();
   private rim = rimGlow(DOME_R, '#FF9000');
@@ -547,7 +551,7 @@ export class GraphScene {
     add(sectors.flatMap((s) => radial(s.from - 0.03, WHEEL_R0, R)), 0.55);
     // V2 (#88): fog sectors, rim band, dashed ring and one rim tick per tagged place.
     this.wheelFx = buildWheelFx(sectors, familyStats(this.graph, sectors), WHEEL_R0, R, this.globeDetail);
-    this.wheel.add(this.wheelFx.group);
+    this.wheel.add(this.wheelFx.group, this.hub.group);
     for (const s of sectors) {
       this.labels.set(`wheel:${s.name}`, s.name.toUpperCase(), { ...wheelPoint(s.mid, WHEEL_R + 4), y: 0.6 }, 2500, { px: 12, color: '#BDBDBD', views: ['graph'], nudge: true, pivot: WHEEL_CENTRE });
     }
@@ -587,6 +591,20 @@ export class GraphScene {
       if (c instanceof THREE.LineSegments) (c.material as THREE.LineBasicMaterial).color.copy(this.wheelColors.reader).lerp(this.wheelColors.agent, m);
     });
     this.wheelFx?.set(m, this.reduced.matches ? 0 : this.clock.getElapsedTime());
+    this.hub.tick(this.camera, m, this.clock.getElapsedTime(), this.reduced.matches);
+    for (const k of SERVED_KEYS) {
+      const at = this.hub.labelAt(k);
+      if (at) this.labels.move(`hub:${k}`, at);
+    }
+  }
+
+  /** What was served in the live window for the blog filter `scope` (null: Live off); the hub rises and flushes with it. */
+  setServed(served: Served | null, scope?: string) {
+    this.hub.setServed(served, this.clock.getElapsedTime(), scope);
+    for (const k of SERVED_KEYS) {
+      const at = this.hub.labelAt(k);
+      this.labels.set(`hub:${k}`, served && at ? `${k} · ${served[k]}` : null, at ?? { x: 0, y: 0, z: 0 }, 2300, { px: 11, color: '#BDBDBD', views: ['graph'] });
+    }
   }
 
   setLive(data: LiveBySite | null) {
