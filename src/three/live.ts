@@ -529,7 +529,9 @@ export class LiveLayer {
   }
 
   /** Hover, beams and pulses; call every frame. `eye` is the camera: pins show only outside the dome, on its near side. */
-  tick(t: number, eye: THREE.Vector3) {
+  /** `still` (reduced motion) freezes the halo grain; the halos themselves stay. */
+  tick(t: number, eye: THREE.Vector3, still = false) {
+    const grain = still ? 0 : t;
     this.tickProxy(t);
     const outside = eye.length() > DOME_R;
     this.pinGroup.visible = outside;
@@ -549,7 +551,7 @@ export class LiveLayer {
     }
     // Dashes flow toward the article. Each arc has its own uniform; they share one clock.
     for (const arc of this.arcs) (arc.userData.shift as { value: number }).value = -t * 3;
-    for (const h of this.halos) h.material.uniforms.uTime.value = t;
+    for (const h of this.halos) h.material.uniforms.uTime.value = grain;
     for (const s of this.sats.values()) {
       s.mesh.position.copy(s.anchor).multiplyScalar(1 + 0.012 * Math.sin(t * 1.3 + s.phase)); // a gentle hover
       s.mesh.rotation.set(t * 0.7, t * 1.1, 0);
@@ -576,7 +578,7 @@ export class LiveLayer {
         if (!glow) return;
         placeBeam(glow, s.mesh.position, g.at, 0.45);
         glow.material.uniforms.uA.value = 0.22 + 0.33 * g.fresh;
-        glow.material.uniforms.uTime.value = t;
+        glow.material.uniforms.uTime.value = grain;
       });
     }
   }

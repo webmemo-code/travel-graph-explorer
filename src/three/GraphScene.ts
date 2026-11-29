@@ -1723,7 +1723,7 @@ export class GraphScene {
       this.system.animate(t, key, this.reduced.matches);
     }
     this.checkProxy();
-    if (this.live.group.visible) this.live.tick(t, this.camera.position);
+    if (this.live.group.visible) this.live.tick(t, this.camera.position, this.reduced.matches);
     const fade = this.articles.group.visible ? this.articles.update(this.camera) : null;
     this.spotlight(t);
     if (t - this.lastLabels > LABEL_EVERY) {
