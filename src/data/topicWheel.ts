@@ -94,3 +94,20 @@ export function familyStats(graph: Graph, sectors: WheelSector[]): { share: numb
     return { share: s.share ?? 0, places };
   });
 }
+
+/** How much the wheel names, by camera distance from its centre (#88). */
+export type WheelLod = 'far' | 'middle' | 'inside' | 'close';
+/** Beyond this many globe radii the wheel is only a shape. */
+export const LOD_FAR = 1.6;
+/** Nearer than this (world units) topics show their article counts. */
+export const LOD_CLOSE = 35;
+
+/**
+ * Far: no wheel labels. Middle (outside the globe): family names only. Inside:
+ * today's labels. Close: topics add their article count.
+ */
+export function wheelLod(distance: number, domeR: number): WheelLod {
+  if (distance > domeR * LOD_FAR) return 'far';
+  if (distance > domeR) return 'middle';
+  return distance < LOD_CLOSE ? 'close' : 'inside';
+}

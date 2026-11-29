@@ -21,7 +21,7 @@ import { buildArticleLayer, type ArticleLayer } from './articles';
 import type { AtlasIndex } from './dome';
 import { haloTexture, makeEmblem, makePortrait } from './portrait';
 import { DOME_R, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topicsOverHotspots, type Headquarters } from '../data/globe';
-import { WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyStats, topicWheelLayout, wheelPoint, type WheelSector } from '../data/topicWheel';
+import { WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyStats, topicWheelLayout, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
 import type { Atlas } from '../data/atlas';
@@ -252,6 +252,8 @@ export class GraphScene {
   private links = new THREE.Group();
   private wheel = new THREE.Group();
   private wheelFx: WheelFx | null = null;
+  /** What the wheel names at the camera's distance (#88). */
+  private lod: WheelLod = 'inside';
   /** Two lights (#88): who arrived last colours the globe. */
   private visitor = new VisitorLight();
   private rim = rimGlow(DOME_R, '#FF9000');
@@ -547,7 +549,7 @@ export class GraphScene {
     this.wheelFx = buildWheelFx(sectors, familyStats(this.graph, sectors), WHEEL_R0, R, this.globeDetail);
     this.wheel.add(this.wheelFx.group);
     for (const s of sectors) {
-      this.labels.set(`wheel:${s.name}`, s.name.toUpperCase(), { ...wheelPoint(s.mid, WHEEL_R + 4), y: 0.6 }, 2500, { px: 12, color: '#BDBDBD', views: ['graph'] });
+      this.labels.set(`wheel:${s.name}`, s.name.toUpperCase(), { ...wheelPoint(s.mid, WHEEL_R + 4), y: 0.6 }, 2500, { px: 12, color: '#BDBDBD', views: ['graph'], nudge: true, pivot: WHEEL_CENTRE });
     }
   }
 
@@ -1068,10 +1070,12 @@ export class GraphScene {
       if (hl?.entities.has(node.key)) priority += 5000;
       if (node.key === this.selected) priority += 20000;
       const showMain = this.view !== 'system' && !(dim && !this.filter?.has(node.key)) && (present || this.filter?.has(node.key));
-      const text = labelFor(node, this.mode);
+      const onWheel = node.class === 'topics' && this.view === 'graph';
+      // Close to the wheel a topic also names its article count (#88).
+      const text = onWheel && this.lod === 'close' && s ? `${labelFor(node, this.mode)} · ${s.posts}` : labelFor(node, this.mode);
       // The selection, its neighbours and search hits always read, whatever their tier.
       const tier = hl?.entities.has(node.key) || this.filter?.has(node.key) ? 0 : tierOf(node);
-      this.labels.set(node.key, showMain ? text : null, this.anchor(v), priority, { px: node.key === this.selected ? 18 : 14, tier });
+      this.labels.set(node.key, showMain ? text : null, this.anchor(v), priority, { px: node.key === this.selected ? 18 : 14, tier, ...(onWheel ? { nudge: true, pivot: WHEEL_CENTRE } : {}) });
       v.labelled = !!showMain && !!text;
       v.labelPriority = priority;
     }
@@ -1781,11 +1785,17 @@ export class GraphScene {
     }
     this.controls.update(this.view === 'system' ? dt : undefined);
     const { clientWidth: w, clientHeight: h } = this.container;
-    // Labels anchor to the interior entity shells, not the geographic surface.
-    // Hide the entire label layer outside, including selections and live labels.
-    const outside = this.view === 'graph' && this.camera.position.length() > DOME_R;
-    this.labels.group.visible = !outside;
-    if (!outside) this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 });
+    // Labels anchor to the interior entity shells, not the geographic surface. Outside the
+    // globe only the wheel's family names read, and from far away none (#88).
+    const lod = this.view === 'graph' ? wheelLod(this.camera.position.length(), DOME_R) : 'inside';
+    if ((lod === 'close') !== (this.lod === 'close')) {
+      this.lod = lod;
+      this.applyStyle(); // topic labels gain or drop their counts
+    }
+    this.lod = lod;
+    this.labels.group.visible = lod !== 'far';
+    if (lod === 'middle') this.labels.update(this.camera, w, h, this.view, onlyFamilies, fade, 1);
+    else if (lod !== 'far') this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 });
     this.sky.position.copy(this.camera.position);
     this.bloom.composer.render();
     this.renderer.autoClear = false;
@@ -1827,6 +1837,10 @@ function scaleBox(b: Box, k: number) {
   b.mesh.scale.set(b.size * k, b.height * k, b.size * k);
   b.outline.scale.copy(b.mesh.scale).multiplyScalar(1.04);
 }
+
+const WHEEL_CENTRE: Vec3 = { x: 0, y: 0, z: 0 };
+/** From outside the globe only the wheel's family names read (#88). */
+const onlyFamilies = (key: string) => !key.startsWith('wheel:');
 
 /** The topic wheel's article scale: a flat disc whose bands fade in along a log10 scale (#27). */
 function articleDisc(r0: number, r1: number, max: number, detail: { value: number }): THREE.Mesh {
