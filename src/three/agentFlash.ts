@@ -35,6 +35,18 @@ export function envelope(s: number, reduced = false): number {
   return 1 - (1 - FLOOR) * smoothstep(0, FADE_S, s - FLICKER_S);
 }
 
+/**
+ * How pink a flash is at envelope value `e` (#88): fully pink at the peak, none
+ * at `floor`, so a topic settles into its tier colour; a border (floor
+ * BORDER_TINT_FLOOR) shows the operator's brand colour for the second half of its fade.
+ */
+export function touchTint(e: number, floor = FLOOR): number {
+  return Math.min(1, Math.max(0, (e - floor) / (1 - floor)));
+}
+
+/** Border envelope value below which a border shows its brand colour without pink. */
+export const BORDER_TINT_FLOOR = 0.5;
+
 /** A country border fades out over this many seconds, to nothing. */
 export const BORDER_FADE_S = 2;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BORDER_FADE_S, FADE_S, FLICKER_S, FLOOR, FlashQueue, MAX_ACTIVE, STAGGER_S, borderEnvelope, envelope, flashOnArrival, type FlashRow } from './agentFlash';
+import { BORDER_FADE_S, BORDER_TINT_FLOOR, FADE_S, FLICKER_S, FLOOR, FlashQueue, MAX_ACTIVE, STAGGER_S, borderEnvelope, envelope, flashOnArrival, touchTint, type FlashRow } from './agentFlash';
 
 describe('envelope (#80)', () => {
   it('flickers, then fades to the floor and stays there', () => {
@@ -15,6 +15,21 @@ describe('envelope (#80)', () => {
     const values = Array.from({ length: 20 }, (_, i) => envelope(i * 0.05, true));
     values.slice(1).forEach((v, i) => expect(v).toBeGreaterThanOrEqual(values[i]));
     expect(Math.max(...values)).toBeLessThanOrEqual(FLOOR + 1e-9);
+  });
+});
+
+describe('touchTint (#88)', () => {
+  it('is fully pink at the peak and gone at the floor', () => {
+    expect(touchTint(1)).toBe(1);
+    expect(touchTint(FLOOR)).toBe(0);
+    expect(touchTint(envelope(FLICKER_S + FADE_S))).toBeCloseTo(0, 6);
+    expect(touchTint((1 + FLOOR) / 2)).toBeCloseTo(0.5, 6);
+  });
+
+  it('lets a border show its brand colour for the second half of its fade', () => {
+    expect(touchTint(borderEnvelope(0), BORDER_TINT_FLOOR)).toBe(1);
+    expect(touchTint(borderEnvelope(BORDER_FADE_S / 2), BORDER_TINT_FLOOR)).toBeCloseTo(0, 6);
+    expect(touchTint(borderEnvelope(BORDER_FADE_S * 0.75), BORDER_TINT_FLOOR)).toBe(0);
   });
 });
 
