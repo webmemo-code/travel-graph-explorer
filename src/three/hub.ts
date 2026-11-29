@@ -100,6 +100,7 @@ void main() {
   float fade = 1.0 - smoothstep(0.0, 1.0, vUv.y);
   float edge = 0.4 + 0.6 * pow(vEdge, 1.3);
   vec3 col = mix(uColor, vec3(${AMBER.r.toFixed(3)}, ${AMBER.g.toFixed(3)}, ${AMBER.b.toFixed(3)}), 0.85 * uHot);
+  col *= 1.0 + 1.0 * uShare + 1.5 * uHot; // the busiest outputs and a fresh serve bloom
   gl_FragColor = vec4(col, uFade * min(1.0, (0.18 + 0.55 * uShare + 0.5 * uHot) * n * rib * fade * edge));
 }`;
 
