@@ -28,8 +28,9 @@ const cam = (p: [number, number, number], t: [number, number, number]): CameraKe
 // Stops without a camera get a canonical shot from GraphScene.tourShot.
 //
 // Coordinates: Switzerland sits straight ahead on -z, north up; the topic wheel
-// lies flat at y = 0 with the two authors on its hub; place shells run from
-// r 22 (continents) to r 52 (sights) toward the skin at r 60.
+// lies flat at y = 0 (r 28) with the two authors on its hub; place shells run
+// from r 22 (continents, lifted clear of the wheel) to r 52 (sights) toward the
+// skin at r 60.
 export const TOUR: TourStop[] = [
   {
     title: 'One globe, every article',
@@ -71,12 +72,12 @@ export const TOUR: TourStop[] = [
     select: 'topics/culinary-tourism',
     // From above the rim, the whole wheel and its towers at a glance; from the
     // Switzerland side (-z), where the inside stops before it look in from.
-    camera: cam([-14, 15, -33], [0, 1, 0]),
+    camera: cam([-22, 23, -51], [0, 1, 0]),
   },
   {
     title: 'Every theme starts with the two of us',
     text: 'At the centre of the wheel are the two authors who write both blogs. Every article is signed by one of us, with the same identity on both sites. Switch on Live visitors and five columns ring us: HTML, JSON-LD, EntityMap, llms.txt and OKF, each taller the more AI agents and readers retrieved it.',
-    // Above the rim, looking down at the faces in the hub (same side as the wheel shot).
+    // Over the wheel, looking down at the faces in the hub (same side as the wheel shot).
     camera: cam([-6, 7, -14], [0, 1.5, 0]),
   },
   {

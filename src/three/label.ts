@@ -116,6 +116,12 @@ export class Labels {
     this.items.set(key, { sprite, text, pos, priority, px: opts.px ?? 15, views: opts.views ?? [], always: !!opts.always, tier, nudge: !!opts.nudge, pivot: opts.pivot ?? null });
   }
 
+  /** Change a label's pixel height without redrawing it. */
+  resize(key: string, px: number) {
+    const item = this.items.get(key);
+    if (item) item.px = px;
+  }
+
   move(key: string, pos: Vec3) {
     const item = this.items.get(key);
     if (item) item.pos = pos;

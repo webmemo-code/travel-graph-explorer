@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { familyStats, topicWheelLayout, wheelLod } from './topicWheel';
+import { FAMILY_PX, WHEEL_FAR, familyPx, familyStats, topicWheelLayout, wheelFar, wheelLod } from './topicWheel';
 import type { Graph, GraphNode, GraphPost } from './types';
 
 // AI values in a snapshot are log weights in 0..1, never counts (types.ts).
@@ -50,5 +50,22 @@ describe('wheelLod (#88)', () => {
     expect(wheelLod(80, 60)).toBe('middle');
     expect(wheelLod(50, 60)).toBe('inside');
     expect(wheelLod(20, 60)).toBe('close');
+  });
+});
+
+describe('wheel from afar (#88)', () => {
+  it('rises from the globe edge to full strength WHEEL_FAR radii out', () => {
+    expect(wheelFar(50, 60)).toBe(0);
+    expect(wheelFar(60, 60)).toBe(0);
+    expect(wheelFar(60 * WHEEL_FAR, 60)).toBe(1);
+    expect(wheelFar(260, 60)).toBe(1);
+    const mid = wheelFar(60 * (1 + WHEEL_FAR) / 2, 60);
+    expect(mid).toBeCloseTo(0.5, 6);
+  });
+
+  it('grows family names from the near to the far size', () => {
+    expect(familyPx(0)).toBe(FAMILY_PX[0]);
+    expect(familyPx(1)).toBe(FAMILY_PX[1]);
+    expect(familyPx(wheelFar(184, 60))).toBeGreaterThan(FAMILY_PX[0]);
   });
 });

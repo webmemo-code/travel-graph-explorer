@@ -9,9 +9,25 @@
 import type { Graph, GraphNode, GraphPost } from './types';
 import { ancestorOfType, placeTree, type PlaceTree, type Vec3 } from './model';
 import type { Footprint } from './footprint';
+import { WHEEL_R } from './topicWheel';
 
 export const DOME_R = 60;
 const SHELLS = [22, 32, 40, 47, 52];
+
+// Beyond the family labels at WHEEL_R + 4, with a little room.
+export const WHEEL_CLEAR_R = WHEEL_R + 6;
+export const WHEEL_CLEAR_Y = 6;
+
+/**
+ * Keep a place off the topic wheel's slab (#88: the wheel grew to read from afar, so
+ * continents near its y=0 plane would sit on it). Inside WHEEL_CLEAR_R horizontally and
+ * WHEEL_CLEAR_Y vertically, y is pushed out to +-WHEEL_CLEAR_Y (sign kept, 0 goes up);
+ * x and z stay, so the place may drift a little off its shell.
+ */
+export function clearWheel(v: Vec3): Vec3 {
+  if (Math.hypot(v.x, v.z) >= WHEEL_CLEAR_R || Math.abs(v.y) >= WHEEL_CLEAR_Y) return v;
+  return { x: v.x, y: v.y < 0 ? -WHEEL_CLEAR_Y : WHEEL_CLEAR_Y, z: v.z };
+}
 const FOCUS = { lat: 46.8, lon: 8.2 };
 
 type V = [number, number, number];
@@ -88,7 +104,7 @@ export function domeLayout(graph: Graph): Map<string, Vec3> {
   }
   for (const n of places) {
     const r = SHELLS[Math.min(n.depth, SHELLS.length - 1)];
-    pos.set(n.key, toVec(scale(dir.get(n.key)!, r)));
+    pos.set(n.key, clearWheel(toVec(scale(dir.get(n.key)!, r))));
   }
 
   // Topics are the sky, companies the floor; the two authors sit in the hole of
@@ -284,7 +300,7 @@ export function placesOverTiles(
     const s = sums.get(n.key);
     if (n.class !== 'places' || !s) continue;
     const r = SHELLS[Math.min(n.depth, SHELLS.length - 1)];
-    out.set(n.key, toVec(scale(norm(s), r)));
+    out.set(n.key, clearWheel(toVec(scale(norm(s), r))));
   }
   for (const n of graph.nodes) {
     const first = n.route?.[0];
