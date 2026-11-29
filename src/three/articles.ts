@@ -59,6 +59,8 @@ export interface ArticleLayer {
   update: (camera: THREE.Camera) => { from: number; far: number; band: number; detail: number };
   /** The same dots for the small globe in "How it works". */
   mini: () => THREE.Group;
+  /** Two lights (#88): 0 readers' light, 1 agents' light; land, article dots and country bars fade towards 1. */
+  setVisitorMix: (mix: number) => void;
 }
 
 const VERTEX = /* glsl */ `
@@ -105,6 +107,7 @@ void main() {
 }`;
 
 const FRAGMENT = `
+uniform float uDim;
 uniform float uFadeFrom;
 uniform float uFadeFar;
 varying vec4 vColor;
@@ -121,7 +124,7 @@ void main() {
   float k = smoothstep( uFadeFrom, uFadeFar, vFadeDepth ) * vFadeOn;
   vec4 c = vColor;
   c.rgb *= 1.0 - 0.7 * k;
-  c.a *= ( 1.0 - 0.4 * k ) * edge * smoothstep( -0.02, 0.06, vFacing ) * vLod;
+  c.a *= ( 1.0 - 0.4 * k ) * edge * smoothstep( -0.02, 0.06, vFacing ) * vLod * ( 1.0 - uDim );
   if ( c.a < 0.002 ) discard;
   gl_FragColor = c;
   #include <colorspace_fragment>
@@ -129,6 +132,9 @@ void main() {
 
 /** Shared per frame by every land level: L2 runs only with the camera outside the globe. */
 const lodOn = { value: 1 };
+/** Visitor light (#88): how far the land and the article dots fade in the agents' light. */
+const landDim = { value: 0 };
+const articleDim = { value: 0 };
 
 interface DotOpts {
   minPx: number;
@@ -137,6 +143,8 @@ interface DotOpts {
   refSize: number;
   /** Land level: its lattice spacing (world units) and place in the chain. Omitted for articles. */
   lod?: { spacing: number; first: boolean; last: boolean };
+  /** Shared alpha cut (0 none, 1 gone), driven by the visitor light (#88). */
+  dim?: { value: number };
 }
 
 function dotMaterial(o: DotOpts): THREE.ShaderMaterial {
@@ -155,6 +163,7 @@ function dotMaterial(o: DotOpts): THREE.ShaderMaterial {
       uR: { value: DOME_R },
       uFadeFrom: fadeRange.uFadeFrom,
       uFadeFar: fadeRange.uFadeFar,
+      uDim: o.dim ?? { value: 0 },
     },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -192,7 +201,7 @@ export function buildArticleLayer(graph: Graph, _pos: Map<string, Vec3>, nodes: 
 
   // ---------- article dots ----------
   const geometry = dotGeometry(posts.length);
-  const articleMat = dotMaterial({ minPx: 2.5, maxPx: ARTICLE_MAX_PX, refSize: ARTICLE_SIZE });
+  const articleMat = dotMaterial({ minPx: 2.5, maxPx: ARTICLE_MAX_PX, refSize: ARTICLE_SIZE, dim: articleDim });
   const points = track(new THREE.Points(geometry, articleMat));
   points.renderOrder = -1;
   const sizes = geometry.getAttribute('size') as THREE.BufferAttribute;
@@ -261,6 +270,7 @@ export function buildArticleLayer(graph: Graph, _pos: Map<string, Vec3>, nodes: 
       // geometry is installed (#71 review), so a close view during startup
       // keeps the coarse land instead of showing blank land.
       lod: { spacing: latticeSpacing(count, LAND_R), first: k === 0, last: true },
+      dim: landDim,
     });
     const pts = track(new THREE.Points(dotGeometry(0), mat));
     pts.renderOrder = -2;
@@ -315,8 +325,8 @@ export function buildArticleLayer(graph: Graph, _pos: Map<string, Vec3>, nodes: 
     counts.set(c, row);
   });
   const barMats: Record<SiteKey, THREE.MeshBasicMaterial> = {
-    travelmemo: new THREE.MeshBasicMaterial({ color: BAR_COLORS.travelmemo }),
-    reisememo: new THREE.MeshBasicMaterial({ color: BAR_COLORS.reisememo }),
+    travelmemo: new THREE.MeshBasicMaterial({ color: BAR_COLORS.travelmemo, transparent: true }),
+    reisememo: new THREE.MeshBasicMaterial({ color: BAR_COLORS.reisememo, transparent: true }),
   };
   const up = new THREE.Vector3(0, 1, 0);
   for (const node of nodes.values()) {
@@ -346,7 +356,17 @@ export function buildArticleLayer(graph: Graph, _pos: Map<string, Vec3>, nodes: 
   let miniGroup: THREE.Group | null = null;
   let miniLand: THREE.Points | null = null;
 
+  const setVisitorMix = (mix: number) => {
+    landDim.value = 0.8 * mix;
+    articleDim.value = 0.5 * mix;
+    for (const m of Object.values(barMats)) {
+      m.opacity = 1 - 0.9 * mix;
+      m.depthWrite = mix < 0.01; // a fading bar must not hide the wheel behind it
+    }
+  };
+
   return {
+    setVisitorMix,
     group,
     points,
     posts,
