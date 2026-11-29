@@ -37,6 +37,11 @@ export function hubSlots(served: Served): Record<(typeof SERVED_KEYS)[number], n
   return Object.fromEntries(order.map((k, i) => [k, SLOT[i]])) as Record<(typeof SERVED_KEYS)[number], number>;
 }
 
+/** Close up the walls would hang like curtains around the portraits: fade them out below FADE_FAR, gone at FADE_NEAR. */
+export const FADE_NEAR = 5;
+export const FADE_FAR = 13;
+export const hubFade = (distance: number) => THREE.MathUtils.smoothstep(distance, FADE_NEAR, FADE_FAR);
+
 const GAP = 0.08;
 const SPAN = (2 * Math.PI) / SERVED_KEYS.length;
 
@@ -79,7 +84,7 @@ void main() {
 }`;
 
 const FRAG = /* glsl */ `
-uniform vec3 uColor; uniform float uShare; uniform float uHot; uniform float uTime;
+uniform vec3 uColor; uniform float uShare; uniform float uHot; uniform float uTime; uniform float uFade;
 varying vec2 vUv; varying vec3 vP; varying float vEdge;
 float hs(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x) {
@@ -93,7 +98,7 @@ void main() {
   float fade = 1.0 - smoothstep(0.0, 1.0, vUv.y);
   float edge = 0.4 + 0.6 * pow(vEdge, 1.3);
   vec3 col = mix(uColor, vec3(${PINK.r.toFixed(3)}, ${PINK.g.toFixed(3)}, ${PINK.b.toFixed(3)}), 0.85 * uHot);
-  gl_FragColor = vec4(col, min(1.0, (0.18 + 0.55 * uShare + 0.5 * uHot) * n * rib * fade * edge));
+  gl_FragColor = vec4(col, uFade * min(1.0, (0.18 + 0.55 * uShare + 0.5 * uHot) * n * rib * fade * edge));
 }`;
 
 export interface Hub {
@@ -114,8 +119,10 @@ export function buildHub(): Hub {
   const group = new THREE.Group();
   group.visible = false;
   const time = { value: 0 };
+  /** Shared fade: the sectors step aside when the camera comes right up to the authors. */
+  const fade = { value: 1 };
   const sectors = SERVED_KEYS.map((key) => {
-    const uniforms = { uColor: { value: WARM.clone() }, uShare: { value: 0 }, uHot: { value: 0 }, uTime: time };
+    const uniforms = { uColor: { value: WARM.clone() }, uShare: { value: 0 }, uHot: { value: 0 }, uTime: time, uFade: fade };
     const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(sectorWalls(0), mat);
     mesh.renderOrder = 1;
@@ -157,6 +164,7 @@ export function buildHub(): Hub {
       // Slot 0 is local -z; turning by the camera's yaw puts it on the far side.
       group.rotation.y = Math.atan2(camera.position.x, camera.position.z);
       time.value = reduced ? 0 : now;
+      fade.value = hubFade(camera.position.length());
       for (const s of sectors) {
         s.uniforms.uColor.value.copy(WARM).lerp(BLUE, mix);
         const t = (now - s.hotAt) / (reduced ? 1.5 : HOT_S);

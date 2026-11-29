@@ -24,6 +24,7 @@ import { DOME_R, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topic
 import { WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyStats, topicWheelLayout, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { buildHub } from './hub';
+import { buildCouplingRing, couplingKind, couplingPoint, type CouplingKind } from './couplingRing';
 import { SERVED_KEYS, type Served } from '../hud/derive';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
 import type { Atlas } from '../data/atlas';
@@ -267,6 +268,11 @@ export class GraphScene {
   private fogColors = { reader: new THREE.Color('#101010'), agent: new THREE.Color('#0c1424') };
   private fogMix = -1;
   private focusLinks = new THREE.Group();
+  /** A selected portrait or emblem: its focus lines leave from coupling points on a ring, re-placed each frame (#88). */
+  private focusFrom: { b: Box; targets: { kind: CouplingKind; to: Vec3 }[] } | null = null;
+  private couplingRing = buildCouplingRing('#FF9000');
+  private focusCore: THREE.LineSegments | null = null;
+  private focusGlow: LineSegments2 | null = null;
   private hotLines = new THREE.Group();
   private hotMats: LineMaterial[] = [];
   /** Footprints per site mode, computed on first use. */
@@ -386,7 +392,7 @@ export class GraphScene {
     this.system.group.add(shell);
     this.system.labels.forEach((l, i) => this.labels.set(`sys-label:${i}`, l.text, l.pos, l.priority, { px: l.px, color: l.color, views: ['system'], always: true }));
     this.articles.group.add(this.ghost, this.ghostFocus, this.flashGroup, this.rim);
-    this.scene.add(this.articles.group, this.links, this.wheel, this.focusLinks, this.hotLines, this.system.group, this.live.group);
+    this.scene.add(this.articles.group, this.links, this.wheel, this.focusLinks, this.couplingRing.group, this.hotLines, this.system.group, this.live.group);
     this.labelScene.add(this.labels.group);
     this.showViewDecor();
     this.applyStyle();
@@ -1292,7 +1298,7 @@ export class GraphScene {
   }
 
   private refreshFocus() {
-    this.focusLinks.clear();
+    this.clearFocusLines();
     this.refreshGhostFocus();
     this.refreshHotLines();
     if (this.view !== 'graph' || !this.selected) return;
@@ -1307,25 +1313,78 @@ export class GraphScene {
         const b = this.views.get(k)?.base;
         if (b) segs.push(c.x, c.y, c.z, b.x, b.y, b.z);
       }
-    } else {
-      const v = this.views.get(this.selected);
-      if (!v) return; // a system tile
-      const a = v.base;
-      for (const [k] of cooccurring(postsFor(this.graph, this.mode), v.key, 12)) {
-        const b = this.views.get(k)?.base;
-        if (b) segs.push(a.x, a.y, a.z, b.x, b.y, b.z);
-      }
-      // ...and from the entity out to each of its articles on the skin (not for a topic: hundreds).
-      for (const p of v.node.class === 'topics' ? [] : postsFor(this.graph, this.mode)) {
-        if (!p.entities.includes(v.key)) continue;
-        const c = this.articles.at(postKey(p));
-        if (!c) continue;
-        segs.push(a.x, a.y, a.z, c.x, c.y, c.z);
-      }
+      this.drawFocusLines(segs);
+      return;
     }
+    const v = this.views.get(this.selected);
+    if (!v) return; // a system tile
+    const targets: { kind: CouplingKind; to: Vec3 }[] = [];
+    for (const [k] of cooccurring(postsFor(this.graph, this.mode), v.key, 12)) {
+      const b = this.views.get(k);
+      if (b) targets.push({ kind: couplingKind(b.node.class), to: b.base });
+    }
+    // ...and from the entity out to each of its articles on the skin (not for a topic: hundreds).
+    for (const p of v.node.class === 'topics' ? [] : postsFor(this.graph, this.mode)) {
+      if (!p.entities.includes(v.key)) continue;
+      const c = this.articles.at(postKey(p));
+      if (c) targets.push({ kind: 'articles', to: c });
+    }
+    if (v.face) {
+      // A face never anchors a line: each leaves from its kind's coupling point, placed per frame.
+      this.focusFrom = { b: v, targets };
+      this.drawFocusLines(new Array(targets.length * 6).fill(0));
+      this.layoutFocus();
+      return;
+    }
+    const a = v.base;
+    for (const t of targets) segs.push(a.x, a.y, a.z, t.to.x, t.to.y, t.to.z);
+    this.drawFocusLines(segs);
+  }
+
+  /** Focus lines as a thin core over a wide, faint glow, so they sit in the fog instead of cutting through it. */
+  private drawFocusLines(segs: number[]) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
-    this.focusLinks.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#FF9000', transparent: true, opacity: 0.55 })));
+    this.focusCore = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#FF9000', transparent: true, opacity: 0.5, depthWrite: false }));
+    // Normal blending, and fainter the more lines there are: hundreds meeting at one coupling point
+    // must not add up into a blown-out bloom.
+    const n = Math.max(1, segs.length / 6);
+    const glowMat = new LineMaterial({ color: 0xff9000, linewidth: 5, transparent: true, opacity: THREE.MathUtils.clamp(0.4 / Math.sqrt(n), 0.025, 0.12), depthWrite: false });
+    glowMat.resolution.set(this.container.clientWidth, this.container.clientHeight);
+    this.focusGlow = new LineSegments2(new LineSegmentsGeometry().setPositions(segs.length ? segs : [0, 0, 0, 0, 0, 0]), glowMat);
+    this.focusLinks.add(this.focusGlow, this.focusCore);
+  }
+
+  private clearFocusLines() {
+    this.focusCore?.geometry.dispose();
+    (this.focusCore?.material as THREE.Material | undefined)?.dispose();
+    this.focusGlow?.geometry.dispose();
+    this.focusGlow?.material.dispose();
+    this.focusCore = this.focusGlow = null;
+    this.focusFrom = null;
+    this.focusLinks.clear();
+    this.couplingRing.group.visible = false;
+  }
+
+  /** Per frame while a portrait is selected: move the ring and its lines' starts with the camera. */
+  private layoutFocus() {
+    const f = this.focusFrom;
+    if (!f || !f.b.face || !this.focusCore || !this.focusGlow) return;
+    const face = f.b.face;
+    const radius = (face.scale.y / 2) * 1.18;
+    const pos = this.focusCore.geometry.attributes.position as THREE.BufferAttribute;
+    const p = new THREE.Vector3();
+    const used = new Set<CouplingKind>();
+    f.targets.forEach((t, i) => {
+      couplingPoint(face.position, radius, t.kind, this.camera, p);
+      pos.setXYZ(2 * i, p.x, p.y, p.z);
+      pos.setXYZ(2 * i + 1, t.to.x, t.to.y, t.to.z);
+      used.add(t.kind);
+    });
+    pos.needsUpdate = true;
+    this.focusCore.geometry.computeBoundingSphere();
+    if (f.targets.length) this.focusGlow.geometry.setPositions(pos.array as Float32Array);
+    this.couplingRing.place(face.position, radius, this.camera, used);
   }
 
   // ---------- selection & camera ----------
@@ -1606,7 +1665,7 @@ export class GraphScene {
     // Reduced motion: the layout cuts with the camera instead of morphing.
     this.morph = { from, t0: performance.now(), ms: this.reduced.matches ? 1 : 2200 };
     this.showViewDecor();
-    this.focusLinks.clear();
+    this.clearFocusLines();
     this.applyStyle();
     if (fly) this.flyHome(2200, owner);
   }
@@ -1708,6 +1767,7 @@ export class GraphScene {
     this.renderer.setSize(w, h);
     this.bloom.updateSize(w, h);
     this.hotMats.forEach((m) => m.resolution.set(w, h));
+    this.focusGlow?.material.resolution.set(w, h);
     this.flashLines.forEach((fl) => fl.mat.resolution.set(w, h));
   };
 
@@ -1802,6 +1862,7 @@ export class GraphScene {
       }
     }
     this.controls.update(this.view === 'system' ? dt : undefined);
+    this.layoutFocus();
     const { clientWidth: w, clientHeight: h } = this.container;
     // Labels anchor to the interior entity shells, not the geographic surface. Outside the
     // globe only the wheel's family names read, and from far away none (#88).
