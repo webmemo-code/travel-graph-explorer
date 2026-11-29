@@ -254,6 +254,9 @@ export class GraphScene {
   private rim = rimGlow(DOME_R, '#FF9000');
   private rimColors = { reader: new THREE.Color('#FF9000'), agent: new THREE.Color(TIER_COLORS.training) };
   private wheelColors = { reader: new THREE.Color('#d4d4d4'), agent: new THREE.Color('#8FBEFF') };
+  /** Scene fog: the night, a touch of night lake in the agents' light. */
+  private fogColors = { reader: new THREE.Color('#101010'), agent: new THREE.Color('#0c1424') };
+  private fogMix = -1;
   private focusLinks = new THREE.Group();
   private hotLines = new THREE.Group();
   private hotMats: LineMaterial[] = [];
@@ -564,6 +567,12 @@ export class GraphScene {
     u.uColor.value.copy(this.rimColors.reader).lerp(this.rimColors.agent, m);
     u.uA.value = 0.32 + 0.14 * m; // blue reads darker than orange under additive blending
     this.articles.setVisitorMix(m);
+    // The fog layers over the canvas (App's .fog) read --visitor; write it only when it moves.
+    if (Math.abs(m - this.fogMix) > 0.002 || (m !== this.fogMix && (m === 0 || m === 1))) {
+      this.fogMix = m;
+      this.container.parentElement?.style.setProperty('--visitor', m.toFixed(3));
+      (this.scene.fog as THREE.FogExp2).color.copy(this.fogColors.reader).lerp(this.fogColors.agent, m);
+    }
     for (const c of this.wheel.children)
       if (c instanceof THREE.LineSegments) (c.material as THREE.LineBasicMaterial).color.copy(this.wheelColors.reader).lerp(this.wheelColors.agent, m);
   }
@@ -1714,7 +1723,7 @@ export class GraphScene {
       this.system.animate(t, key, this.reduced.matches);
     }
     this.checkProxy();
-    if (this.live.group.visible) this.live.tick(t, this.camera.position);
+    if (this.live.group.visible) this.live.tick(t, this.camera.position, this.reduced.matches);
     const fade = this.articles.group.visible ? this.articles.update(this.camera) : null;
     this.spotlight(t);
     if (t - this.lastLabels > LABEL_EVERY) {

@@ -48,6 +48,22 @@ button, input { font: inherit; color: inherit; }
 .app, .stage { position: fixed; inset: 0; }
 .stage canvas { display: block; cursor: grab; }
 
+/* Fog (#88): pointer-blind layers between the scene and the HUD. --visitor is
+   0 in the readers' light and 1 in the agents' light (set per frame by GraphScene). */
+.app { --visitor: 0; }
+.fog { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.fog i { position: absolute; inset: 0; }
+.fog .f-o { opacity: calc(1 - var(--visitor)); background: radial-gradient(60% 55% at 50% 50%, transparent 30%, rgba(255, 144, 0, 0.1) 100%); }
+.fog .f-b { opacity: var(--visitor);
+  background: radial-gradient(42% 38% at 80% 74%, rgba(214, 58, 118, 0.14), transparent 72%),
+    radial-gradient(60% 55% at 50% 50%, rgba(47, 125, 225, 0.16) 0%, transparent 40%, rgba(16, 32, 96, 0.6) 100%); }
+.fog .f-c { inset: -25%; opacity: 0.35; mix-blend-mode: screen; background-size: 640px 640px; animation: fog-drift 120s ease-in-out infinite alternate; /* drifts out and back: no jump at the loop */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.58 0 0 0 0 0.62 1.7 0 0 0 -0.72'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"); }
+.fog .f-g { opacity: 0.12; mix-blend-mode: screen; background-size: 180px 180px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 1 0 0 0 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+@keyframes fog-drift { to { transform: translate3d(14%, 5%, 0); } }
+@media (prefers-reduced-motion: reduce) { .fog .f-c { animation: none; } }
+
 .hud {
   position: absolute;
   background: var(--panel);
