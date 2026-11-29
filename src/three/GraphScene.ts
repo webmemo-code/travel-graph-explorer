@@ -20,7 +20,7 @@ import { CUBE_Y, GHOST_SHELL, MINI, buildSystem, miniGlobePositions } from './sy
 import { buildArticleLayer, type ArticleLayer } from './articles';
 import type { AtlasIndex } from './dome';
 import { haloTexture, makeEmblem, makePortrait } from './portrait';
-import { DOME_R, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topicsOverHotspots, type Headquarters } from '../data/globe';
+import { DOME_R, clearWheel, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topicsOverHotspots, type Headquarters } from '../data/globe';
 import { FAMILY_PX, WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyPx, familyStats, onWheel, topicWheelLayout, wheelFar, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { buildHub } from './hub';
@@ -217,6 +217,8 @@ export class GraphScene {
   private bloom: BloomComposerResult;
   private views = new Map<string, NodeView>();
   private layouts: Record<'graph' | 'system', Map<string, Vec3>>;
+  /** Places at their true geographic directions, before the boxes are lifted clear of the wheel. */
+  private geo = new Map<string, Vec3>();
   private articles: ArticleLayer;
   private postsByKey = new Map<string, GraphPost>();
   /** Whether the snapshot carries AI fetch weights; without them cylinders keep height = width. */
@@ -390,6 +392,9 @@ export class GraphScene {
     // Topics have no latitude: they sit on the wheel in the middle instead.
     const wheel = topicWheelLayout(graph);
     wheel.pos.forEach((p, k) => globe.set(k, p));
+    // Place boxes near the wheel's plane hang clear of it; their true directions stay in geo.
+    this.geo = geo;
+    for (const n of graph.nodes) if (n.class === 'places' && globe.has(n.key)) globe.set(n.key, clearWheel(globe.get(n.key)!));
     this.layouts = {
       graph: globe,
       system: miniGlobePositions(globe),
@@ -1258,6 +1263,9 @@ export class GraphScene {
   /** Labels.update budget: spotlight labels count towards the cap; overrides (hold) and non-entity labels never do. */
   private budgeted = (key: string) => this.view === 'graph' && (this.views.get(key)?.hold ?? 1) <= 0;
 
+  /** Labels.update hook outside the globe: the wheel's family names, and the selected entity's name (Codex on #105). */
+  private outsideHide = (key: string) => !key.startsWith('wheel:') && key !== this.selected;
+
   /** Labels.update hook: in the globe view an entity label shows only while it is in labelOn. */
   private hideLabel = (key: string) =>
     (this.view === 'graph' && this.views.has(key) && !this.labelOn.has(key)) || (key.startsWith('hub:') && this.hub.faded());
@@ -1746,7 +1754,8 @@ export class GraphScene {
 
   /** Viewport pixel of an entity's spot on the skin; null when hidden behind the globe or off screen. */
   screenPoint(key: string): { x: number; y: number } | null {
-    const base = this.views.get(key)?.base;
+    // A place's marker sits on the skin in its true direction, not above its lifted box.
+    const base = (this.nodes.get(key)?.class === 'places' ? this.geo.get(key) : undefined) ?? this.views.get(key)?.base;
     if (!base) return null;
     const p = new THREE.Vector3(base.x, base.y, base.z).normalize().multiplyScalar(DOME_R);
     const eye = this.camera.position;
@@ -1952,7 +1961,7 @@ export class GraphScene {
     if (lod === 'middle' || lod === 'far') {
       const px = familyPx(wheelFar(this.camera.position.length(), DOME_R));
       for (const k of this.familyKeys) this.labels.resize(k, px);
-      this.labels.update(this.camera, w, h, this.view, onlyFamilies, fade, 1, undefined, faces);
+      this.labels.update(this.camera, w, h, this.view, this.outsideHide, fade, 1, undefined, faces);
     } else {
       for (const k of this.familyKeys) this.labels.resize(k, FAMILY_PX[0]);
       this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 }, faces);
@@ -2002,7 +2011,6 @@ function scaleBox(b: Box, k: number) {
 
 const WHEEL_CENTRE: Vec3 = { x: 0, y: 0, z: 0 };
 /** From outside the globe only the wheel's family names read (#88). */
-const onlyFamilies = (key: string) => !key.startsWith('wheel:');
 
 /** The topic wheel's article scale: a flat disc whose bands fade in along a log10 scale (#27). */
 function articleDisc(r0: number, r1: number, max: number, detail: { value: number }): THREE.Mesh {
