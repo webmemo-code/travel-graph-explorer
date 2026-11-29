@@ -615,7 +615,6 @@ function Viewer({ graph }: { graph: Graph }) {
       <div className="fog" aria-hidden="true">
         <i className="f-o" />
         <i className="f-b" />
-        <i className="f-c" />
         <i className="f-g" />
       </div>
 
