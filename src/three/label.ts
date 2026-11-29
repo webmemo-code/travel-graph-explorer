@@ -166,7 +166,7 @@ export class Labels {
       const side = it.pivot ? this.sideOf(ax, it.pivot, camera, w) : 0;
       const x = side > 0 ? ax + SIDE_GAP : side < 0 ? ax - SIDE_GAP - wPx : ax - wPx / 2;
       const y = ((1 - this.ndc.y) / 2) * h - (side ? hPx / 2 : hPx + 6);
-      const rect = it.nudge && !it.always ? nudgeDown([x, y, x + wPx, y + hPx], placed) : ([x, y, x + wPx, y + hPx] as Rect);
+      const rect = it.nudge && !it.always ? nudgeDown([x, y, x + wPx, y + hPx], placed, w, h) : ([x, y, x + wPx, y + hPx] as Rect);
       const clash = !it.always && !!rect && hits(rect, placed);
       const counted = !it.always && !!budget?.counts(key);
       const over = counted && spent >= budget!.max;
@@ -192,12 +192,17 @@ type Rect = [number, number, number, number];
 
 const hits = (r: Rect, placed: Rect[]) => placed.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
 
-/** Step a box down below whatever it hits, up to NUDGES times; null when it still clashes. */
-export function nudgeDown(r: Rect, placed: Rect[]): Rect | null {
+/**
+ * Step a box down below whatever it hits, up to NUDGES times. Null when it
+ * still clashes, or when it does not fit inside the w x h viewport: an
+ * off-screen label must not take a place or a budget slot from one that reads.
+ */
+export function nudgeDown(r: Rect, placed: Rect[], w = Infinity, h = Infinity): Rect | null {
   let box: Rect = [...r];
+  const fits = (b: Rect) => b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= h;
   for (let n = 0; n <= NUDGES; n++) {
     const hit = placed.find((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]);
-    if (!hit) return box;
+    if (!hit) return fits(box) ? box : null;
     const dy = hit[3] + 1 - box[1];
     box = [box[0], box[1] + dy, box[2], box[3] + dy];
   }
