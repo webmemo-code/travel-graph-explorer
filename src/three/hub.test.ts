@@ -37,4 +37,30 @@ describe('projection hub (#88)', () => {
     expect(hub.group.visible).toBe(false);
     expect(hub.labelAt('HTML')).toBeNull();
   });
+
+  it('flushes on a rise within one blog filter, not on a change of filter', () => {
+    const hub = buildHub();
+    const cam = new THREE.PerspectiveCamera();
+    const hot = () => {
+      hub.tick(cam, 0, 10.1, false);
+      return (hub.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>).material.uniforms.uHot.value as number;
+    };
+    hub.setServed({ ...served, HTML: 10 }, 0, 'travelmemo');
+    hub.setServed({ ...served, HTML: 30 }, 10, 'both'); // Codex on #96: same feed, wider filter
+    expect(hot()).toBe(0);
+    hub.setServed({ ...served, HTML: 31 }, 10, 'both');
+    expect(hot()).toBeGreaterThan(0.9);
+  });
+
+  it('clears a flush when Live ends, so a quick restart shows none', () => {
+    const hub = buildHub();
+    const cam = new THREE.PerspectiveCamera();
+    hub.setServed(served, 0, 'both');
+    hub.setServed({ ...served, HTML: 413 }, 10, 'both');
+    hub.setServed(null, 10.05);
+    hub.setServed({ ...served, HTML: 413 }, 10.1, 'both');
+    hub.tick(cam, 0, 10.2, false);
+    const u = (hub.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>).material.uniforms;
+    expect(u.uHot.value).toBe(0);
+  });
 });

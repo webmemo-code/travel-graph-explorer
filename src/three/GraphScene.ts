@@ -598,9 +598,9 @@ export class GraphScene {
     }
   }
 
-  /** What was served in the live window (null: Live off); the hub rises and flushes with it. */
-  setServed(served: Served | null) {
-    this.hub.setServed(served, this.clock.getElapsedTime());
+  /** What was served in the live window for the blog filter `scope` (null: Live off); the hub rises and flushes with it. */
+  setServed(served: Served | null, scope?: string) {
+    this.hub.setServed(served, this.clock.getElapsedTime(), scope);
     for (const k of SERVED_KEYS) {
       const at = this.hub.labelAt(k);
       this.labels.set(`hub:${k}`, served && at ? `${k} · ${served[k]}` : null, at ?? { x: 0, y: 0, z: 0 }, 2300, { px: 11, color: '#BDBDBD', views: ['graph'] });

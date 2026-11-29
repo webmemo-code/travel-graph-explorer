@@ -2,7 +2,8 @@
 // wheel, one per output AI agents and readers retrieve (HTML, JSON-LD,
 // EntityMap, llms.txt, OKF). Each rises and glows with what was served in the
 // live window, on a log scale so a single OKF fetch still shows beside many
-// HTML reads; the one just served flushes pink. The two authors sit in the
+// HTML reads; a sector whose count rose since the last poll flushes pink (a
+// net rise of a rolling count, not one fetch event). The two authors sit in the
 // hole, so the tallest sectors are kept behind them: the hub turns with the
 // camera. Warm grey in the readers' light, blue in the agents'.
 import * as THREE from 'three';
@@ -97,8 +98,12 @@ void main() {
 
 export interface Hub {
   group: THREE.Group;
-  /** New served counts of the live window; a rise flushes that sector pink. Null clears the hub. */
-  setServed(served: Served | null, now: number): void;
+  /**
+   * New served counts of the live window, for `scope` (the blog filter). A rise
+   * within the same scope flushes that sector pink; a new scope only sets a
+   * fresh baseline. Null (Live off) hides the hub and clears every flush.
+   */
+  setServed(served: Served | null, now: number, scope?: string): void;
   /** Per frame: turn to keep the tallest behind the portraits, ease the light, cool the flushes. */
   tick(camera: THREE.Camera, mix: number, now: number, reduced: boolean): void;
   /** Where a sector's label goes, in world space (null while the hub is empty). */
@@ -118,16 +123,20 @@ export function buildHub(): Hub {
     return { key, mesh, uniforms, slot: 0, hotAt: -Infinity, height: H_MIN };
   });
   let last: Served | null = null;
+  let lastScope: string | undefined;
   const at = new THREE.Vector3();
 
   return {
     group,
-    setServed(served, now) {
+    setServed(served, now, scope) {
       group.visible = !!served;
       if (!served) {
         last = null;
+        for (const s of sectors) s.hotAt = -Infinity; // no stale flush on the next Live session
         return;
       }
+      if (scope !== lastScope) last = null; // another blog filter: a new baseline, not a serve
+      lastScope = scope;
       const max = Math.max(...SERVED_KEYS.map((k) => served[k]));
       const total = SERVED_KEYS.reduce((s, k) => s + served[k], 0);
       const slots = hubSlots(served);
