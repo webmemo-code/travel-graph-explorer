@@ -614,7 +614,7 @@ export class GraphScene {
       if (c instanceof THREE.LineSegments) (c.material as THREE.LineBasicMaterial).color.copy(this.wheelColors.reader).lerp(this.wheelColors.agent, m);
     });
     this.wheelFx?.set(m, this.reduced.matches ? 0 : this.clock.getElapsedTime());
-    this.skyFog.set(m, this.reduced.matches ? 0 : this.clock.getElapsedTime());
+    this.skyFog.set(m);
     this.hub.tick(this.camera, m, this.clock.getElapsedTime(), this.reduced.matches);
     for (const k of SERVED_KEYS) {
       const at = this.hub.labelAt(k);
@@ -1926,6 +1926,7 @@ export class GraphScene {
       mat.dispose();
     }
     for (const dot of this.flashDots.values()) dot.material.dispose();
+    this.skyFog.dispose();
     this.flashDotTex?.dispose();
     this.flashDotTex = null;
     this.flashGroup.clear();
