@@ -248,6 +248,8 @@ export class GraphScene {
   private photos: { tex: THREE.Texture; index: AtlasIndex } | null = null;
   // A blurred photo of the selection's best article, fading in over the sky.
   private photoSky!: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  /** The backdrop sphere behind everything; it, not scene.background, is what the night looks like. */
+  private skyBall!: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   /** Background sphere, photo sky and stars; follows the camera (buildBackdrop). */
   private sky = new THREE.Group();
   private photoSkyKey: string | null = null;
@@ -263,10 +265,15 @@ export class GraphScene {
   private visitor = new VisitorLight();
   private rim = rimGlow(DOME_R, '#FF9000');
   private rimColors = { reader: new THREE.Color('#FF9000'), agent: new THREE.Color(TIER_COLORS.training) };
-  private wheelColors = { reader: new THREE.Color('#d4d4d4'), agent: new THREE.Color('#7FE3C4') };
+  // Agent jade kept under the bloom threshold: long wheel lines that bloom veil the whole interior (V3).
+  private wheelColors = { reader: new THREE.Color('#d4d4d4'), agent: new THREE.Color('#2A9C80') };
   /** Scene fog: the night, a touch of deep teal in the agents' light. */
-  private fogColors = { reader: new THREE.Color('#101010'), agent: new THREE.Color('#06100e') };
+  private fogColors = { reader: new THREE.Color('#101010'), agent: new THREE.Color('#060808') };
+  /** The night behind the globe: near-black in the agents' light, for the mood image's contrast (V3). */
+  private bgColors = { reader: new THREE.Color('#101010'), agent: new THREE.Color('#060808') };
   private fogMix = -1;
+  /** The eased visitor light of this frame (0 readers, 1 agents). */
+  private visitorMix = 0;
   private focusLinks = new THREE.Group();
   /** A selected portrait or emblem: its focus lines leave from coupling points on a ring, re-placed each frame (#88). */
   private focusFrom: { b: Box; targets: { kind: CouplingKind; to: Vec3 }[] } | null = null;
@@ -420,12 +427,11 @@ export class GraphScene {
    * HUD refit pulls it back, and no star can sit between the camera and the globe.
    */
   private buildBackdrop() {
-    this.sky.add(
-      new THREE.Mesh(
-        new THREE.SphereGeometry(600, 48, 48),
-        new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: '#101010', fog: false }),
-      ),
+    this.skyBall = new THREE.Mesh(
+      new THREE.SphereGeometry(600, 48, 48),
+      new THREE.MeshBasicMaterial({ side: THREE.BackSide, color: '#101010', fog: false }),
     );
+    this.sky.add(this.skyBall);
     this.photoSky = new THREE.Mesh(
       new THREE.SphereGeometry(590, 48, 48),
       new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false, color: '#6f7a8c' }),
@@ -586,15 +592,20 @@ export class GraphScene {
   private applyVisitorLight(dt: number) {
     // Gated on the feed itself, not on live.group.visible (that follows the view): live off means readers' light.
     const m = this.visitor.step(dt, this.clock.getElapsedTime(), this.reduced.matches) * (this.view === 'graph' && this.liveData ? 1 : 0);
+    this.visitorMix = m;
     const u = this.rim.material.uniforms;
     u.uColor.value.copy(this.rimColors.reader).lerp(this.rimColors.agent, m);
-    u.uA.value = 0.32 + 0.14 * m; // jade reads darker than orange under additive blending
+    // Agents' light: a thin, bright jade edge, nothing over the face of the globe (V3).
+    u.uA.value = 0.32 + 0.5 * m;
+    u.uPow.value = 3.6 + 3 * m;
     this.articles.setVisitorMix(m);
     // The fog layers over the canvas (App's .fog) read --visitor; write it only when it moves.
     if (Math.abs(m - this.fogMix) > 0.002 || (m !== this.fogMix && (m === 0 || m === 1))) {
       this.fogMix = m;
       this.container.parentElement?.style.setProperty('--visitor', m.toFixed(3));
       (this.scene.fog as THREE.FogExp2).color.copy(this.fogColors.reader).lerp(this.fogColors.agent, m);
+      (this.scene.background as THREE.Color).copy(this.bgColors.reader).lerp(this.bgColors.agent, m);
+      this.skyBall.material.color.copy(this.bgColors.reader).lerp(this.bgColors.agent, m);
     }
     this.wheel.traverse((c) => {
       if (c instanceof THREE.LineSegments) (c.material as THREE.LineBasicMaterial).color.copy(this.wheelColors.reader).lerp(this.wheelColors.agent, m);
@@ -1838,7 +1849,7 @@ export class GraphScene {
     }
     this.depthFade(fade);
     const sky = this.photoSky.material;
-    sky.opacity += (this.photoSkyTarget - sky.opacity) * 0.04;
+    sky.opacity += (this.photoSkyTarget * (1 - 0.9 * this.visitorMix) - sky.opacity) * 0.04; // the photo sky recedes in the agents' near-black (V3)
     const v = this.selected ? this.views.get(this.selected) : undefined;
     if (v && !v.face) {
       scaleBox(v, 1 + 0.12 * Math.sin(t * 4));
@@ -1971,7 +1982,7 @@ function articleDisc(r0: number, r1: number, max: number, detail: { value: numbe
 /** A glow that brightens toward the globe's edge (orange, jade in the agents' light); front faces only, so it vanishes once the camera is inside. */
 function rimGlow(radius: number, color: string): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: 0.32 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: 0.32 }, uPow: { value: 3.6 } },
     vertexShader: `
       varying vec3 vNormal;
       varying vec3 vView;
@@ -1984,10 +1995,11 @@ function rimGlow(radius: number, color: string): THREE.Mesh<THREE.SphereGeometry
     fragmentShader: `
       uniform vec3 uColor;
       uniform float uA;
+      uniform float uPow;
       varying vec3 vNormal;
       varying vec3 vView;
       void main() {
-        float rim = pow( 1.0 - max( dot( normalize( vNormal ), normalize( vView ) ), 0.0 ), 3.6 );
+        float rim = pow( 1.0 - max( dot( normalize( vNormal ), normalize( vView ) ), 0.0 ), uPow );
         gl_FragColor = vec4( uColor, rim * uA );
       }`,
     transparent: true,

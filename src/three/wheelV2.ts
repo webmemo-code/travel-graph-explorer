@@ -90,9 +90,9 @@ export function buildWheelFx(
         float t = clamp((rr - uR0) / (uR1 - uR0), 0.0, 1.0);
         float n = fbm(vec3(vXZ * 0.35, uTime * 0.06));
         float rib = 0.5 + 0.5 * sin(atan(vXZ.y, vXZ.x) * 120.0 + rr * 1.3);
-        vec3 col = mix(uGrey, mix(uUltra, uBlue, t), uMix);
+        vec3 col = mix(uGrey, mix(uUltra, uBlue * 0.55, t), uMix);
         float density = 0.06 + 0.5 * uShare;
-        float a = density * (0.25 + 1.2 * n) * (0.4 + 0.6 * t) * (0.85 + 0.3 * rib) * mix(0.25, 1.0, uMix);
+        float a = density * (0.25 + 1.2 * n) * (0.4 + 0.6 * t) * (0.85 + 0.3 * rib) * mix(0.25, 0.4, uMix); // dark fills: the interior stays near-black (V3)
         gl_FragColor = vec4(col, a * mix(0.15, 1.0, uDetail));
       }`,
       { uShare: { value: stats[i]?.share ?? 0 } },
@@ -108,7 +108,7 @@ export function buildWheelFx(
     void main() {
       float n = fbm(vec3(vXZ * 0.5, uTime * 0.05));
       vec3 col = mix(uGrey, uBlue, uMix);
-      gl_FragColor = vec4(col, 0.16 * (0.3 + 1.1 * n) * mix(0.35, 1.0, uMix) * mix(0.15, 1.0, uDetail));
+      gl_FragColor = vec4(col, 0.16 * (0.3 + 1.1 * n) * mix(0.35, 0.5, uMix) * mix(0.15, 1.0, uDetail));
     }`,
     {},
   );

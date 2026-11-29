@@ -360,7 +360,7 @@ export function buildArticleLayer(graph: Graph, _pos: Map<string, Vec3>, nodes: 
   let miniLand: THREE.Points | null = null;
 
   const setVisitorMix = (mix: number) => {
-    landDim.value = 0.8 * mix;
+    landDim.value = mix; // the land is gone in the agents' light: only the wheel and the globe's edge glow
     articleDim.value = 0.5 * mix;
     for (const m of Object.values(barMats)) m.opacity = 1 - 0.9 * mix;
   };
