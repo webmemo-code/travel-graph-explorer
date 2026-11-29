@@ -607,6 +607,13 @@ function Viewer({ graph }: { graph: Graph }) {
   return (
     <div ref={appRef} className={`app${servedShown ? ' has-served' : ''}`}>
       <div ref={host} className="stage" />
+      {/* Fog over the scene (#88): a tinted vignette per light, drifting cloud and grain; GraphScene sets --visitor. */}
+      <div className="fog" aria-hidden="true">
+        <i className="f-o" />
+        <i className="f-b" />
+        <i className="f-c" />
+        <i className="f-g" />
+      </div>
 
       <TopBar
         ref={barRef}

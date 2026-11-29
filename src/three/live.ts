@@ -30,6 +30,7 @@ import type { Labels } from './label';
 import { withDepthFade } from './depthFade';
 import { flowingDash } from './flowingDash';
 import { readerArc } from './arc';
+import { placeBeam, softArc, softBeam } from './softLine';
 
 export const READER_COLOR = '#FF9000';
 // The bloom pass picks up anything brighter than ~0.62 luminance; READER_COLOR sits
@@ -165,6 +166,8 @@ interface Satellite {
   /** The one tether: straight down to the country centre on the skin. */
   origin: THREE.Vector3 | null;
   tethers: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+  /** A soft halo under each beam (#88), one per target. */
+  glows: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>[];
 }
 
 export class LiveLayer {
@@ -172,6 +175,8 @@ export class LiveLayer {
   private readerGroup = new THREE.Group();
   private arcs: THREE.Line<THREE.BufferGeometry, THREE.LineDashedMaterial>[] = [];
   private dots: THREE.Sprite[] = [];
+  /** Soft halos under the reader arcs (#88). */
+  private halos: THREE.Mesh<THREE.TubeGeometry, THREE.ShaderMaterial>[] = [];
   /** Reader cities (folded name) -> where their dot sits and how many presence rows (city + article) it carries. */
   private seats = new Map<string, { at: THREE.Vector3; n: number; phase: number }>();
   private sats = new Map<string, Satellite>();
@@ -250,6 +255,9 @@ export class LiveLayer {
       s.beams.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.max(1, s.targets.length) * 6), 3));
       s.tethers.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
       s.tethers.visible = !!s.origin;
+      const color = TIER_COLORS[tierOf(s.bot)];
+      s.glows = s.targets.map(() => softBeam(color));
+      if (s.glows.length) this.group.add(...s.glows);
     }
   }
 
@@ -318,6 +326,10 @@ export class LiveLayer {
     arc.computeLineDistances();
     this.readerGroup.add(arc);
     this.arcs.push(arc);
+    // A blurred halo under the crisp dashes, brighter where the arc lands (#88).
+    const halo = softArc(points, local ? 0.35 : 0.55, READER_ARC_COLORS[site], local ? 0.3 : 0.45);
+    this.readerGroup.add(halo);
+    this.halos.push(halo);
   }
 
   /** Note a target; a reader's (blog) colour wins over a bot's, since people reading is the headline. */
@@ -389,7 +401,7 @@ export class LiveLayer {
     }
     const sat: Satellite = {
       key: `live-bot:${id}`, bot, country, centre, mesh, icon, anchor: new THREE.Vector3(), phase: hash(id) * 6.28,
-      targets: [], beams, origin: null, tethers,
+      targets: [], beams, origin: null, tethers, glows: [],
     };
     this.sats.set(id, sat);
     return sat;
@@ -537,6 +549,7 @@ export class LiveLayer {
     }
     // Dashes flow toward the article. Each arc has its own uniform; they share one clock.
     for (const arc of this.arcs) (arc.userData.shift as { value: number }).value = -t * 3;
+    for (const h of this.halos) h.material.uniforms.uTime.value = t;
     for (const s of this.sats.values()) {
       s.mesh.position.copy(s.anchor).multiplyScalar(1 + 0.012 * Math.sin(t * 1.3 + s.phase)); // a gentle hover
       s.mesh.rotation.set(t * 0.7, t * 1.1, 0);
@@ -558,6 +571,13 @@ export class LiveLayer {
       s.beams.computeLineDistances();
       (s.beams.userData.shift as { value: number }).value = -t * 4;
       s.beams.material.opacity = s.targets.length ? 0.35 + 0.5 * Math.max(...s.targets.map((g) => g.fresh)) : 0;
+      s.targets.forEach((g, i) => {
+        const glow = s.glows[i];
+        if (!glow) return;
+        placeBeam(glow, s.mesh.position, g.at, 0.45);
+        glow.material.uniforms.uA.value = 0.22 + 0.33 * g.fresh;
+        glow.material.uniforms.uTime.value = t;
+      });
     }
   }
 
@@ -567,6 +587,12 @@ export class LiveLayer {
       arc.geometry.dispose();
       arc.material.dispose();
     }
+    for (const h of this.halos) {
+      this.readerGroup.remove(h);
+      h.geometry.dispose();
+      h.material.dispose();
+    }
+    this.halos = [];
     // Sprites share one geometry across three.js: dispose only their materials.
     for (const dot of this.dots) {
       this.readerGroup.remove(dot);
@@ -602,6 +628,11 @@ export class LiveLayer {
       s.mesh.material.dispose();
       s.beams.geometry.dispose();
       s.beams.material.dispose();
+      // The glows share softLine's unit beam: dispose only their materials.
+      for (const g of s.glows) {
+        this.group.remove(g);
+        g.material.dispose();
+      }
       this.labels.set(s.key, null, toPlain(s.anchor), 0);
     }
     this.sats.clear();
