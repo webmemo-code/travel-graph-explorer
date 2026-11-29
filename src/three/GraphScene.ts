@@ -24,6 +24,7 @@ import { DOME_R, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topic
 import { WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyStats, topicWheelLayout, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { buildHub } from './hub';
+import { buildSkyFog } from './skyFog';
 import { COUPLING_RADIUS, buildCouplingRing, couplingKind, couplingPoint, type CouplingKind } from './couplingRing';
 import { SERVED_KEYS, type Served } from '../hud/derive';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
@@ -252,6 +253,8 @@ export class GraphScene {
   private skyBall!: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   /** Background sphere, photo sky and stars; follows the camera (buildBackdrop). */
   private sky = new THREE.Group();
+  /** Cloudy star fog in the sky group: it turns with the stars (#88, V3). */
+  private skyFog = buildSkyFog();
   private photoSkyKey: string | null = null;
   private photoSkyTarget = 0;
   private links = new THREE.Group();
@@ -437,7 +440,7 @@ export class GraphScene {
       new THREE.MeshBasicMaterial({ side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false, color: '#6f7a8c' }),
     );
     this.photoSky.renderOrder = -2;
-    this.sky.add(this.photoSky);
+    this.sky.add(this.photoSky, this.skyFog.mesh);
     // Stars: a thin shell just inside the photo sky, fixed pixel size. They draw
     // first in the transparent pass (-3, before the land and the photo sky at -2
     // and the article dots at -1) and write no depth, so every globe layer
@@ -611,6 +614,7 @@ export class GraphScene {
       if (c instanceof THREE.LineSegments) (c.material as THREE.LineBasicMaterial).color.copy(this.wheelColors.reader).lerp(this.wheelColors.agent, m);
     });
     this.wheelFx?.set(m, this.reduced.matches ? 0 : this.clock.getElapsedTime());
+    this.skyFog.set(m);
     this.hub.tick(this.camera, m, this.clock.getElapsedTime(), this.reduced.matches);
     for (const k of SERVED_KEYS) {
       const at = this.hub.labelAt(k);
@@ -1922,6 +1926,7 @@ export class GraphScene {
       mat.dispose();
     }
     for (const dot of this.flashDots.values()) dot.material.dispose();
+    this.skyFog.dispose();
     this.flashDotTex?.dispose();
     this.flashDotTex = null;
     this.flashGroup.clear();
