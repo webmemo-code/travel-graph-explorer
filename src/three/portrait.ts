@@ -2,13 +2,18 @@
 // feathered edge, drawn into a canvas once the image arrives.
 import * as THREE from 'three';
 
+/** Draw order of a portrait: after the scene and after the coupling ring (20, 21). */
+export const PORTRAIT_ORDER = 30;
+
 export function makePortrait(id: string): THREE.Sprite {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, color: '#b8b8b8' }));
+  // In front of everything, as in the lookbook (#88): no hub wall, focus line or column may cover a face.
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, color: '#b8b8b8' }));
+  sprite.renderOrder = PORTRAIT_ORDER;
 
   const img = new Image();
   img.onload = () => {

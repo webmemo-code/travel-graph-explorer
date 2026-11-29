@@ -10,7 +10,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { withDetailFade } from './detailFade';
 import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
-import { Labels } from './label';
+import { Labels, type Rect } from './label';
 import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
 import { VisitorLight } from './visitorLight';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
@@ -1386,6 +1386,25 @@ export class GraphScene {
     this.couplingRing.group.visible = false;
   }
 
+  /** Screen boxes of the visible portraits: labels keep out of the faces (#88). */
+  private faceRects(w: number, h: number): Rect[] {
+    const rects: Rect[] = [];
+    const c = new THREE.Vector3();
+    const e = new THREE.Vector3();
+    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+    for (const v of this.views.values()) {
+      if (v.node.class !== 'people' || !v.face?.visible) continue;
+      c.copy(v.face.position).project(this.camera);
+      if (c.z > 1) continue;
+      e.copy(v.face.position).addScaledVector(right, v.face.scale.y / 2).project(this.camera);
+      const r = (Math.abs(e.x - c.x) / 2) * w;
+      const x = ((c.x + 1) / 2) * w;
+      const y = ((1 - c.y) / 2) * h;
+      rects.push([x - r, y - r, x + r, y + r]);
+    }
+    return rects;
+  }
+
   /** Per frame while a portrait is selected: move the ring and its lines' starts with the camera. */
   private layoutFocus() {
     const f = this.focusFrom;
@@ -1901,8 +1920,9 @@ export class GraphScene {
     }
     this.lod = lod;
     this.labels.group.visible = lod !== 'far';
-    if (lod === 'middle') this.labels.update(this.camera, w, h, this.view, onlyFamilies, fade, 1);
-    else if (lod !== 'far') this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 });
+    const faces = this.faceRects(w, h);
+    if (lod === 'middle') this.labels.update(this.camera, w, h, this.view, onlyFamilies, fade, 1, undefined, faces);
+    else if (lod !== 'far') this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 }, faces);
     this.sky.position.copy(this.camera.position);
     this.bloom.composer.render();
     this.renderer.autoClear = false;
