@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BORDER_FADE_S, BORDER_TINT_FLOOR, FADE_S, FLICKER_S, FLOOR, FlashQueue, MAX_ACTIVE, STAGGER_S, borderEnvelope, envelope, flashOnArrival, touchTint, type FlashRow } from './agentFlash';
+import { BORDER_FADE_S, BORDER_TINT_FLOOR, FADE_S, FLICKER_S, FLOOR, FlashQueue, MAX_ACTIVE, STAGGER_S, borderEnvelope, envelope, flashOnArrival, touchAt, touchTint, TOUCH_REDUCED_S, type FlashRow } from './agentFlash';
 
 describe('envelope (#80)', () => {
   it('flickers, then fades to the floor and stays there', () => {
@@ -24,6 +24,22 @@ describe('touchTint (#88)', () => {
     expect(touchTint(FLOOR)).toBe(0);
     expect(touchTint(envelope(FLICKER_S + FADE_S))).toBeCloseTo(0, 6);
     expect(touchTint((1 + FLOOR) / 2)).toBeCloseTo(0.5, 6);
+  });
+
+  it('gives a topic a pink cue with motion that settles at the floor', () => {
+    expect(touchAt(-1)).toBe(0);
+    const peak = Array.from({ length: 12 }, (_, i) => touchAt((i / 12) * FLICKER_S));
+    expect(Math.max(...peak)).toBe(1);
+    expect(touchAt(FLICKER_S + FADE_S)).toBeCloseTo(0, 6);
+  });
+
+  it('gives a reduced-motion topic a smooth pink cue although its opacity stays at the floor', () => {
+    expect(Math.max(...Array.from({ length: 20 }, (_, i) => envelope(i * 0.1, true)))).toBeLessThanOrEqual(FLOOR + 1e-9);
+    expect(touchAt(-1, true)).toBe(0);
+    expect(touchAt(0, true)).toBe(1);
+    const v = Array.from({ length: 16 }, (_, i) => touchAt((i / 15) * TOUCH_REDUCED_S, true));
+    v.slice(1).forEach((x, i) => expect(x).toBeLessThanOrEqual(v[i]));
+    expect(touchAt(TOUCH_REDUCED_S, true)).toBe(0);
   });
 
   it('lets a border show its brand colour for the second half of its fade', () => {

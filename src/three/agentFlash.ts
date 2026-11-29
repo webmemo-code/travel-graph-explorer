@@ -44,6 +44,21 @@ export function touchTint(e: number, floor = FLOOR): number {
   return Math.min(1, Math.max(0, (e - floor) / (1 - floor)));
 }
 
+/** Seconds a topic's pink cue takes to settle under reduced motion. */
+export const TOUCH_REDUCED_S = 1.5;
+
+/**
+ * A topic flash's pink weight `s` seconds after it started (#88). With motion it
+ * follows the flicker envelope (touchTint). Under reduced motion the opacity only
+ * rises to the floor, where touchTint is zero, so the tint gets its own plain
+ * fade: pink at the start, the tier colour after TOUCH_REDUCED_S.
+ */
+export function touchAt(s: number, reduced = false): number {
+  if (s < 0) return 0;
+  if (reduced) return 1 - smoothstep(0, TOUCH_REDUCED_S, s);
+  return touchTint(envelope(s));
+}
+
 /** Border envelope value below which a border shows its brand colour without pink. */
 export const BORDER_TINT_FLOOR = 0.5;
 
