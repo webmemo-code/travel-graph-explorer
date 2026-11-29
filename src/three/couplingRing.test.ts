@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { couplingKind, couplingPoint } from './couplingRing';
-import { hubFade } from './hub';
+import { buildHub, hubFade } from './hub';
 
 const camera = (pos: [number, number, number]) => {
   const c = new THREE.PerspectiveCamera();
@@ -46,5 +46,14 @@ describe('hub fade near the authors (#88)', () => {
     expect(hubFade(4)).toBe(0);
     expect(hubFade(9)).toBeGreaterThan(0);
     expect(hubFade(9)).toBeLessThan(1);
+  });
+
+  it('hides the sector labels once the walls have faded (Codex on #97)', () => {
+    const hub = buildHub();
+    hub.setServed({ HTML: 24, 'JSON-LD': 0, EntityMap: 5, 'llms.txt': 0, OKF: 3 }, 0);
+    hub.tick(camera([0, 0, 40]), 0, 0, false);
+    expect(hub.faded()).toBe(false);
+    hub.tick(camera([0, 0, 4]), 0, 0, false);
+    expect(hub.faded()).toBe(true);
   });
 });

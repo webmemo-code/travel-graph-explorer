@@ -41,6 +41,8 @@ export function hubSlots(served: Served): Record<(typeof SERVED_KEYS)[number], n
 export const FADE_NEAR = 5;
 export const FADE_FAR = 13;
 export const hubFade = (distance: number) => THREE.MathUtils.smoothstep(distance, FADE_NEAR, FADE_FAR);
+/** Below this wall fade the sector labels hide too. */
+const LABEL_FADE = 0.2;
 
 const GAP = 0.08;
 const SPAN = (2 * Math.PI) / SERVED_KEYS.length;
@@ -111,6 +113,8 @@ export interface Hub {
   setServed(served: Served | null, now: number, scope?: string): void;
   /** Per frame: turn to keep the tallest behind the portraits, ease the light, cool the flushes. */
   tick(camera: THREE.Camera, mix: number, now: number, reduced: boolean): void;
+  /** True while the walls have faded out near the authors; their labels hide with them. */
+  faded(): boolean;
   /** Where a sector's label goes, in world space (null while the hub is empty). */
   labelAt(key: (typeof SERVED_KEYS)[number]): THREE.Vector3 | null;
 }
@@ -171,6 +175,7 @@ export function buildHub(): Hub {
         s.uniforms.uHot.value = t >= 0 && t < 1 ? 1 - t * t : 0;
       }
     },
+    faded: () => fade.value < LABEL_FADE,
     labelAt(key) {
       const s = sectors.find((x) => x.key === key);
       if (!s || !group.visible) return null;

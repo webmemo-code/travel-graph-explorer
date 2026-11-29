@@ -273,6 +273,8 @@ export class GraphScene {
   private couplingRing = buildCouplingRing('#FF9000');
   private focusCore: THREE.LineSegments | null = null;
   private focusGlow: LineSegments2 | null = null;
+  /** Camera and portrait pose the focus lines were last laid out for; unchanged means no buffer upload. */
+  private focusPose = new Float64Array(20).fill(NaN);
   private hotLines = new THREE.Group();
   private hotMats: LineMaterial[] = [];
   /** Footprints per site mode, computed on first use. */
@@ -1236,7 +1238,8 @@ export class GraphScene {
   private budgeted = (key: string) => this.view === 'graph' && (this.views.get(key)?.hold ?? 1) <= 0;
 
   /** Labels.update hook: in the globe view an entity label shows only while it is in labelOn. */
-  private hideLabel = (key: string) => this.view === 'graph' && this.views.has(key) && !this.labelOn.has(key);
+  private hideLabel = (key: string) =>
+    (this.view === 'graph' && this.views.has(key) && !this.labelOn.has(key)) || (key.startsWith('hub:') && this.hub.faded());
 
   /** Globe view: entities behind the photo band dim like the dome tiles, so the near side reads first. */
   private depthFade(range: { from: number; far: number } | null) {
@@ -1362,6 +1365,7 @@ export class GraphScene {
     this.focusGlow?.material.dispose();
     this.focusCore = this.focusGlow = null;
     this.focusFrom = null;
+    this.focusPose.fill(NaN);
     this.focusLinks.clear();
     this.couplingRing.group.visible = false;
   }
@@ -1372,6 +1376,10 @@ export class GraphScene {
     if (!f || !f.b.face || !this.focusCore || !this.focusGlow) return;
     const face = f.b.face;
     const radius = (face.scale.y / 2) * COUPLING_RADIUS;
+    // Only when the camera or the portrait moved: a still frame uploads nothing.
+    const pose = [...this.camera.matrixWorld.elements, face.position.x, face.position.y, face.position.z, radius];
+    if (pose.every((x, i) => x === this.focusPose[i])) return;
+    this.focusPose.set(pose);
     const pos = this.focusCore.geometry.attributes.position as THREE.BufferAttribute;
     const p = new THREE.Vector3();
     const used = new Set<CouplingKind>();
@@ -1383,7 +1391,11 @@ export class GraphScene {
     });
     pos.needsUpdate = true;
     this.focusCore.geometry.computeBoundingSphere();
-    if (f.targets.length) this.focusGlow.geometry.setPositions(pos.array as Float32Array);
+    // Update the glow's existing instanced buffer in place: setPositions would allocate a new GL buffer.
+    const glow = (this.focusGlow.geometry.getAttribute('instanceStart') as THREE.InterleavedBufferAttribute).data;
+    (glow.array as Float32Array).set(pos.array as Float32Array);
+    glow.needsUpdate = true;
+    this.focusGlow.geometry.computeBoundingSphere();
     this.couplingRing.place(face.position, radius, this.camera, used);
   }
 
