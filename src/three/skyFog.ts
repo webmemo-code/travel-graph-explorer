@@ -3,7 +3,8 @@
 // stars moved past as the camera orbited. As a sphere in the sky group (which
 // follows the eye but never rotates), the clouds are fixed in world directions
 // like the stars, so both turn together with no code to keep them in step.
-// Warm ember in the readers' light, deep jade in the agents' light.
+// The complement of the globe's light: deep jade behind the readers' orange globe,
+// warm ember behind the agents' jade globe, so fog and globe never share a colour.
 //
 // The cloud pattern is baked once into a small equirectangular texture, indexed
 // by direction: per frame the sphere costs one texture read per pixel, not two
@@ -16,8 +17,8 @@ export const SKY_FOG_R = 586;
 export const BAKE_W = 384;
 export const BAKE_H = 192;
 
-const READER = new THREE.Color('#5a2408');
-const AGENT = new THREE.Color('#0b4a43');
+const READER = new THREE.Color('#0b4a43'); // jade fog for the orange globe
+const AGENT = new THREE.Color('#5a2408'); // ember fog for the jade globe
 
 const fract = (x: number) => x - Math.floor(x);
 function hash(x: number, y: number, z: number): number {
@@ -85,7 +86,7 @@ export function buildSkyFog(): {
     uReader: { value: READER },
     uAgent: { value: AGENT },
     uMix: { value: 0 },
-    uA: { value: 0.42 },
+    uA: { value: 0.2 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
