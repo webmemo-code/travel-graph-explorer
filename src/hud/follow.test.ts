@@ -68,3 +68,17 @@ describe('a row that came in while the camera was busy', () => {
     expect(stillListed(null, [reader('travelmemo', 'b')], [])).toBeNull();
   });
 });
+
+describe('nextFollow kinds (#88)', () => {
+  it('reports a new reader and a new agent of the same poll, although the camera picks the reader', () => {
+    const prev: Baseline = new Map([['travelmemo', new Set<string>()]]);
+    const { row, kinds } = nextFollow(prev, [reader('travelmemo', 'a')], [bot('travelmemo', 'x')], ['travelmemo']);
+    expect(row?.kind).toBe('reader');
+    expect(kinds).toEqual({ reader: true, agent: true });
+  });
+
+  it('reports the kind of the row picked on the first poll', () => {
+    expect(nextFollow(null, [reader('travelmemo', 'a')], [bot('travelmemo', 'x')], ['travelmemo']).kinds).toEqual({ reader: false, agent: true });
+    expect(nextFollow(null, [reader('travelmemo', 'a')], [], ['travelmemo']).kinds).toEqual({ reader: true, agent: false });
+  });
+});

@@ -275,10 +275,10 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [mode, live]);
   useEffect(() => {
     if (!liveState) return;
-    const { row, baseline } = nextFollow(baselineRef.current, reading.readers, reading.bots, Object.keys(liveState) as SiteKey[]);
+    const { row, baseline, kinds } = nextFollow(baselineRef.current, reading.readers, reading.bots, Object.keys(liveState) as SiteKey[]);
     baselineRef.current = baseline;
-    // Two lights (#88): the newest arrival colours the globe, whether or not the camera follows it.
-    if (row) sceneRef.current?.visitorArrived(row.kind === 'bot' ? 'agent' : 'reader');
+    // Two lights (#88): every kind that newly arrived colours the globe in turn, whether or not the camera follows it.
+    sceneRef.current?.visitorsArrived(kinds);
     const next = row ?? stillListed(pendingRef.current, reading.readers, reading.bots);
     pendingRef.current = next?.id ?? null;
     if (!next || !follow || tourStep !== null || selected) return;
