@@ -24,7 +24,7 @@ import { DOME_R, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topic
 import { WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyStats, topicWheelLayout, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { buildHub } from './hub';
-import { buildCouplingRing, couplingKind, couplingPoint, type CouplingKind } from './couplingRing';
+import { COUPLING_RADIUS, buildCouplingRing, couplingKind, couplingPoint, type CouplingKind } from './couplingRing';
 import { SERVED_KEYS, type Served } from '../hud/derive';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
 import type { Atlas } from '../data/atlas';
@@ -1371,7 +1371,7 @@ export class GraphScene {
     const f = this.focusFrom;
     if (!f || !f.b.face || !this.focusCore || !this.focusGlow) return;
     const face = f.b.face;
-    const radius = (face.scale.y / 2) * 1.18;
+    const radius = (face.scale.y / 2) * COUPLING_RADIUS;
     const pos = this.focusCore.geometry.attributes.position as THREE.BufferAttribute;
     const p = new THREE.Vector3();
     const used = new Set<CouplingKind>();
