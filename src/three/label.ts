@@ -141,10 +141,12 @@ export class Labels {
     // At most `max` placed labels for which `counts` is true; spent only on labels
     // that actually show, highest priority first.
     budget?: { counts: (key: string) => boolean; max: number },
+    // Screen boxes no label may cover, such as the authors' portraits (#88).
+    obstacles: Rect[] = [],
   ) {
     let spent = 0;
     const k = 2 / (camera.projectionMatrix.elements[5] * h); // sprite scale per pixel, sizeAttenuation off
-    const placed: Rect[] = [];
+    const placed: Rect[] = [...obstacles];
     camera.getWorldDirection(this.fwd);
     for (const [key, it] of [...this.items].sort((a, b) => b[1].priority - a[1].priority)) {
       const s = it.sprite;
@@ -188,7 +190,7 @@ export class Labels {
   }
 }
 
-type Rect = [number, number, number, number];
+export type Rect = [number, number, number, number];
 
 const hits = (r: Rect, placed: Rect[]) => placed.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
 

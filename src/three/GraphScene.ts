@@ -10,7 +10,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { withDetailFade } from './detailFade';
 import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
-import { Labels } from './label';
+import { Labels, type Rect } from './label';
 import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
 import { VisitorLight } from './visitorLight';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
@@ -1292,9 +1292,18 @@ export class GraphScene {
   }
 
   private anchor(b: Box): Vec3 {
-    const lift = b.face ? b.face.scale.y / 2 : b.lift ? 2 * b.lift + 0.4 : b.size / 2;
+    if (b.face) {
+      // Above the portrait as seen on screen: along the camera's up, not world y, so a steep
+      // view from above cannot push the name into its own face (Codex on #101).
+      const up = this.tmpUp.setFromMatrixColumn(this.camera.matrixWorld, 1).normalize();
+      const p = b.face.position;
+      const r = b.face.scale.y / 2;
+      return { x: p.x + up.x * r, y: p.y + up.y * r, z: p.z + up.z * r };
+    }
+    const lift = b.lift ? 2 * b.lift + 0.4 : b.size / 2;
     return { x: b.base.x, y: b.base.y + lift, z: b.base.z };
   }
+  private tmpUp = new THREE.Vector3();
 
   /** A selected topic or company: bold lines to its top three hotspot countries, weighted by share. */
   private refreshHotLines() {
@@ -1384,6 +1393,28 @@ export class GraphScene {
     this.focusPose.fill(NaN);
     this.focusLinks.clear();
     this.couplingRing.group.visible = false;
+  }
+
+  /** A visible author portrait on screen: centre and radius in pixels, or null when off screen. */
+  private faceOnScreen(v: NodeView, w: number, h: number): { x: number; y: number; r: number } | null {
+    if (v.node.class !== 'people' || !v.face?.visible) return null;
+    const c = this.tmpC.copy(v.face.position).project(this.camera);
+    if (c.z > 1) return null;
+    const right = this.tmpUp.setFromMatrixColumn(this.camera.matrixWorld, 0).normalize();
+    const e = this.tmpE.copy(v.face.position).addScaledVector(right, v.face.scale.y / 2).project(this.camera);
+    return { x: ((c.x + 1) / 2) * w, y: ((1 - c.y) / 2) * h, r: (Math.abs(e.x - c.x) / 2) * w };
+  }
+  private tmpC = new THREE.Vector3();
+  private tmpE = new THREE.Vector3();
+
+  /** Screen boxes of the visible portraits: labels keep out of the faces (#88). */
+  private faceRects(w: number, h: number): Rect[] {
+    const rects: Rect[] = [];
+    for (const v of this.views.values()) {
+      const f = this.faceOnScreen(v, w, h);
+      if (f) rects.push([f.x - f.r, f.y - f.r, f.x + f.r, f.y + f.r]);
+    }
+    return rects;
   }
 
   /** Per frame while a portrait is selected: move the ring and its lines' starts with the camera. */
@@ -1726,6 +1757,15 @@ export class GraphScene {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
+    // Portraits draw in front of everything, so they also win a click inside their round photo,
+    // whatever the depth order says (Codex on #101).
+    const px = ev.clientX - rect.left;
+    const py = ev.clientY - rect.top;
+    for (const v of this.views.values()) {
+      if (!v.pickable) continue;
+      const f = this.faceOnScreen(v, rect.width, rect.height);
+      if (f && Math.hypot(px - f.x, py - f.y) <= f.r) return v.key;
+    }
     const targets: THREE.Object3D[] = [];
     for (const v of this.views.values()) if (v.pickable) targets.push(v.face ?? v.mesh);
     if (this.view === 'system') targets.push(...this.system.pickables);
@@ -1891,6 +1931,8 @@ export class GraphScene {
     }
     this.controls.update(this.view === 'system' ? dt : undefined);
     this.layoutFocus();
+    // Author names follow the camera's up, so they stay above their portraits from any angle.
+    for (const v of this.views.values()) if (v.face && v.node.class === 'people') this.labels.move(v.key, this.anchor(v));
     const { clientWidth: w, clientHeight: h } = this.container;
     // Labels anchor to the interior entity shells, not the geographic surface. Outside the
     // globe only the wheel's family names read, and from far away none (#88).
@@ -1901,8 +1943,9 @@ export class GraphScene {
     }
     this.lod = lod;
     this.labels.group.visible = lod !== 'far';
-    if (lod === 'middle') this.labels.update(this.camera, w, h, this.view, onlyFamilies, fade, 1);
-    else if (lod !== 'far') this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 });
+    const faces = this.faceRects(w, h);
+    if (lod === 'middle') this.labels.update(this.camera, w, h, this.view, onlyFamilies, fade, 1, undefined, faces);
+    else if (lod !== 'far') this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 }, faces);
     this.sky.position.copy(this.camera.position);
     this.bloom.composer.render();
     this.renderer.autoClear = false;

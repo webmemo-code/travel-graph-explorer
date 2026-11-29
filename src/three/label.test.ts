@@ -25,3 +25,9 @@ describe('nudgeDown (#88)', () => {
     expect(nudgeDown([0, 0, 10, 5], stack)).toBeNull();
   });
 });
+
+describe('label obstacles (#88)', () => {
+  it('treats a portrait box as taken, so a nudged label steps below it', () => {
+    expect(nudgeDown([10, 10, 60, 26], [[0, 0, 100, 100]], 400, 300)).toEqual([10, 101, 60, 117]);
+  });
+});
