@@ -1,7 +1,7 @@
 // Topics live on a level wheel in the middle of the globe: direction = family,
 // distance from the centre = articles, on one log scale for every family
 // (few near the hub, many towards the rim).
-import type { Graph } from './types';
+import type { Graph, GraphNode } from './types';
 import type { Vec3 } from './model';
 
 /** Outer radius of the wheel; it fits inside the innermost place shell (22). */
@@ -31,9 +31,12 @@ const ZIGZAG = [0.5, 0.25, 0.75, 0.4, 0.6, 0.15, 0.85, 0.5];
 /** Angle (0 = world -z, clockwise from above) and radius to a point on the wheel plane. */
 export const wheelPoint = (a: number, r: number): Vec3 => ({ x: Math.sin(a) * r, y: 0, z: -Math.cos(a) * r });
 
+/** One family's slice of the wheel; `keys` are its topics. */
+export interface WheelSector { name: string; from: number; to: number; mid: number; keys: string[] }
+
 export function topicWheelLayout(graph: Graph): {
   pos: Map<string, Vec3>;
-  sectors: { name: string; from: number; to: number; mid: number }[];
+  sectors: WheelSector[];
 } {
   const topics = graph.nodes.filter((n) => n.class === 'topics');
   const posts = (k: string) => {
@@ -54,17 +57,41 @@ export function topicWheelLayout(graph: Graph): {
   const free = 2 * Math.PI - GAP * groups.length;
 
   const pos = new Map<string, Vec3>();
-  const sectors: { name: string; from: number; to: number; mid: number }[] = [];
+  const sectors: WheelSector[] = [];
   let at = GAP / 2;
   for (const g of groups) {
     const width = (free * weight(g.keys.length)) / total;
     const from = at;
     const to = at + width;
-    sectors.push({ name: g.name, from, to, mid: (from + to) / 2 });
+    sectors.push({ name: g.name, from, to, mid: (from + to) / 2, keys: g.keys });
     // Sorted by articles so the zigzag spreads neighbours on the scale apart in angle.
     const sorted = [...g.keys].sort((a, b) => posts(a) - posts(b) || a.localeCompare(b));
     sorted.forEach((k, i) => pos.set(k, wheelPoint(from + width * ZIGZAG[i % ZIGZAG.length], articleRadius(posts(k)))));
     at = to + GAP;
   }
   return { pos, sectors };
+}
+
+const aiOf = (n: GraphNode | undefined) => (n?.sites.travelmemo?.ai ?? 0) + (n?.sites.reisememo?.ai ?? 0);
+
+/**
+ * What the V2 wheel draws per family (#88): `share` of all AI fetches of
+ * topics (the fog's density; 0 everywhere when there are none), and `places`,
+ * one rim tick each: every place tagged in a post together with any topic of
+ * the family, with the number of such posts, most first.
+ */
+export function familyStats(graph: Graph, sectors: WheelSector[]): { share: number; places: [string, number][] }[] {
+  const byKey = new Map(graph.nodes.map((n) => [n.key, n]));
+  const ai = sectors.map((s) => s.keys.reduce((sum, k) => sum + aiOf(byKey.get(k)), 0));
+  const total = ai.reduce((a, b) => a + b, 0);
+  return sectors.map((s, i) => {
+    const topics = new Set(s.keys);
+    const counts = new Map<string, number>();
+    for (const p of graph.posts) {
+      if (!p.entities.some((e) => topics.has(e))) continue;
+      for (const e of p.entities) if (e.startsWith('places/')) counts.set(e, (counts.get(e) ?? 0) + 1);
+    }
+    const places = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return { share: total ? ai[i] / total : 0, places };
+  });
 }
