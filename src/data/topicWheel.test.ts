@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { familyStats, topicWheelLayout } from './topicWheel';
+import { familyStats, topicWheelLayout, wheelLod } from './topicWheel';
 import type { Graph, GraphNode, GraphPost } from './types';
 
 // AI values in a snapshot are log weights in 0..1, never counts (types.ts).
@@ -41,5 +41,14 @@ describe('topic wheel from the snapshot (#94)', () => {
     const sectors = topicWheelLayout(old).sectors;
     expect(sectors.map((s) => s.name)).toEqual(['Golf & active', 'Other']);
     expect(familyStats(old, sectors).map((f) => f.share)).toEqual([0, 0]);
+  });
+});
+
+describe('wheelLod (#88)', () => {
+  it('names less the further the camera is', () => {
+    expect(wheelLod(200, 60)).toBe('far');
+    expect(wheelLod(80, 60)).toBe('middle');
+    expect(wheelLod(50, 60)).toBe('inside');
+    expect(wheelLod(20, 60)).toBe('close');
   });
 });

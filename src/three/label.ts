@@ -65,7 +65,16 @@ interface Item {
   /** Never culled: a few structural labels must always read. */
   always: boolean;
   tier: number;
+  /** Wheel labels (#88): pushed down on a clash instead of hidden. */
+  nudge: boolean;
+  /** Anchor beside the label's point, on the side away from this pivot's screen position. */
+  pivot: Vec3 | null;
 }
+
+/** How many times a nudged label may step down past a clash before it gives up. */
+const NUDGES = 12;
+/** Gap in pixels between a side-anchored label and its point. */
+const SIDE_GAP = 7;
 
 export class Labels {
   group = new THREE.Group();
@@ -73,6 +82,7 @@ export class Labels {
   private ndc = new THREE.Vector3();
   private fwd = new THREE.Vector3();
   private at = new THREE.Vector3();
+  private pv = new THREE.Vector3();
 
   /** Create, update or (text = null) remove a label. */
   set(
@@ -80,7 +90,7 @@ export class Labels {
     text: string | null,
     pos: Vec3,
     priority: number,
-    opts: { px?: number; color?: string; views?: string[]; always?: boolean; tier?: number } = {},
+    opts: { px?: number; color?: string; views?: string[]; always?: boolean; tier?: number; nudge?: boolean; pivot?: Vec3 } = {},
   ) {
     const tier = opts.tier ?? 0;
     const old = this.items.get(key);
@@ -97,11 +107,13 @@ export class Labels {
       item.priority = priority;
       if (opts.px) item.px = opts.px;
       item.tier = tier;
+      item.nudge = !!opts.nudge;
+      item.pivot = opts.pivot ?? null;
       return;
     }
     const sprite = makeLabel(text, { color: opts.color, plain: tier > 0 });
     this.group.add(sprite);
-    this.items.set(key, { sprite, text, pos, priority, px: opts.px ?? 15, views: opts.views ?? [], always: !!opts.always, tier });
+    this.items.set(key, { sprite, text, pos, priority, px: opts.px ?? 15, views: opts.views ?? [], always: !!opts.always, tier, nudge: !!opts.nudge, pivot: opts.pivot ?? null });
   }
 
   move(key: string, pos: Vec3) {
@@ -132,7 +144,7 @@ export class Labels {
   ) {
     let spent = 0;
     const k = 2 / (camera.projectionMatrix.elements[5] * h); // sprite scale per pixel, sizeAttenuation off
-    const placed: [number, number, number, number][] = [];
+    const placed: Rect[] = [];
     camera.getWorldDirection(this.fwd);
     for (const [key, it] of [...this.items].sort((a, b) => b[1].priority - a[1].priority)) {
       const s = it.sprite;
@@ -150,19 +162,49 @@ export class Labels {
       s.material.opacity = ALPHA[it.tier] * (1 - 0.6 * depth) * emphasis;
       const hPx = it.px * 1.6 * SCALE[it.tier] * THREE.MathUtils.lerp(0.85, 1, emphasis);
       const wPx = hPx * s.userData.aspect;
-      const x = ((this.ndc.x + 1) / 2) * w - wPx / 2;
-      const y = ((1 - this.ndc.y) / 2) * h - hPx - 6;
-      const rect: [number, number, number, number] = [x, y, x + wPx, y + hPx];
-      const clash = !it.always && placed.some((r) => rect[0] < r[2] && rect[2] > r[0] && rect[1] < r[3] && rect[3] > r[1]);
+      const ax = ((this.ndc.x + 1) / 2) * w;
+      const side = it.pivot ? this.sideOf(ax, it.pivot, camera, w) : 0;
+      const x = side > 0 ? ax + SIDE_GAP : side < 0 ? ax - SIDE_GAP - wPx : ax - wPx / 2;
+      const y = ((1 - this.ndc.y) / 2) * h - (side ? hPx / 2 : hPx + 6);
+      const rect = it.nudge && !it.always ? nudgeDown([x, y, x + wPx, y + hPx], placed, w, h) : ([x, y, x + wPx, y + hPx] as Rect);
+      const clash = !it.always && !!rect && hits(rect, placed);
       const counted = !it.always && !!budget?.counts(key);
       const over = counted && spent >= budget!.max;
-      s.visible = !clash && !over;
-      if (clash || over) continue;
+      s.visible = !!rect && !clash && !over;
+      if (!rect || clash || over) continue;
       if (counted) spent++;
       placed.push(rect);
       s.scale.set(hPx * s.userData.aspect * k, hPx * k, 1);
-      // Lift the pill a few pixels above its anchor.
-      s.center.set(0.5, -6 / hPx);
+      // The sprite's anchor point sits at `center` (0..1 of its box); shift it so the box lands on `rect`.
+      const anchorY = ((1 - this.ndc.y) / 2) * h;
+      s.center.set((ax - rect[0]) / wPx, (rect[3] - anchorY) / hPx);
     }
   }
+
+  /** +1 when the point lies right of the pivot on screen, -1 left, 0 near straight above or below it. */
+  private sideOf(ax: number, pivot: Vec3, camera: THREE.PerspectiveCamera, w: number): number {
+    const px = ((this.pv.set(pivot.x, pivot.y, pivot.z).project(camera).x + 1) / 2) * w;
+    return Math.abs(ax - px) < 0.02 * w ? 0 : ax > px ? 1 : -1;
+  }
+}
+
+type Rect = [number, number, number, number];
+
+const hits = (r: Rect, placed: Rect[]) => placed.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
+
+/**
+ * Step a box down below whatever it hits, up to NUDGES times. Null when it
+ * still clashes, or when it does not fit inside the w x h viewport: an
+ * off-screen label must not take a place or a budget slot from one that reads.
+ */
+export function nudgeDown(r: Rect, placed: Rect[], w = Infinity, h = Infinity): Rect | null {
+  let box: Rect = [...r];
+  const fits = (b: Rect) => b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= h;
+  for (let n = 0; n <= NUDGES; n++) {
+    const hit = placed.find((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]);
+    if (!hit) return fits(box) ? box : null;
+    const dy = hit[3] + 1 - box[1];
+    box = [box[0], box[1] + dy, box[2], box[3] + dy];
+  }
+  return null;
 }
