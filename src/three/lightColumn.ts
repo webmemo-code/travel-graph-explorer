@@ -32,9 +32,9 @@ export function columnFade(h: number): number {
   return 1 - t * t * (3 - 2 * t);
 }
 
-/** A tapered, open column geometry with its foot at y 0 and its top at `height`. */
-export function columnGeometry(footR: number, topR: number, height: number, segments = 24): THREE.CylinderGeometry {
-  const g = new THREE.CylinderGeometry(topR, footR, height, segments, 1, true);
+/** A tapered column geometry with its foot at y 0 and its top at `height`; open unless `capped` (for picking). */
+export function columnGeometry(footR: number, topR: number, height: number, segments = 24, capped = false): THREE.CylinderGeometry {
+  const g = new THREE.CylinderGeometry(topR, footR, height, segments, 1, !capped);
   g.translate(0, height / 2, 0);
   return g;
 }
@@ -81,4 +81,18 @@ export function withLightColumn(material: THREE.Material, o: LightColumnOptions)
   };
   material.customProgramCacheKey = () => `${prevKey}|lightColumn:${o.along}`;
   material.needsUpdate = true;
+}
+
+/**
+ * An open column has no top, so a ray from above passes through it. Let the
+ * mesh pick against a capped twin of its shape instead; hits report the mesh.
+ */
+export function pickCapped(mesh: THREE.Mesh, capped: THREE.BufferGeometry) {
+  const twin = new THREE.Mesh(capped);
+  mesh.raycast = (raycaster, out) => {
+    twin.matrixWorld.copy(mesh.matrixWorld);
+    const from = out.length;
+    twin.raycast(raycaster, out);
+    for (let i = from; i < out.length; i++) out[i].object = mesh;
+  };
 }

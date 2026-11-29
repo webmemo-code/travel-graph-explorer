@@ -8,7 +8,7 @@ import type { PlaceTree, Vec3 } from '../data/model';
 import type { Atlas } from '../data/atlas';
 import type { Graph, GraphNode, GraphPost, Perf, SiteKey, SiteMode } from '../data/types';
 import { fadeRange } from './depthFade';
-import { columnGeometry, withLightColumn } from './lightColumn';
+import { columnGeometry, pickCapped, withLightColumn } from './lightColumn';
 import { rasteriseLand } from './land';
 import { LAND_LEVELS, LOD_GLSL, LOD_SPACING_PX, latticeSpacing } from './dotLod';
 
@@ -345,6 +345,7 @@ export function buildArticleLayer(graph: Graph, _pos: Map<string, Vec3>, nodes: 
       const height = 1.2 + 3.4 * Math.log10(n);
       const geo = columnGeometry(0.3, 0.1, height); // foot on the skin
       const bar = new THREE.Mesh(geo, barMats[site]);
+      pickCapped(bar, columnGeometry(0.3, 0.1, height, 12, true));
       bar.position.copy(dir).multiplyScalar(DOME_R).addScaledVector(east, 0.34 * side);
       bar.quaternion.setFromUnitVectors(up, dir);
       bar.userData.key = node.key;
