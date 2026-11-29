@@ -8,13 +8,13 @@
   --orange-ink: #ffad42;
   --orange-wash: rgba(255, 144, 0, 0.2);
   --grey: #989898;
-  /* V2 agent palette (#88): lake blue for agents, ultramarine for depth, pink for what an agent just touched. */
-  --blue: #2f7de1;
-  --blue-ink: #8fbeff;
-  --blue-wash: rgba(47, 125, 225, 0.22);
-  --ultra: #2340a8;
-  --pink: #d63a76;
-  --pink-ink: #f0609a;
+  /* V3 agent palette (#88): jade for agents, deep teal for depth, gold amber for what an agent just touched and for reader arc heads. */
+  --jade: #12d6a8;     /* AI agents (V3, #88) */
+  --jade-ink: #7fe3c4;
+  --jade-wash: rgba(18, 214, 168, 0.18);
+  --deep: #063a31;     /* deep teal */
+  --amber: #ffc04a;    /* what an agent just touched; reader arc heads */
+  --amber-ink: #ffd27a;
   --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
   /* One type scale for the whole HUD (#65): mono labels, meta, body (rows and
      controls), headings, titles and the big count. */
@@ -55,8 +55,8 @@ button, input { font: inherit; color: inherit; }
 .fog i { position: absolute; inset: 0; }
 .fog .f-o { opacity: calc(1 - var(--visitor)); background: radial-gradient(60% 55% at 50% 50%, transparent 30%, rgba(255, 144, 0, 0.1) 100%); }
 .fog .f-b { opacity: var(--visitor);
-  background: radial-gradient(42% 38% at 80% 74%, rgba(214, 58, 118, 0.14), transparent 72%),
-    radial-gradient(60% 55% at 50% 50%, rgba(47, 125, 225, 0.16) 0%, transparent 40%, rgba(16, 32, 96, 0.6) 100%); }
+  background: radial-gradient(42% 38% at 80% 74%, rgba(255, 192, 74, 0.1), transparent 72%),
+    radial-gradient(60% 55% at 50% 50%, rgba(18, 214, 168, 0.08) 0%, transparent 40%, rgba(2, 16, 14, 0.7) 100%); }
 .fog .f-c { inset: -25%; opacity: 0.35; mix-blend-mode: screen; background-size: 640px 640px; animation: fog-drift 120s ease-in-out infinite alternate; /* drifts out and back: no jump at the loop */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.58 0 0 0 0 0.62 1.7 0 0 0 -0.72'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"); }
 .fog .f-g { opacity: 0.12; mix-blend-mode: screen; background-size: 180px 180px;
@@ -106,7 +106,7 @@ button, input { font: inherit; color: inherit; }
 .panel > .ph { margin-bottom: 8px; }
 .ph .right { margin-left: auto; font-size: var(--fs-meta); letter-spacing: 0.04em; text-transform: none; color: var(--ink); }
 .pdot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--orange); box-shadow: 0 0 8px var(--orange); }
-.pdot.blue { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+.pdot.jade { background: var(--jade); box-shadow: 0 0 8px var(--jade); }
 .big-row { display: flex; align-items: baseline; gap: 10px; }
 .big { font-family: var(--mono); font-size: var(--fs-big); font-weight: 800; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .big-row > span { color: var(--muted); font-size: var(--fs-meta); line-height: 1.3; }
@@ -129,7 +129,7 @@ button, input { font: inherit; color: inherit; }
 .rows button:hover, .rows button:focus-visible { background: rgba(255, 255, 255, 0.07); }
 /* The row live follow is showing: a bar in the panel's colour, not a selection. */
 .rows li.following button { background: rgba(255, 255, 255, 0.07); box-shadow: inset 2px 0 0 var(--orange); }
-.agents .rows li.following button { box-shadow: inset 2px 0 0 var(--blue); }
+.agents .rows li.following button { box-shadow: inset 2px 0 0 var(--jade); }
 .follow-toggle { font: inherit; font-family: var(--mono); font-size: var(--fs-label); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--ink); cursor: pointer; }
 .follow-toggle.on { background: rgba(255, 144, 0, 0.12); border-color: rgba(255, 144, 0, 0.28); color: var(--orange-ink); }
 .rows .who, .rows .what { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -140,8 +140,8 @@ button, input { font: inherit; color: inherit; }
 .rows .tag-reader { grid-row: 1 / span 2; align-self: center; background: var(--orange-wash); color: var(--orange-ink); }
 .rows .tag-reader.de { background: rgba(152, 152, 152, 0.16); color: var(--grey); }
 /* AI agents (#65, Set 2): purpose and route as a mono meta line after the name; the blog chip is the only chip. */
-.rows .who .meta { margin-left: 8px; font-family: var(--mono); font-size: var(--fs-label); font-weight: 400; color: var(--blue-ink); }
-.agents .rows .tag-site { grid-column: 2; grid-row: 1 / span 2; align-self: center; background: var(--blue-wash); color: var(--blue-ink); }
+.rows .who .meta { margin-left: 8px; font-family: var(--mono); font-size: var(--fs-label); font-weight: 400; color: var(--jade-ink); }
+.agents .rows .tag-site { grid-column: 2; grid-row: 1 / span 2; align-self: center; background: var(--jade-wash); color: var(--jade-ink); }
 .bot-icon { display: inline-flex; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 3px; overflow: hidden; }
 .bot-icon img { width: 14px; height: 14px; object-fit: contain; }
 .agents .rows .tag-site.de { background: rgba(152, 152, 152, 0.16); color: var(--grey); }
