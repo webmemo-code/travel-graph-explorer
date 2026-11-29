@@ -415,6 +415,10 @@ function Viewer({ graph }: { graph: Graph }) {
   const servedShown = showLive && noTour && !mobile;
   const stats = useMemo(() => liveStats(liveState ?? {}, mode), [liveState, mode]);
   const series = useMemo(() => history.map((s) => s[mode]), [history, mode]);
+  // The projection hub at the wheel's centre shows what was served while Live is on (#88).
+  useEffect(() => {
+    sceneRef.current?.setServed(live && liveState ? stats.served : null);
+  }, [live, liveState, stats]);
   const split = mode === 'both' && stats.total > 0 ? shareOf(stats.readers.travelmemo, stats.total) : null;
 
   // Tell the camera how much of the viewport the HUD covers, and publish the bar/strip sizes to CSS.
