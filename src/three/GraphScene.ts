@@ -270,6 +270,7 @@ export class GraphScene {
   private focusLinks = new THREE.Group();
   /** A selected portrait or emblem: its focus lines leave from coupling points on a ring, re-placed each frame (#88). */
   private focusFrom: { b: Box; targets: { kind: CouplingKind; to: Vec3 }[] } | null = null;
+  // House orange on purpose: the ring belongs to a selection and its orange focus lines, not to an agent's touch.
   private couplingRing = buildCouplingRing('#FF9000');
   private focusCore: THREE.LineSegments | null = null;
   private focusGlow: LineSegments2 | null = null;

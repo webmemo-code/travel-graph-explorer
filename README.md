@@ -78,7 +78,7 @@ them.
   because the page cache serves those without PHP. Each satellite and each row
   in the AI agents panel carries the company's site icon
   (`node scripts/fetch-bot-icons.mjs` refreshes them), its purpose and route
-  as one line after the name, and a blue EN or grey DE chip saying which blog
+  as one line after the name, and a jade EN or grey DE chip saying which blog
   was fetched. A new fetch listed in the panel flashes its target in the agent's
   colour: a place lights its country's border, which fades out along a sine
   within two seconds; a topic gets a dot over its cylinder, which settles to a faint glow

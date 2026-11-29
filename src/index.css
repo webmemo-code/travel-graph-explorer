@@ -8,7 +8,7 @@
   --orange-ink: #ffad42;
   --orange-wash: rgba(255, 144, 0, 0.2);
   --grey: #989898;
-  /* V2 agent palette (#88): lake blue for agents, ultramarine for depth, pink for what an agent just touched. */
+  /* V3 agent palette (#88): jade for agents, deep teal for depth, gold amber for what an agent just touched and for reader arc heads. */
   --jade: #12d6a8;     /* AI agents (V3, #88) */
   --jade-ink: #7fe3c4;
   --jade-wash: rgba(18, 214, 168, 0.18);
