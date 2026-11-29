@@ -1,8 +1,8 @@
 // Authors appear as their own faces instead of boxes: a round photo with a
-// glowing rim, drawn into a canvas once the image arrives.
+// feathered edge, drawn into a canvas once the image arrives.
 import * as THREE from 'three';
 
-export function makePortrait(id: string, rim: string): THREE.Sprite {
+export function makePortrait(id: string): THREE.Sprite {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -14,17 +14,16 @@ export function makePortrait(id: string, rim: string): THREE.Sprite {
   img.onload = () => {
     const ctx = canvas.getContext('2d')!;
     const r = size / 2;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(r, r, r - 10, 0, Math.PI * 2);
-    ctx.clip();
+    // No drawn rim (#88): a crisp stroke read as a hard line at every zoom. The photo's
+    // edge is feathered instead, and the coupling ring's soft rings frame it.
     ctx.drawImage(img, 0, 0, size, size);
-    ctx.restore();
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = rim;
-    ctx.beginPath();
-    ctx.arc(r, r, r - 6, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.globalCompositeOperation = 'destination-in';
+    const mask = ctx.createRadialGradient(r, r, r * 0.86, r, r, r);
+    mask.addColorStop(0, 'rgba(0,0,0,1)');
+    mask.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, size, size);
+    ctx.globalCompositeOperation = 'source-over';
     tex.needsUpdate = true;
   };
   img.src = `faces/${id}.png`;
