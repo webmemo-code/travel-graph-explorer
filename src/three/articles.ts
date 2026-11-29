@@ -8,6 +8,7 @@ import type { PlaceTree, Vec3 } from '../data/model';
 import type { Atlas } from '../data/atlas';
 import type { Graph, GraphNode, GraphPost, Perf, SiteKey, SiteMode } from '../data/types';
 import { fadeRange } from './depthFade';
+import { columnGeometry, pickCapped, withLightColumn } from './lightColumn';
 import { rasteriseLand } from './land';
 import { LAND_LEVELS, LOD_GLSL, LOD_SPACING_PX, latticeSpacing } from './dotLod';
 
@@ -325,9 +326,11 @@ export function buildArticleLayer(graph: Graph, _pos: Map<string, Vec3>, nodes: 
     counts.set(c, row);
   });
   const barMats: Record<SiteKey, THREE.MeshBasicMaterial> = {
-    travelmemo: new THREE.MeshBasicMaterial({ color: BAR_COLORS.travelmemo, transparent: true }),
-    reisememo: new THREE.MeshBasicMaterial({ color: BAR_COLORS.reisememo, transparent: true }),
+    travelmemo: new THREE.MeshBasicMaterial({ color: BAR_COLORS.travelmemo, transparent: true, depthWrite: false }),
+    reisememo: new THREE.MeshBasicMaterial({ color: BAR_COLORS.reisememo, transparent: true, depthWrite: false }),
   };
+  // Bars are light columns (#88): tapered, fading upward, ribbed and grained.
+  for (const m of Object.values(barMats)) withLightColumn(m, { along: 'uv', grain: 4 });
   const up = new THREE.Vector3(0, 1, 0);
   for (const node of nodes.values()) {
     const row = counts.get(node.key);
@@ -340,9 +343,9 @@ export function buildArticleLayer(graph: Graph, _pos: Map<string, Vec3>, nodes: 
       const n = row[site];
       if (!n) continue;
       const height = 1.2 + 3.4 * Math.log10(n);
-      const geo = new THREE.CylinderGeometry(0.26, 0.26, height, 12);
-      geo.translate(0, height / 2, 0); // base on the skin
+      const geo = columnGeometry(0.3, 0.1, height); // foot on the skin
       const bar = new THREE.Mesh(geo, barMats[site]);
+      pickCapped(bar, columnGeometry(0.3, 0.1, height, 12, true));
       bar.position.copy(dir).multiplyScalar(DOME_R).addScaledVector(east, 0.34 * side);
       bar.quaternion.setFromUnitVectors(up, dir);
       bar.userData.key = node.key;
@@ -359,10 +362,7 @@ export function buildArticleLayer(graph: Graph, _pos: Map<string, Vec3>, nodes: 
   const setVisitorMix = (mix: number) => {
     landDim.value = 0.8 * mix;
     articleDim.value = 0.5 * mix;
-    for (const m of Object.values(barMats)) {
-      m.opacity = 1 - 0.9 * mix;
-      m.depthWrite = mix < 0.01; // a fading bar must not hide the wheel behind it
-    }
+    for (const m of Object.values(barMats)) m.opacity = 1 - 0.9 * mix;
   };
 
   return {

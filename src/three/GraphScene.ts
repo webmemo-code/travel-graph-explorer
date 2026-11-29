@@ -8,6 +8,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { withDetailFade } from './detailFade';
+import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels } from './label';
 import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
@@ -431,10 +432,11 @@ export class GraphScene {
     this.scene.add(this.sky);
   }
 
-  private makeBox(node: GraphNode, box: THREE.CylinderGeometry, edges: THREE.EdgesGeometry, halo: THREE.Texture, base: Vec3): Box {
+  private makeBox(node: GraphNode, box: THREE.CylinderGeometry, edges: THREE.EdgesGeometry, halo: THREE.Texture, base: Vec3, hit: THREE.CylinderGeometry): Box {
     const color = GHOST.clone(); // every entity starts as a ghost; applyStyle and the spotlight colour it
     const mesh = new THREE.Mesh(box, new THREE.MeshStandardMaterial({ color, emissive: color, transparent: true, depthWrite: false, metalness: 0.1, roughness: GHOST_ROUGH }));
     mesh.userData.key = node.key;
+    pickCapped(mesh, hit); // the column is open at the top; picking still needs its lid
     const outline = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color, transparent: true }));
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     const face = node.class === 'people' ? makePortrait(node.id, CLASS_COLORS.people) : undefined;
@@ -442,6 +444,8 @@ export class GraphScene {
     withDetailFade(mesh.material, detail, 0.045);
     withDetailFade(outline.material, detail, 0.08);
     withDetailFade(glow.material, detail, 0.01, 0.15);
+    withLightColumn(mesh.material, { along: 'uv', grain: 2 });
+    withLightColumn(outline.material, { along: 'unit', grain: 2 });
     const sat = { value: 0 };
     if (face) withDetailFade(face.material, detail, 0.08, 0.45, sat);
     this.scene.add(mesh, outline, glow, ...(face ? [face] : []));
@@ -450,14 +454,16 @@ export class GraphScene {
   }
 
   private buildNodes() {
-    // Entities are cylinders: width = articles, height = AI fetches (#394).
-    const box = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
+    // Entities are cylinders: width = articles, height = AI fetches (#394). Since #88 they are
+    // light columns: tapered, open at the top, fading upward (lightColumn.ts).
+    const box = new THREE.CylinderGeometry(0.32, 0.5, 1, 24, 1, true);
+    const hit = new THREE.CylinderGeometry(0.32, 0.5, 1, 24);
     const edges = new THREE.EdgesGeometry(box, 30);
     this.hasAi = this.graph.nodes.some((n) => Object.values(n.sites).some((s) => s?.ai !== undefined));
     const halo = haloTexture();
     for (const node of this.graph.nodes) {
       const base = this.layouts.graph.get(node.key)!;
-      const main = this.makeBox(node, box, edges, halo, base);
+      const main = this.makeBox(node, box, edges, halo, base, hit);
       this.views.set(node.key, { key: node.key, node, pickable: true, ...main });
       this.place(main);
     }
@@ -1705,6 +1711,7 @@ export class GraphScene {
   private loop = () => {
     this.frame = requestAnimationFrame(this.loop);
     const t = this.clock.getElapsedTime();
+    columnTime.value = this.reduced.matches ? 0 : t; // the column grain drifts; it stands still under reduced motion
     if (this.flight) {
       const f = this.flight;
       const k = Math.min(1, (performance.now() - f.t0) / f.ms);
