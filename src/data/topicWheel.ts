@@ -6,11 +6,11 @@ import type { Vec3 } from './model';
 
 /**
  * Outer radius of the wheel. It used to fit inside the innermost place shell
- * (22), but from the opening view it read as a small disc; at 28 the family
+ * (22), but from the opening view it read as a small disc; at 36 the family
  * names have room around it. Continents near its plane are lifted clear of it
  * in globe.ts (#88).
  */
-export const WHEEL_R = 28;
+export const WHEEL_R = 36;
 /** The article scale: 0 articles at WHEEL_R0, WHEEL_MAX at WHEEL_R1, log10 in between. */
 export const WHEEL_R0 = 4;
 export const WHEEL_R1 = WHEEL_R - 1.5;
@@ -33,6 +33,12 @@ export const TOPIC_FAMILIES: { name: string; topics: string[] }[] = [
 
 const GAP = 0.06;
 const ZIGZAG = [0.5, 0.25, 0.75, 0.4, 0.6, 0.15, 0.85, 0.5];
+
+/**
+ * True for a point on the wheel's disc (a topic), within a little of its plane.
+ * Places near the plane are lifted clear of it (globe.ts), so they never match.
+ */
+export const onWheel = (v: Vec3) => Math.abs(v.y) < 3 && Math.hypot(v.x, v.z) <= WHEEL_R + 1;
 
 /** Angle (0 = world -z, clockwise from above) and radius to a point on the wheel plane. */
 export const wheelPoint = (a: number, r: number): Vec3 => ({ x: Math.sin(a) * r, y: 0, z: -Math.cos(a) * r });
@@ -105,7 +111,7 @@ export type WheelLod = 'far' | 'middle' | 'inside' | 'close';
 /** Beyond this many globe radii the wheel shows only its family names, grown with wheelFar. */
 export const LOD_FAR = 1.6;
 /** Nearer than this (world units) topics show their article counts. */
-export const LOD_CLOSE = 45; // about 17 units outside the rim (WHEEL_R 28)
+export const LOD_CLOSE = 53; // about 17 units outside the rim (WHEEL_R 36)
 
 /** Family names grow from this pixel size just outside the globe ... */
 export const FAMILY_PX: [number, number] = [12, 15];

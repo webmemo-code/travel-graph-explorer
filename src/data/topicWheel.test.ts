@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAMILY_PX, WHEEL_FAR, familyPx, familyStats, topicWheelLayout, wheelFar, wheelLod } from './topicWheel';
+import { FAMILY_PX, WHEEL_FAR, familyPx, familyStats, onWheel, WHEEL_R, topicWheelLayout, wheelFar, wheelLod } from './topicWheel';
 import type { Graph, GraphNode, GraphPost } from './types';
 
 // AI values in a snapshot are log weights in 0..1, never counts (types.ts).
@@ -48,7 +48,7 @@ describe('wheelLod (#88)', () => {
   it('names less the further the camera is', () => {
     expect(wheelLod(200, 60)).toBe('far');
     expect(wheelLod(80, 60)).toBe('middle');
-    expect(wheelLod(50, 60)).toBe('inside');
+    expect(wheelLod(57, 60)).toBe('inside');
     expect(wheelLod(20, 60)).toBe('close');
   });
 });
@@ -67,5 +67,13 @@ describe('wheel from afar (#88)', () => {
     expect(familyPx(0)).toBe(FAMILY_PX[0]);
     expect(familyPx(1)).toBe(FAMILY_PX[1]);
     expect(familyPx(wheelFar(184, 60))).toBeGreaterThan(FAMILY_PX[0]);
+  });
+});
+
+describe('onWheel (#88)', () => {
+  it('matches topics on the disc, not places lifted off it or beyond the rim', () => {
+    expect(onWheel({ x: WHEEL_R - 2, y: 0.5, z: 0 })).toBe(true);
+    expect(onWheel({ x: 10, y: 6, z: 0 })).toBe(false);
+    expect(onWheel({ x: WHEEL_R + 5, y: 0, z: 0 })).toBe(false);
   });
 });

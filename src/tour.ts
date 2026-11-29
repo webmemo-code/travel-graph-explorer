@@ -28,7 +28,7 @@ const cam = (p: [number, number, number], t: [number, number, number]): CameraKe
 // Stops without a camera get a canonical shot from GraphScene.tourShot.
 //
 // Coordinates: Switzerland sits straight ahead on -z, north up; the topic wheel
-// lies flat at y = 0 (r 28) with the two authors on its hub; place shells run
+// lies flat at y = 0 (r 36) with the two authors on its hub; place shells run
 // from r 22 (continents, lifted clear of the wheel) to r 52 (sights) toward the
 // skin at r 60.
 export const TOUR: TourStop[] = [
@@ -72,7 +72,7 @@ export const TOUR: TourStop[] = [
     select: 'topics/culinary-tourism',
     // From above the rim, the whole wheel and its towers at a glance; from the
     // Switzerland side (-z), where the inside stops before it look in from.
-    camera: cam([-22, 23, -51], [0, 1, 0]),
+    camera: cam([-28, 30, -66], [0, 1, 0]),
   },
   {
     title: 'Every theme starts with the two of us',

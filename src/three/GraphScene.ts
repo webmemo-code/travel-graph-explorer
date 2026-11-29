@@ -21,7 +21,7 @@ import { buildArticleLayer, type ArticleLayer } from './articles';
 import type { AtlasIndex } from './dome';
 import { haloTexture, makeEmblem, makePortrait } from './portrait';
 import { DOME_R, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topicsOverHotspots, type Headquarters } from '../data/globe';
-import { FAMILY_PX, WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyPx, familyStats, topicWheelLayout, wheelFar, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
+import { FAMILY_PX, WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyPx, familyStats, onWheel, topicWheelLayout, wheelFar, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { buildHub } from './hub';
 import { buildSkyFog } from './skyFog';
@@ -1594,10 +1594,10 @@ export class GraphScene {
     const o = { ...this.frameTans(), eye: this.camera.position };
     if (!path.interior) return framePair(path.points, o).key;
     // An agent: over its shoulder onto the skin above its target (#82). Topics
-    // on the wheel near the centre have no place on the skin: frame the beam.
+    // on the wheel (or anything near the centre) have no place on the skin: frame the beam.
     const sat = path.points[0];
     const entity = path.points[path.points.length - 1];
-    if (entity.length() <= DOME_R * 0.5) return framePair(beamToSkin(path.points), o).key;
+    if (entity.length() <= DOME_R * 0.5 || onWheel(entity)) return framePair(beamToSkin(path.points), o).key;
     // Real marker below the target's horizon: frame a stand-in instead, shown for this shot only.
     const proxy = row ? proxyAnchor(sat, entity) : null;
     const shot = frameAgent(proxy ?? sat, entity, o);
