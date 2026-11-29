@@ -11,6 +11,7 @@ import { withDetailFade } from './detailFade';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels } from './label';
 import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
+import { VisitorLight } from './visitorLight';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
 import { beamToSkin, frameAgent, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FlightResult, type PathPolicy } from './camera';
 import { agentTargets, brandColor, fetchResolver, listedFetches, tierOf, type LiveBySite } from '../data/live';
@@ -248,6 +249,11 @@ export class GraphScene {
   private photoSkyTarget = 0;
   private links = new THREE.Group();
   private wheel = new THREE.Group();
+  /** Two lights (#88): who arrived last colours the globe. */
+  private visitor = new VisitorLight();
+  private rim = rimGlow(DOME_R, '#FF9000');
+  private rimColors = { reader: new THREE.Color('#FF9000'), agent: new THREE.Color(TIER_COLORS.training) };
+  private wheelColors = { reader: new THREE.Color('#d4d4d4'), agent: new THREE.Color('#8FBEFF') };
   private focusLinks = new THREE.Group();
   private hotLines = new THREE.Group();
   private hotMats: LineMaterial[] = [];
@@ -367,7 +373,7 @@ export class GraphScene {
     shell.position.y = CUBE_Y;
     this.system.group.add(shell);
     this.system.labels.forEach((l, i) => this.labels.set(`sys-label:${i}`, l.text, l.pos, l.priority, { px: l.px, color: l.color, views: ['system'], always: true }));
-    this.articles.group.add(this.ghost, this.ghostFocus, this.flashGroup, rimGlow(DOME_R, '#FF9000'));
+    this.articles.group.add(this.ghost, this.ghostFocus, this.flashGroup, this.rim);
     this.scene.add(this.articles.group, this.links, this.wheel, this.focusLinks, this.hotLines, this.system.group, this.live.group);
     this.labelScene.add(this.labels.group);
     this.showViewDecor();
@@ -545,7 +551,25 @@ export class GraphScene {
   }
 
   /** Live readers and AI agents (null clears the layer). */
+  /** New arrivals of one poll (#88): the globe takes their light; during a hold they wait their turn. */
+  visitorsArrived(kinds: { reader: boolean; agent: boolean }) {
+    this.visitor.arriveAll(kinds, this.clock.getElapsedTime());
+  }
+
+  /** Per frame: ease the visitor light and apply it to the rim, the land, the bars and the wheel. */
+  private applyVisitorLight(dt: number) {
+    // Gated on the feed itself, not on live.group.visible (that follows the view): live off means readers' light.
+    const m = this.visitor.step(dt, this.clock.getElapsedTime(), this.reduced.matches) * (this.view === 'graph' && this.liveData ? 1 : 0);
+    const u = this.rim.material.uniforms;
+    u.uColor.value.copy(this.rimColors.reader).lerp(this.rimColors.agent, m);
+    u.uA.value = 0.32 + 0.14 * m; // blue reads darker than orange under additive blending
+    this.articles.setVisitorMix(m);
+    for (const c of this.wheel.children)
+      if (c instanceof THREE.LineSegments) (c.material as THREE.LineBasicMaterial).color.copy(this.wheelColors.reader).lerp(this.wheelColors.agent, m);
+  }
+
   setLive(data: LiveBySite | null) {
+    if (!data) this.visitor.reset(); // a new live session starts in the readers' light
     this.liveData = data;
     this.refreshLive();
   }
@@ -1717,6 +1741,7 @@ export class GraphScene {
     // One mechanism for the spin: the camera's auto-rotate, time-based here.
     const dt = Math.min(0.1, t - this.lastTick);
     this.lastTick = t;
+    this.applyVisitorLight(dt);
     if (this.view === 'system')
       this.controls.autoRotate = !this.reduced.matches && !this.touring && !this.flight && !this.pressed && !this.hovered && !this.selected && performance.now() - this.touchedAt > SPIN_IDLE_MS;
     // Drift: turn the eye about the line from the globe centre through the
@@ -1817,10 +1842,10 @@ function articleDisc(r0: number, r1: number, max: number, detail: { value: numbe
   return disc;
 }
 
-/** An orange glow that brightens toward the globe's edge; front faces only, so it vanishes once the camera is inside. */
-function rimGlow(radius: number, color: string): THREE.Mesh {
+/** A glow that brightens toward the globe's edge (orange, blue in the agents' light); front faces only, so it vanishes once the camera is inside. */
+function rimGlow(radius: number, color: string): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: 0.32 } },
     vertexShader: `
       varying vec3 vNormal;
       varying vec3 vView;
@@ -1832,11 +1857,12 @@ function rimGlow(radius: number, color: string): THREE.Mesh {
       }`,
     fragmentShader: `
       uniform vec3 uColor;
+      uniform float uA;
       varying vec3 vNormal;
       varying vec3 vView;
       void main() {
         float rim = pow( 1.0 - max( dot( normalize( vNormal ), normalize( vView ) ), 0.0 ), 3.6 );
-        gl_FragColor = vec4( uColor, rim * 0.32 );
+        gl_FragColor = vec4( uColor, rim * uA );
       }`,
     transparent: true,
     depthWrite: false,

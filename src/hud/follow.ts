@@ -17,18 +17,26 @@ export type Baseline = Map<SiteKey, Set<string>>;
  *   first reader.
  * - Several new rows: a reader first (people reading is the headline), else the
  *   freshest bot. `bots` come newest first, `readers` as the feed gives them.
+ * - `kinds`: which kinds of visitor newly arrived, for the globe's light (#88),
+ *   independent of the camera's reader-first choice; on the first poll, the kind
+ *   of the row picked.
  */
 export function nextFollow(
   prev: Baseline | null,
   readers: ReadingRow[],
   bots: ReadingRow[],
   present: SiteKey[],
-): { row: ReadingRow | null; baseline: Baseline } {
+): { row: ReadingRow | null; baseline: Baseline; kinds: { reader: boolean; agent: boolean } } {
   const baseline: Baseline = new Map(prev ?? []);
   for (const site of present) baseline.set(site, new Set([...readers, ...bots].filter((r) => r.site === site).map((r) => r.id)));
-  if (!prev) return { row: bots[0] ?? readers[0] ?? null, baseline };
+  if (!prev) {
+    const row = bots[0] ?? readers[0] ?? null;
+    return { row, baseline, kinds: { reader: row?.kind === 'reader', agent: row?.kind === 'bot' } };
+  }
   const isNew = (r: ReadingRow) => present.includes(r.site) && !!prev.get(r.site) && !prev.get(r.site)!.has(r.id);
-  return { row: readers.find(isNew) ?? bots.find(isNew) ?? null, baseline };
+  const reader = readers.find(isNew);
+  const bot = bots.find(isNew);
+  return { row: reader ?? bot ?? null, baseline, kinds: { reader: !!reader, agent: !!bot } };
 }
 
 /**
