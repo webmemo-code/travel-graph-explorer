@@ -76,6 +76,7 @@ export function withLightColumn(material: THREE.Material, o: LightColumnOptions)
         float colGrain = 0.7 + 0.6 * colNoise( vColP * uColGrain + vec3( 0.0, -uColTime * 0.6, 0.0 ) );
         float colFade = 1.0 - smoothstep( 0.05, 1.0, vColH );
         gl_FragColor.a *= colEdge * colRib * colGrain * colFade;
+        gl_FragColor.rgb *= 1.0 + 1.8 * ( 1.0 - smoothstep( 0.0, 0.3, vColH ) ); // a hot foot that blooms
         #include <tonemapping_fragment>`,
       );
   };

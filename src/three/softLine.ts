@@ -67,6 +67,7 @@ export function softLineMaterial(color: THREE.ColorRepresentation, along: 'x' | 
         float grain = 0.6 + 0.8 * vn(vec3(s * 18.0 - uTime * 0.8, vUv.x * 3.0 + vUv.y * 3.0, 1.7));
         float far = mix(0.08, 1.0, smoothstep(-0.2, 0.15, vF));
         vec3 col = mix(uColor, uHead, smoothstep(0.72, 0.97, s));
+        col *= 1.0 + 3.0 * smoothstep(0.86, 1.0, s); // a hot head that blooms; the rest of the line stays under the threshold
         gl_FragColor = vec4(col, uA * edge * lead * ends * grain * far * near);
       }`,
     transparent: true,

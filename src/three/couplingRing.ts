@@ -73,6 +73,7 @@ void main() {
   float rim = exp(-pow((r - 0.3) / 0.05, 2.0)) * (0.35 + 0.5 * uOn);
   float core = 1.0 - smoothstep(0.24, 0.3, r);
   vec3 col = mix(uColor, uCore, core * (1.0 - 0.6 * uOn));
+  col *= 1.0 + 2.0 * uOn * (1.0 - core); // a point with lines glows past the bloom threshold
   float a = max(core * 0.8, halo + rim);
   gl_FragColor = vec4(col, uA * min(1.0, a));
 }`;
