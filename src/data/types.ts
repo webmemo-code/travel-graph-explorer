@@ -63,6 +63,12 @@ export interface Graph {
   nodes: GraphNode[];
   edges: GraphEdge[];
   posts: GraphPost[];
+  /**
+   * The topic wheel's families from entity-map (#94), in wheel order, with each
+   * one's share of AI fetches (raw fetches summed before any log step) when AI
+   * was measured. Absent in older snapshots.
+   */
+  wheel?: { families: { name: string; topics: string[]; share?: number }[] };
   /** public/system.json, attached by the app when it loads; absent offline. */
   system?: SystemNumbers | null;
 }

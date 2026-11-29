@@ -21,7 +21,8 @@ import { buildArticleLayer, type ArticleLayer } from './articles';
 import type { AtlasIndex } from './dome';
 import { haloTexture, makeEmblem, makePortrait } from './portrait';
 import { DOME_R, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topicsOverHotspots, type Headquarters } from '../data/globe';
-import { WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, topicWheelLayout, wheelPoint } from '../data/topicWheel';
+import { WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyStats, topicWheelLayout, wheelPoint, type WheelSector } from '../data/topicWheel';
+import { buildWheelFx, type WheelFx } from './wheelV2';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
 import type { Atlas } from '../data/atlas';
 import { CLASS_COLORS, GHOST_COLOR, ancestorOfType, entityColor, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor, type PlaceTree, type Vec3 } from '../data/model';
@@ -250,6 +251,7 @@ export class GraphScene {
   private photoSkyTarget = 0;
   private links = new THREE.Group();
   private wheel = new THREE.Group();
+  private wheelFx: WheelFx | null = null;
   /** Two lights (#88): who arrived last colours the globe. */
   private visitor = new VisitorLight();
   private rim = rimGlow(DOME_R, '#FF9000');
@@ -508,7 +510,7 @@ export class GraphScene {
   }
 
   /** The topic wheel's rings, spokes, ticks and family labels; built once. */
-  private buildWheel(sectors: { name: string; from: number; to: number; mid: number }[]) {
+  private buildWheel(sectors: WheelSector[]) {
     const R = WHEEL_R + 1;
     const circle = (r: number, n = 128) => {
       const s: number[] = [];
@@ -541,9 +543,9 @@ export class GraphScene {
     for (let d = 1; d <= WHEEL_MAX; d *= 10)
       this.labels.set(`wheel-scale:${d}`, d === WHEEL_MAX ? `${d} articles` : `${d}`, { ...wheelPoint(0, articleRadius(d)), y: 0.3 }, 2400, { px: 10, color: '#9D9C9A', views: ['graph'] });
     add(sectors.flatMap((s) => radial(s.from - 0.03, WHEEL_R0, R)), 0.55);
-    const ticks: number[] = [];
-    for (let i = 0; i < 96; i++) ticks.push(...radial((2 * Math.PI * i) / 96, R, R + (i % 4 === 0 ? 1.1 : 0.5)));
-    add(ticks, 0.75);
+    // V2 (#88): fog sectors, rim band, dashed ring and one rim tick per tagged place.
+    this.wheelFx = buildWheelFx(sectors, familyStats(this.graph, sectors), WHEEL_R0, R, this.globeDetail);
+    this.wheel.add(this.wheelFx.group);
     for (const s of sectors) {
       this.labels.set(`wheel:${s.name}`, s.name.toUpperCase(), { ...wheelPoint(s.mid, WHEEL_R + 4), y: 0.6 }, 2500, { px: 12, color: '#BDBDBD', views: ['graph'] });
     }
@@ -579,8 +581,10 @@ export class GraphScene {
       this.container.parentElement?.style.setProperty('--visitor', m.toFixed(3));
       (this.scene.fog as THREE.FogExp2).color.copy(this.fogColors.reader).lerp(this.fogColors.agent, m);
     }
-    for (const c of this.wheel.children)
+    this.wheel.traverse((c) => {
       if (c instanceof THREE.LineSegments) (c.material as THREE.LineBasicMaterial).color.copy(this.wheelColors.reader).lerp(this.wheelColors.agent, m);
+    });
+    this.wheelFx?.set(m, this.reduced.matches ? 0 : this.clock.getElapsedTime());
   }
 
   setLive(data: LiveBySite | null) {
