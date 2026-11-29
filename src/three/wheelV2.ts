@@ -3,7 +3,7 @@
 // a faint grained band and a dashed ring close the rim; and the rim carries one
 // tick per place tagged with the family's topics, longer for more articles.
 // In the readers' light it all stays faint and grey; in the agents' light it
-// turns blue and comes forward.
+// turns jade and comes forward.
 import * as THREE from 'three';
 import { withDetailFade } from './detailFade';
 import { wheelPoint, type WheelSector } from '../data/topicWheel';
@@ -21,10 +21,10 @@ const VERT = /* glsl */ `
 varying vec2 vXZ;
 void main() { vXZ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
-/** Readers' grey and the agents' ultramarine (hub) to blue (rim). */
+/** Readers' grey and the agents' deep teal (hub) to jade (rim). */
 const GREY = new THREE.Color('#9D9C9A');
-const ULTRA = new THREE.Color('#2340a8');
-const BLUE = new THREE.Color('#2F7DE1');
+const ULTRA = new THREE.Color('#063A31'); // deep teal at the hub (V3)
+const BLUE = new THREE.Color('#12D6A8'); // jade at the rim (V3)
 
 /** Rim tick length for a place with `n` tagged articles. */
 export const tickLength = (n: number) => 0.35 + 0.55 * Math.log10(1 + Math.max(0, n));

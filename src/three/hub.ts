@@ -2,10 +2,10 @@
 // wheel, one per output AI agents and readers retrieve (HTML, JSON-LD,
 // EntityMap, llms.txt, OKF). Each rises and glows with what was served in the
 // live window, on a log scale so a single OKF fetch still shows beside many
-// HTML reads; a sector whose count rose since the last poll flushes pink (a
+// HTML reads; a sector whose count rose since the last poll flushes amber (a
 // net rise of a rolling count, not one fetch event). The two authors sit in the
 // hole, so the tallest sectors are kept behind them: the hub turns with the
-// camera. Warm grey in the readers' light, blue in the agents'.
+// camera. Warm grey in the readers' light, jade in the agents'.
 import * as THREE from 'three';
 import { SERVED_KEYS, type Served } from '../hud/derive';
 
@@ -13,12 +13,12 @@ export const HUB_R0 = 2.0;
 export const HUB_R1 = 3.8;
 const H_MIN = 0.35;
 const H_MAX = 3.2;
-/** Seconds a fresh serve stays pink before cooling back. */
+/** Seconds a fresh serve stays amber before cooling back. */
 const HOT_S = 2.5;
 
 const WARM = new THREE.Color('#B3A89A');
-const BLUE = new THREE.Color('#2F7DE1');
-const PINK = new THREE.Color('#D63A76');
+const JADE = new THREE.Color('#12D6A8');
+const AMBER = new THREE.Color('#FFC04A');
 
 /** Height of a sector serving `n` of a window whose largest output served `max`. */
 export function hubHeight(n: number, max: number): number {
@@ -99,7 +99,7 @@ void main() {
   float n = 0.6 + 0.8 * vn(vec3(vP.xz * 3.0, vP.y * 4.0 - uTime * 0.6));
   float fade = 1.0 - smoothstep(0.0, 1.0, vUv.y);
   float edge = 0.4 + 0.6 * pow(vEdge, 1.3);
-  vec3 col = mix(uColor, vec3(${PINK.r.toFixed(3)}, ${PINK.g.toFixed(3)}, ${PINK.b.toFixed(3)}), 0.85 * uHot);
+  vec3 col = mix(uColor, vec3(${AMBER.r.toFixed(3)}, ${AMBER.g.toFixed(3)}, ${AMBER.b.toFixed(3)}), 0.85 * uHot);
   gl_FragColor = vec4(col, uFade * min(1.0, (0.18 + 0.55 * uShare + 0.5 * uHot) * n * rib * fade * edge));
 }`;
 
@@ -107,7 +107,7 @@ export interface Hub {
   group: THREE.Group;
   /**
    * New served counts of the live window, for `scope` (the blog filter). A rise
-   * within the same scope flushes that sector pink; a new scope only sets a
+   * within the same scope flushes that sector amber; a new scope only sets a
    * fresh baseline. Null (Live off) hides the hub and clears every flush.
    */
   setServed(served: Served | null, now: number, scope?: string): void;
@@ -170,7 +170,7 @@ export function buildHub(): Hub {
       time.value = reduced ? 0 : now;
       fade.value = hubFade(camera.position.length());
       for (const s of sectors) {
-        s.uniforms.uColor.value.copy(WARM).lerp(BLUE, mix);
+        s.uniforms.uColor.value.copy(WARM).lerp(JADE, mix);
         const t = (now - s.hotAt) / (reduced ? 1.5 : HOT_S);
         s.uniforms.uHot.value = t >= 0 && t < 1 ? 1 - t * t : 0;
       }

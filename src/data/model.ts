@@ -6,7 +6,7 @@ export const PERF_RANK: Record<Perf, number> = { top10: 4, top25: 3, active: 2, 
 const STATUS_RANK: Record<Status, number> = { hub: 3, covered: 2, thin: 1, orphan: 0 };
 
 // Spotlight palette (#27): warm hues around the house orange, no green, no blue
-// (blues belong to AI agents). Colour means focus: entities show it only in the
+// (jade and its neighbours belong to AI agents). Colour means focus: entities show it only in the
 // spotlight, when selected or while being visited; otherwise they are GHOST grey.
 export const CLASS_COLORS: Record<string, string> = {
   places: '#FF9000',

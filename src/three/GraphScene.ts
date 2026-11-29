@@ -236,9 +236,9 @@ export class GraphScene {
   private tmp = new THREE.Vector3();
   private tmpColor = new THREE.Color();
   private tmpColor2 = new THREE.Color();
-  /** A flash's colour this frame: pink at its peak, the agent's colour as it settles (#88). */
+  /** A flash's colour this frame: amber at its peak, the agent's colour as it settles (#88). */
   private flashTint = new THREE.Color();
-  private touchPink = new THREE.Color(TOUCH_COLOR);
+  private touchAmber = new THREE.Color(TOUCH_COLOR);
   private tree: PlaceTree;
   private nodes: Map<string, GraphNode>;
   private atlas: Atlas | null = null;
@@ -263,9 +263,9 @@ export class GraphScene {
   private visitor = new VisitorLight();
   private rim = rimGlow(DOME_R, '#FF9000');
   private rimColors = { reader: new THREE.Color('#FF9000'), agent: new THREE.Color(TIER_COLORS.training) };
-  private wheelColors = { reader: new THREE.Color('#d4d4d4'), agent: new THREE.Color('#8FBEFF') };
-  /** Scene fog: the night, a touch of night lake in the agents' light. */
-  private fogColors = { reader: new THREE.Color('#101010'), agent: new THREE.Color('#0c1424') };
+  private wheelColors = { reader: new THREE.Color('#d4d4d4'), agent: new THREE.Color('#7FE3C4') };
+  /** Scene fog: the night, a touch of deep teal in the agents' light. */
+  private fogColors = { reader: new THREE.Color('#101010'), agent: new THREE.Color('#06100e') };
   private fogMix = -1;
   private focusLinks = new THREE.Group();
   /** A selected portrait or emblem: its focus lines leave from coupling points on a ring, re-placed each frame (#88). */
@@ -587,7 +587,7 @@ export class GraphScene {
     const m = this.visitor.step(dt, this.clock.getElapsedTime(), this.reduced.matches) * (this.view === 'graph' && this.liveData ? 1 : 0);
     const u = this.rim.material.uniforms;
     u.uColor.value.copy(this.rimColors.reader).lerp(this.rimColors.agent, m);
-    u.uA.value = 0.32 + 0.14 * m; // blue reads darker than orange under additive blending
+    u.uA.value = 0.32 + 0.14 * m; // jade reads darker than orange under additive blending
     this.articles.setVisitorMix(m);
     // The fog layers over the canvas (App's .fog) read --visitor; write it only when it moves.
     if (Math.abs(m - this.fogMix) > 0.002 || (m !== this.fogMix && (m === 0 || m === 1))) {
@@ -665,8 +665,8 @@ export class GraphScene {
       const color = this.mode === 'both' ? f.color : f.siteColors.get(this.mode);
       if (!on || f.start === null || !color) continue;
       const e = f.kind === 'country' ? borderEnvelope(t - f.start) : envelope(t - f.start, this.reduced.matches);
-      const pink = f.kind === 'country' ? touchTint(e, BORDER_TINT_FLOOR) : touchAt(t - f.start, this.reduced.matches);
-      const tint = this.flashTint.set(color).lerp(this.touchPink, pink);
+      const touch = f.kind === 'country' ? touchTint(e, BORDER_TINT_FLOOR) : touchAt(t - f.start, this.reduced.matches);
+      const tint = this.flashTint.set(color).lerp(this.touchAmber, touch);
       shown.add(f.key);
       if (f.kind === 'country') {
         let fl = this.flashLines.get(f.key);
@@ -719,7 +719,7 @@ export class GraphScene {
           fl.line.visible = e > 0.003 && fl.line.geometry.instanceCount > 0;
         }
       } else {
-        // The cylinder shows through the skin in pink, then settles faint in the agent's colour.
+        // The cylinder shows through the skin in amber, then settles faint in the agent's colour.
         const v = this.views.get(f.key);
         if (!v) continue;
         this.flashTopics.add(f.key);
@@ -1967,7 +1967,7 @@ function articleDisc(r0: number, r1: number, max: number, detail: { value: numbe
   return disc;
 }
 
-/** A glow that brightens toward the globe's edge (orange, blue in the agents' light); front faces only, so it vanishes once the camera is inside. */
+/** A glow that brightens toward the globe's edge (orange, jade in the agents' light); front faces only, so it vanishes once the camera is inside. */
 function rimGlow(radius: number, color: string): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const material = new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: 0.32 } },

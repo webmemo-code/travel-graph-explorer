@@ -423,7 +423,7 @@ export function buildSystem(graph: Graph, numbers: SystemNumbers | null, globeRa
     readerAt.set(key, centre);
   });
   // Many travelers arrive through a search engine or an AI answer, not
-  // directly: blue arcs from those readers up to the travelers above them.
+  // directly: search-tier arcs from those readers up to the travelers above them.
   const referrals = ['sys:google', 'sys:ai-search', 'sys:assistants'].map((from) => {
     const a = readerAt.get(from)!;
     const b = readerAt.get('sys:travelers')!;

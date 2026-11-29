@@ -18,6 +18,8 @@ export interface SoftLineOptions {
   lead: 'start' | 'end';
   /** Overall strength, 0..1. */
   opacity?: number;
+  /** Colour the line turns into towards its leading end (defaults to its own colour). */
+  head?: THREE.ColorRepresentation;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface SoftLineOptions {
  */
 export function softLineMaterial(color: THREE.ColorRepresentation, along: 'x' | 'y', o: SoftLineOptions): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: o.opacity ?? 0.5 }, uTime: { value: 0 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uHead: { value: new THREE.Color(o.head ?? color) }, uA: { value: o.opacity ?? 0.5 }, uTime: { value: 0 } },
     defines: { ALONG: along === 'x' ? 'vUv.x' : 'vUv.y', LEAD_END: o.lead === 'end' ? 1 : 0 },
     vertexShader: /* glsl */ `
       varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vF;
@@ -40,7 +42,7 @@ export function softLineMaterial(color: THREE.ColorRepresentation, along: 'x' | 
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uColor; uniform float uA; uniform float uTime;
+      uniform vec3 uColor; uniform vec3 uHead; uniform float uA; uniform float uTime;
       varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vF;
       ${NOISE}
       void main() {
@@ -53,7 +55,8 @@ export function softLineMaterial(color: THREE.ColorRepresentation, along: 'x' | 
         float ends = smoothstep(0.0, 0.06, s) * smoothstep(0.0, 0.03, 1.0 - s);
         float grain = 0.6 + 0.8 * vn(vec3(s * 18.0 - uTime * 0.8, vUv.x * 3.0 + vUv.y * 3.0, 1.7));
         float far = mix(0.08, 1.0, smoothstep(-0.2, 0.15, vF));
-        gl_FragColor = vec4(uColor, uA * edge * lead * ends * grain * far);
+        vec3 col = mix(uColor, uHead, smoothstep(0.72, 0.97, s));
+        gl_FragColor = vec4(col, uA * edge * lead * ends * grain * far);
       }`,
     transparent: true,
     depthWrite: false,
@@ -64,9 +67,9 @@ export function softLineMaterial(color: THREE.ColorRepresentation, along: 'x' | 
 }
 
 /** A soft halo along a curved path (a reader arc). */
-export function softArc(points: THREE.Vector3[], radius: number, color: THREE.ColorRepresentation, opacity = 0.5): THREE.Mesh<THREE.TubeGeometry, THREE.ShaderMaterial> {
+export function softArc(points: THREE.Vector3[], radius: number, color: THREE.ColorRepresentation, opacity = 0.5, head?: THREE.ColorRepresentation): THREE.Mesh<THREE.TubeGeometry, THREE.ShaderMaterial> {
   const curve = new THREE.CatmullRomCurve3(points);
-  return new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(16, points.length), radius, 6, false), softLineMaterial(color, 'x', { lead: 'end', opacity }));
+  return new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(16, points.length), radius, 6, false), softLineMaterial(color, 'x', { lead: 'end', opacity, head }));
 }
 
 /** Unit beam: an open cylinder from y 0 to y 1, placed per frame by placeBeam. */

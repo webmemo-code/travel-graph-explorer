@@ -1,5 +1,5 @@
 // Two lights (#88): the globe takes the colour of whoever arrived last. A
-// reader keeps today's orange globe; an AI agent turns the shine blue, fades the
+// reader keeps today's orange globe; an AI agent turns the shine jade, fades the
 // land and the country bars, and brings the topic wheel forward. A switch holds
 // for HOLD_S, so a busy minute does not flicker; an arrival during the hold waits
 // and takes over once the hold ends. Pure timing; GraphScene draws it.
@@ -12,7 +12,7 @@ export const HOLD_S = 3;
 export const EASE_PER_S = 2.4;
 
 export class VisitorLight {
-  /** 0 = readers' orange light, 1 = agents' blue light; eased towards `target`. */
+  /** 0 = readers' orange light, 1 = agents' jade light; eased towards `target`. */
   mix = 0;
   target = 0;
   private holdUntil = -Infinity;

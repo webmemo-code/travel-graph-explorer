@@ -50,10 +50,10 @@ export const READER_LINE_STYLE: Record<SiteKey, { far: [number, number]; local: 
   travelmemo: { far: [6, 0.5], local: [1.6, 0.2] },
   reisememo: { far: [1.6, 1.6], local: [0.45, 0.45] },
 };
-// V2 agent palette (#88): darker blues, each still >= 4.4:1 on the #101010 night so labels stay readable.
-export const TIER_COLORS: Record<BotTier, string> = { training: '#2F7DE1', search: '#6F98E0', user: '#5B78EC', other: '#9D9C9A' };
-/** Vase pink: whatever an agent just touched flushes this colour, then settles back to its tier colour (#88). */
-export const TOUCH_COLOR = '#D63A76';
+// V3 (#88): jade, cyan teal and lime around jade, chosen in the lookbook (option B): one family, apart at a glance.
+export const TIER_COLORS: Record<BotTier, string> = { training: '#12D6A8', search: '#3CC8E0', user: '#A6E36A', other: '#9D9C9A' };
+/** Gold amber: whatever an agent just touched flushes this colour, then settles back to its tier colour (#88, V3). Reader arcs land in it too. */
+export const TOUCH_COLOR = '#FFC04A';
 const TIER_ORBIT: Record<BotTier, number> = { training: 1.55, search: 1.42, user: 1.3, other: 1.65 };
 const WINDOW_S = 1800;
 // Six operators sit within 60 km of each other in the Bay Area; at globe scale
@@ -327,7 +327,7 @@ export class LiveLayer {
     this.readerGroup.add(arc);
     this.arcs.push(arc);
     // A blurred halo under the crisp dashes, brighter where the arc lands (#88).
-    const halo = softArc(points, local ? 0.35 : 0.55, READER_ARC_COLORS[site], local ? 0.3 : 0.45);
+    const halo = softArc(points, local ? 0.35 : 0.55, READER_ARC_COLORS[site], local ? 0.3 : 0.45, TOUCH_COLOR); // amber head where it lands
     this.readerGroup.add(halo);
     this.halos.push(halo);
   }

@@ -36,7 +36,7 @@ export function envelope(s: number, reduced = false): number {
 }
 
 /**
- * How pink a flash is at envelope value `e` (#88): fully pink at the peak, none
+ * How amber a flash is at envelope value `e` (#88): fully amber at the peak, none
  * at `floor`, so a topic settles into its tier colour; a border (floor
  * BORDER_TINT_FLOOR) shows the operator's brand colour for the second half of its fade.
  */
@@ -44,14 +44,14 @@ export function touchTint(e: number, floor = FLOOR): number {
   return Math.min(1, Math.max(0, (e - floor) / (1 - floor)));
 }
 
-/** Seconds a topic's pink cue takes to settle under reduced motion. */
+/** Seconds a topic's amber cue takes to settle under reduced motion. */
 export const TOUCH_REDUCED_S = 1.5;
 
 /**
- * A topic flash's pink weight `s` seconds after it started (#88). With motion it
+ * A topic flash's amber weight `s` seconds after it started (#88). With motion it
  * follows the flicker envelope (touchTint). Under reduced motion the opacity only
  * rises to the floor, where touchTint is zero, so the tint gets its own plain
- * fade: pink at the start, the tier colour after TOUCH_REDUCED_S.
+ * fade: amber at the start, the tier colour after TOUCH_REDUCED_S.
  */
 export function touchAt(s: number, reduced = false): number {
   if (s < 0) return 0;
@@ -59,7 +59,7 @@ export function touchAt(s: number, reduced = false): number {
   return touchTint(envelope(s));
 }
 
-/** Border envelope value below which a border shows its brand colour without pink. */
+/** Border envelope value below which a border shows its brand colour without amber. */
 export const BORDER_TINT_FLOOR = 0.5;
 
 /** A country border fades out over this many seconds, to nothing. */

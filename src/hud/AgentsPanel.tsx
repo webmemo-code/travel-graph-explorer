@@ -6,7 +6,7 @@ import { AGENT_ROWS, botIcon } from '../data/live';
 export function AgentsPanel({ rows, count, onPick, active }: { rows: ReadingRow[]; count: number; onPick: (key: string, row?: string) => void; active?: string | null }) {
   return (
     <section className="hud panel agents" aria-label="AI agents">
-      <PanelHead dot="blue" label="AI agents" right={<span key={count} className="flick">{count} fetches</span>} />
+      <PanelHead dot="jade" label="AI agents" right={<span key={count} className="flick">{count} fetches</span>} />
       <ul className="rows">
         {rows.slice(0, AGENT_ROWS).map((r) => (
           <li key={r.id} className={r.id === active ? 'flick following' : 'flick'} aria-current={r.id === active || undefined}>
@@ -21,7 +21,7 @@ export function AgentsPanel({ rows, count, onPick, active }: { rows: ReadingRow[
                 <span className="meta">{[TIER_LABELS[r.tier!], routeLabel(r.route)].filter(Boolean).join(' · ')}</span>
               </span>
               <span className="what">→ {r.what}</span>
-              {/* Which blog the agent fetched from: blue like the bot design, DE grey as on reader rows. */}
+              {/* Which blog the agent fetched from: jade like the bot design, DE grey as on reader rows. */}
               <span className={`tag tag-site${r.site === 'reisememo' ? ' de' : ''}`}>{r.site === 'travelmemo' ? 'EN' : 'DE'}</span>
             </button>
           </li>
