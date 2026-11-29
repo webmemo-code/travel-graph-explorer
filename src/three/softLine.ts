@@ -34,30 +34,34 @@ export function softLineMaterial(color: THREE.ColorRepresentation, along: 'x' | 
     uniforms: { uColor: { value: new THREE.Color(color) }, uHead: { value: new THREE.Color(o.head ?? color) }, uA: { value: o.opacity ?? 0.5 }, uTime: { value: 0 } },
     defines: { ALONG: along === 'x' ? 'vUv.x' : 'vUv.y', LEAD_END: o.lead === 'end' ? 1 : 0, NEAR_FROM: NEAR_FADE[0].toFixed(1), NEAR_TO: NEAR_FADE[1].toFixed(1) },
     vertexShader: /* glsl */ `
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vF; varying float vDist;
+      varying vec3 vN; varying vec3 vPos; varying vec2 vUv; varying float vF;
       void main() {
         vUv = uv;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vN = normalize(normalMatrix * normal);
-        vV = normalize(-mv.xyz);
-        vDist = length(mv.xyz);
+        // The raw view-space position, not its length: a straight beam is one segment
+        // long, so a length taken here would be interpolated between the two end rings
+        // and miss a camera close to the beam's middle.
+        vPos = mv.xyz;
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vF = dot(normalize(wp.xyz), normalize(cameraPosition - wp.xyz));
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor; uniform vec3 uHead; uniform float uA; uniform float uTime;
-      varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying float vF; varying float vDist;
+      varying vec3 vN; varying vec3 vPos; varying vec2 vUv; varying float vF;
       ${NOISE}
       void main() {
         float s = ALONG;
+        float dist = length(vPos);
+        vec3 view = -vPos / max(dist, 1e-4);
         #if LEAD_END == 0
           s = 1.0 - s;
         #endif
         // A blur, not a band: brightest along the middle, gone well before the silhouette.
-        float edge = pow(smoothstep(0.15, 1.0, abs(dot(normalize(vN), normalize(vV)))), 3.0);
+        float edge = pow(smoothstep(0.15, 1.0, abs(dot(normalize(vN), view))), 3.0);
         // Up close the halo would fill the screen as a flat band: fade it, the core line stays.
-        float near = smoothstep(NEAR_FROM, NEAR_TO, vDist);
+        float near = smoothstep(NEAR_FROM, NEAR_TO, dist);
         float lead = 0.35 + 0.65 * smoothstep(0.0, 1.0, s);
         float ends = smoothstep(0.0, 0.06, s) * smoothstep(0.0, 0.03, 1.0 - s);
         float grain = 0.6 + 0.8 * vn(vec3(s * 18.0 - uTime * 0.8, vUv.x * 3.0 + vUv.y * 3.0, 1.7));
