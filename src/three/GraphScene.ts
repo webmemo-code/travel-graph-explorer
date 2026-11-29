@@ -453,7 +453,7 @@ export class GraphScene {
     pickCapped(mesh, hit); // the column is open at the top; picking still needs its lid
     const outline = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color, transparent: true }));
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const face = node.class === 'people' ? makePortrait(node.id, CLASS_COLORS.people) : undefined;
+    const face = node.class === 'people' ? makePortrait(node.id) : undefined;
     const detail = { value: 1 };
     withDetailFade(mesh.material, detail, 0.045);
     withDetailFade(outline.material, detail, 0.08);
