@@ -20,8 +20,8 @@ import { CUBE_Y, GHOST_SHELL, MINI, buildSystem, miniGlobePositions } from './sy
 import { buildArticleLayer, type ArticleLayer } from './articles';
 import type { AtlasIndex } from './dome';
 import { haloTexture, makeEmblem, makePortrait } from './portrait';
-import { DOME_R, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topicsOverHotspots, type Headquarters } from '../data/globe';
-import { WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyStats, topicWheelLayout, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
+import { DOME_R, clearWheel, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topicsOverHotspots, type Headquarters } from '../data/globe';
+import { FAMILY_PX, WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyPx, familyStats, onWheel, topicWheelLayout, wheelFar, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { buildHub } from './hub';
 import { buildSkyFog } from './skyFog';
@@ -217,6 +217,8 @@ export class GraphScene {
   private bloom: BloomComposerResult;
   private views = new Map<string, NodeView>();
   private layouts: Record<'graph' | 'system', Map<string, Vec3>>;
+  /** Places at their true geographic directions, before the boxes are lifted clear of the wheel. */
+  private geo = new Map<string, Vec3>();
   private articles: ArticleLayer;
   private postsByKey = new Map<string, GraphPost>();
   /** Whether the snapshot carries AI fetch weights; without them cylinders keep height = width. */
@@ -246,6 +248,10 @@ export class GraphScene {
   private ghost = new THREE.Group();
   private ghostFocus = new THREE.Group();
   private globeDetail = { value: 0 };
+  /** The wheel's own detail: it fades with the globe's on the way out, then returns from afar (#88). */
+  private wheelDetail = { value: 0 };
+  /** Label keys of the wheel's family names, resized with distance. */
+  private familyKeys: string[] = [];
   private photos: { tex: THREE.Texture; index: AtlasIndex } | null = null;
   // A blurred photo of the selection's best article, fading in over the sky.
   private photoSky!: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
@@ -386,6 +392,9 @@ export class GraphScene {
     // Topics have no latitude: they sit on the wheel in the middle instead.
     const wheel = topicWheelLayout(graph);
     wheel.pos.forEach((p, k) => globe.set(k, p));
+    // Place boxes near the wheel's plane hang clear of it; their true directions stay in geo.
+    this.geo = geo;
+    for (const n of graph.nodes) if (n.class === 'places' && globe.has(n.key)) globe.set(n.key, clearWheel(globe.get(n.key)!));
     this.layouts = {
       graph: globe,
       system: miniGlobePositions(globe),
@@ -555,7 +564,7 @@ export class GraphScene {
       g.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
       // Light grey and additive: just bright enough to catch a little bloom.
       const mat = new THREE.LineBasicMaterial({ color: '#d4d4d4', transparent: true, depthWrite: false, opacity, blending: THREE.AdditiveBlending });
-      withDetailFade(mat, this.globeDetail, 0.05);
+      withDetailFade(mat, this.wheelDetail, 0.05);
       this.wheel.add(new THREE.LineSegments(g, mat));
     };
     add(circle(R), 0.9);
@@ -563,15 +572,16 @@ export class GraphScene {
     // each decade (1-2, 2-3 ... 9-10) fades in towards its end, the decades more
     // strongly, and the whole disc brightens towards the rim (more articles). The bands
     // narrow towards every decade's end, like log paper. Decades are labelled.
-    this.wheel.add(articleDisc(WHEEL_R0, articleRadius(WHEEL_MAX), WHEEL_MAX, this.globeDetail));
+    this.wheel.add(articleDisc(WHEEL_R0, articleRadius(WHEEL_MAX), WHEEL_MAX, this.wheelDetail));
     for (let d = 1; d <= WHEEL_MAX; d *= 10)
       this.labels.set(`wheel-scale:${d}`, d === WHEEL_MAX ? `${d} articles` : `${d}`, { ...wheelPoint(0, articleRadius(d)), y: 0.3 }, 2400, { px: 10, color: '#9D9C9A', views: ['graph'] });
     add(sectors.flatMap((s) => radial(s.from - 0.03, WHEEL_R0, R)), 0.55);
     // V2 (#88): fog sectors, rim band, dashed ring and one rim tick per tagged place.
-    this.wheelFx = buildWheelFx(sectors, familyStats(this.graph, sectors), WHEEL_R0, R, this.globeDetail);
+    this.wheelFx = buildWheelFx(sectors, familyStats(this.graph, sectors), WHEEL_R0, R, this.wheelDetail);
     this.wheel.add(this.wheelFx.group, this.hub.group);
+    this.familyKeys = sectors.map((s) => `wheel:${s.name}`);
     for (const s of sectors) {
-      this.labels.set(`wheel:${s.name}`, s.name.toUpperCase(), { ...wheelPoint(s.mid, WHEEL_R + 4), y: 0.6 }, 2500, { px: 12, color: '#BDBDBD', views: ['graph'], nudge: true, pivot: WHEEL_CENTRE });
+      this.labels.set(`wheel:${s.name}`, s.name.toUpperCase(), { ...wheelPoint(s.mid, WHEEL_R + 4), y: 0.6 }, 2500, { px: FAMILY_PX[0], color: '#BDBDBD', views: ['graph'], nudge: true, pivot: WHEEL_CENTRE });
     }
   }
 
@@ -1253,6 +1263,9 @@ export class GraphScene {
   /** Labels.update budget: spotlight labels count towards the cap; overrides (hold) and non-entity labels never do. */
   private budgeted = (key: string) => this.view === 'graph' && (this.views.get(key)?.hold ?? 1) <= 0;
 
+  /** Labels.update hook outside the globe: the wheel's family names, and the selected entity's name (Codex on #105). */
+  private outsideHide = (key: string) => !key.startsWith('wheel:') && key !== this.selected;
+
   /** Labels.update hook: in the globe view an entity label shows only while it is in labelOn. */
   private hideLabel = (key: string) =>
     (this.view === 'graph' && this.views.has(key) && !this.labelOn.has(key)) || (key.startsWith('hub:') && this.hub.faded());
@@ -1267,6 +1280,7 @@ export class GraphScene {
       ? 1 - THREE.MathUtils.smoothstep(this.camera.position.length(), DOME_R * 0.9, DOME_R * 1.9)
       : 1;
     this.globeDetail.value = overview;
+    this.wheelDetail.value = this.view === 'graph' ? Math.max(overview, wheelFar(this.camera.position.length(), DOME_R)) : 1;
     const tint = (m: THREE.Material & { color: THREE.Color }, f: number) => {
       m.color.copy((m.userData.base ??= m.color.clone()) as THREE.Color).multiplyScalar(f);
     };
@@ -1588,10 +1602,10 @@ export class GraphScene {
     const o = { ...this.frameTans(), eye: this.camera.position };
     if (!path.interior) return framePair(path.points, o).key;
     // An agent: over its shoulder onto the skin above its target (#82). Topics
-    // on the wheel near the centre have no place on the skin: frame the beam.
+    // on the wheel (or anything near the centre) have no place on the skin: frame the beam.
     const sat = path.points[0];
     const entity = path.points[path.points.length - 1];
-    if (entity.length() <= DOME_R * 0.5) return framePair(beamToSkin(path.points), o).key;
+    if (entity.length() <= DOME_R * 0.5 || onWheel(entity)) return framePair(beamToSkin(path.points), o).key;
     // Real marker below the target's horizon: frame a stand-in instead, shown for this shot only.
     const proxy = row ? proxyAnchor(sat, entity) : null;
     const shot = frameAgent(proxy ?? sat, entity, o);
@@ -1740,7 +1754,8 @@ export class GraphScene {
 
   /** Viewport pixel of an entity's spot on the skin; null when hidden behind the globe or off screen. */
   screenPoint(key: string): { x: number; y: number } | null {
-    const base = this.views.get(key)?.base;
+    // A place's marker sits on the skin in its true direction, not above its lifted box.
+    const base = (this.nodes.get(key)?.class === 'places' ? this.geo.get(key) : undefined) ?? this.views.get(key)?.base;
     if (!base) return null;
     const p = new THREE.Vector3(base.x, base.y, base.z).normalize().multiplyScalar(DOME_R);
     const eye = this.camera.position;
@@ -1935,17 +1950,22 @@ export class GraphScene {
     for (const v of this.views.values()) if (v.face && v.node.class === 'people') this.labels.move(v.key, this.anchor(v));
     const { clientWidth: w, clientHeight: h } = this.container;
     // Labels anchor to the interior entity shells, not the geographic surface. Outside the
-    // globe only the wheel's family names read, and from far away none (#88).
+    // globe only the wheel's family names read, growing with distance so they stay legible (#88).
     const lod = this.view === 'graph' ? wheelLod(this.camera.position.length(), DOME_R) : 'inside';
     if ((lod === 'close') !== (this.lod === 'close')) {
       this.lod = lod;
       this.applyStyle(); // topic labels gain or drop their counts
     }
     this.lod = lod;
-    this.labels.group.visible = lod !== 'far';
     const faces = this.faceRects(w, h);
-    if (lod === 'middle') this.labels.update(this.camera, w, h, this.view, onlyFamilies, fade, 1, undefined, faces);
-    else if (lod !== 'far') this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 }, faces);
+    if (lod === 'middle' || lod === 'far') {
+      const px = familyPx(wheelFar(this.camera.position.length(), DOME_R));
+      for (const k of this.familyKeys) this.labels.resize(k, px);
+      this.labels.update(this.camera, w, h, this.view, this.outsideHide, fade, 1, undefined, faces);
+    } else {
+      for (const k of this.familyKeys) this.labels.resize(k, FAMILY_PX[0]);
+      this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 }, faces);
+    }
     this.sky.position.copy(this.camera.position);
     this.bloom.composer.render();
     this.renderer.autoClear = false;
@@ -1991,7 +2011,6 @@ function scaleBox(b: Box, k: number) {
 
 const WHEEL_CENTRE: Vec3 = { x: 0, y: 0, z: 0 };
 /** From outside the globe only the wheel's family names read (#88). */
-const onlyFamilies = (key: string) => !key.startsWith('wheel:');
 
 /** The topic wheel's article scale: a flat disc whose bands fade in along a log10 scale (#27). */
 function articleDisc(r0: number, r1: number, max: number, detail: { value: number }): THREE.Mesh {
