@@ -49,7 +49,10 @@ export const READER_LINE_STYLE: Record<SiteKey, { far: [number, number]; local: 
   travelmemo: { far: [6, 0.5], local: [1.6, 0.2] },
   reisememo: { far: [1.6, 1.6], local: [0.45, 0.45] },
 };
-export const TIER_COLORS: Record<BotTier, string> = { training: '#4C96F2', search: '#8FBEFF', user: '#2F7DE1', other: '#9D9C9A' };
+// V2 agent palette (#88): darker blues, each still >= 4.4:1 on the #101010 night so labels stay readable.
+export const TIER_COLORS: Record<BotTier, string> = { training: '#2F7DE1', search: '#6F98E0', user: '#5B78EC', other: '#9D9C9A' };
+/** Vase pink: whatever an agent just touched flushes this colour, then settles back to its tier colour (#88). */
+export const TOUCH_COLOR = '#D63A76';
 const TIER_ORBIT: Record<BotTier, number> = { training: 1.55, search: 1.42, user: 1.3, other: 1.65 };
 const WINDOW_S = 1800;
 // Six operators sit within 60 km of each other in the Bay Area; at globe scale

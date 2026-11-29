@@ -10,8 +10,8 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { withDetailFade } from './detailFade';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels } from './label';
-import { LiveLayer, TIER_COLORS, hash } from './live';
-import { FlashQueue, borderEnvelope, envelope, flashOnArrival, type FlashKind, type FlashRow } from './agentFlash';
+import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
+import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
 import { beamToSkin, frameAgent, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FlightResult, type PathPolicy } from './camera';
 import { agentTargets, brandColor, fetchResolver, listedFetches, tierOf, type LiveBySite } from '../data/live';
 import { CUBE_Y, GHOST_SHELL, MINI, buildSystem, miniGlobePositions } from './system';
@@ -230,6 +230,9 @@ export class GraphScene {
   private tmp = new THREE.Vector3();
   private tmpColor = new THREE.Color();
   private tmpColor2 = new THREE.Color();
+  /** A flash's colour this frame: pink at its peak, the agent's colour as it settles (#88). */
+  private flashTint = new THREE.Color();
+  private touchPink = new THREE.Color(TOUCH_COLOR);
   private tree: PlaceTree;
   private nodes: Map<string, GraphNode>;
   private atlas: Atlas | null = null;
@@ -591,6 +594,8 @@ export class GraphScene {
       const color = this.mode === 'both' ? f.color : f.siteColors.get(this.mode);
       if (!on || f.start === null || !color) continue;
       const e = f.kind === 'country' ? borderEnvelope(t - f.start) : envelope(t - f.start, this.reduced.matches);
+      const pink = f.kind === 'country' ? touchTint(e, BORDER_TINT_FLOOR) : touchAt(t - f.start, this.reduced.matches);
+      const tint = this.flashTint.set(color).lerp(this.touchPink, pink);
       shown.add(f.key);
       if (f.kind === 'country') {
         let fl = this.flashLines.get(f.key);
@@ -638,17 +643,17 @@ export class GraphScene {
             line.geometry.instanceCount = count / 6;
             if (changed) buffer.needsUpdate = true;
           }
-          fl.mat.color.set(color).lerp(this.tmpColor.set(0xffffff), 0.35);
+          fl.mat.color.copy(tint).lerp(this.tmpColor.set(0xffffff), 0.35);
           fl.mat.opacity = BORDER_PEAK * e;
           fl.line.visible = e > 0.003 && fl.line.geometry.instanceCount > 0;
         }
       } else {
-        // The cylinder shows through the skin in the agent's colour, then settles faint.
+        // The cylinder shows through the skin in pink, then settles faint in the agent's colour.
         const v = this.views.get(f.key);
         if (!v) continue;
         this.flashTopics.add(f.key);
         v.detail.value = Math.max(v.detail.value, e);
-        v.mesh.material.color.lerp(this.tmpColor.set(color), Math.min(1, e * 1.5));
+        v.mesh.material.color.lerp(tint, Math.min(1, e * 1.5));
         // Compose with the unflashed opacity, so the descending envelope
         // can undo a previous peak even if spotlight paint has not run again.
         const { lit, drawn } = v;
@@ -667,7 +672,7 @@ export class GraphScene {
         }
         dot.position.copy(v.mesh.position);
         dot.scale.setScalar(Math.max(3, v.size * 2));
-        dot.material.color.set(color);
+        dot.material.color.copy(tint);
         dot.material.opacity = e;
         dot.visible = e > 0.003;
       }

@@ -435,7 +435,7 @@ export function buildSystem(graph: Graph, numbers: SystemNumbers | null, globeRa
     group.add(
       new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(arc.getPoints(40)),
-        new THREE.LineBasicMaterial({ color: '#8FBEFF', transparent: true, opacity: 0.3, depthWrite: false }),
+        new THREE.LineBasicMaterial({ color: TIER_COLORS.search, transparent: true, opacity: 0.3, depthWrite: false }),
       ),
     );
   const refParticles = arcParticles(
