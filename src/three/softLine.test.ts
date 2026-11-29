@@ -22,3 +22,12 @@ describe('placeBeam (#88)', () => {
     expect(m.position.equals(a)).toBe(true);
   });
 });
+
+describe('soft halo edges (#88)', () => {
+  it('fades from the middle out, and away when the camera is close', () => {
+    const m = softBeam('#12D6A8').material;
+    expect(m.fragmentShader).toContain('smoothstep(0.15, 1.0');
+    expect(m.fragmentShader).toContain('smoothstep(NEAR_FROM, NEAR_TO, vDist)');
+    expect(Number(m.defines.NEAR_FROM)).toBeLessThan(Number(m.defines.NEAR_TO));
+  });
+});
