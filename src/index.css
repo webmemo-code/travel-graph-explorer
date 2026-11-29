@@ -56,7 +56,7 @@ button, input { font: inherit; color: inherit; }
 .fog .f-o { opacity: calc(1 - var(--visitor)); background: radial-gradient(60% 55% at 50% 50%, transparent 30%, rgba(255, 144, 0, 0.1) 100%); }
 .fog .f-b { opacity: var(--visitor);
   background: radial-gradient(42% 38% at 80% 74%, rgba(255, 192, 74, 0.06), transparent 72%),
-    radial-gradient(60% 55% at 50% 50%, transparent 0%, transparent 45%, rgba(0, 4, 4, 0.88) 100%); }
+    radial-gradient(60% 55% at 50% 50%, transparent 0%, transparent 45%, rgba(0, 4, 4, 0.22) 100%); } /* <= 22% at the corners: labels drawn under it keep 4.5:1 */
 .fog .f-c { inset: -25%; opacity: calc(0.35 * (1 - 0.9 * var(--visitor))); /* clouds recede in the agents' light (V3) */ mix-blend-mode: screen; background-size: 640px 640px; animation: fog-drift 120s ease-in-out infinite alternate; /* drifts out and back: no jump at the loop */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.58 0 0 0 0 0.62 1.7 0 0 0 -0.72'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"); }
 .fog .f-g { opacity: calc(0.12 * (1 - 0.6 * var(--visitor))); /* less grain over the agents' near-black */ mix-blend-mode: screen; background-size: 180px 180px;
