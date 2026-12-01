@@ -79,8 +79,8 @@ them.
   in the AI agents panel carries the company's site icon
   (`node scripts/fetch-bot-icons.mjs` refreshes them), its purpose and route
   as one line after the name, and a jade EN or grey DE chip saying which blog
-  was fetched. A new fetch listed in the panel flashes its target in the agent's
-  colour: a place lights its country's border, which fades out along a sine
+  was fetched. A new fetch of a place or topic flashes its target in the agent's
+  colour (article fetches do not flash): a place lights its country's border, which fades out along a sine
   within two seconds; a topic flashes gold amber, then settles to a faint glow in the
   agent's colour while the agent stays in the feed. Its family's sector on the wheel
   flushes amber towards the rim and cools back with it. Topics flash from inside the
