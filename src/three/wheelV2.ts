@@ -25,6 +25,8 @@ void main() { vXZ = position.xz; gl_Position = projectionMatrix * modelViewMatri
 const GREY = new THREE.Color('#9D9C9A');
 const ULTRA = new THREE.Color('#063A31'); // deep teal at the hub (V3)
 const BLUE = new THREE.Color('#12D6A8'); // jade at the rim (V3)
+/** Gold amber: the sector an agent just fetched from flushes this colour, then cools back (V3, #110). */
+const AMBER = new THREE.Color('#FFC04A');
 
 /** Rim tick length for a place with `n` tagged articles. */
 export const tickLength = (n: number) => 0.35 + 0.55 * Math.log10(1 + Math.max(0, n));
@@ -44,6 +46,8 @@ export interface WheelFx {
   group: THREE.Group;
   /** Visitor light 0..1 and the clock (0 holds the grain still). */
   set(mix: number, time: number): void;
+  /** Amber weight 0..1 per sector, in `sectors` order: what an agent just fetched (#110). Missing entries are 0. */
+  touch(weights: readonly number[]): void;
 }
 
 export function buildWheelFx(
@@ -55,7 +59,8 @@ export function buildWheelFx(
 ): WheelFx {
   const group = new THREE.Group();
   const shared = { uMix: { value: 0 }, uTime: { value: 0 }, uDetail: detail, uR0: { value: r0 }, uR1: { value: r } };
-  const colors = { uGrey: { value: GREY }, uUltra: { value: ULTRA }, uBlue: { value: BLUE } };
+  const colors = { uGrey: { value: GREY }, uUltra: { value: ULTRA }, uBlue: { value: BLUE }, uAmber: { value: AMBER } };
+  const touches: { value: number }[] = [];
   const flat = (geo: THREE.BufferGeometry, frag: string, extra: Record<string, THREE.IUniform>) => {
     const m = new THREE.Mesh(
       geo,
@@ -76,7 +81,7 @@ export function buildWheelFx(
 
   const head = /* glsl */ `
     uniform float uMix; uniform float uTime; uniform float uDetail; uniform float uR0; uniform float uR1;
-    uniform vec3 uGrey; uniform vec3 uUltra; uniform vec3 uBlue;
+    uniform vec3 uGrey; uniform vec3 uUltra; uniform vec3 uBlue; uniform vec3 uAmber;
     varying vec2 vXZ;
     ${NOISE}`;
 
@@ -84,7 +89,7 @@ export function buildWheelFx(
     flat(
       sectorGeometry(r0, r, s.from, s.to),
       /* glsl */ `${head}
-      uniform float uShare;
+      uniform float uShare; uniform float uTouch;
       void main() {
         float rr = length(vXZ);
         float t = clamp((rr - uR0) / (uR1 - uR0), 0.0, 1.0);
@@ -93,9 +98,13 @@ export function buildWheelFx(
         vec3 col = mix(uGrey, mix(uUltra, uBlue * 0.55, t), uMix);
         float density = 0.06 + 0.5 * uShare;
         float a = density * (0.25 + 1.2 * n) * (0.4 + 0.6 * t) * (0.85 + 0.3 * rib) * mix(0.25, 0.4, uMix); // dark fills: the interior stays near-black (V3)
-        gl_FragColor = vec4(col, a * mix(0.15, 1.0, uDetail));
+        // An agent's fetch flushes the sector amber towards the rim, then it cools back (#110). Never a large fill.
+        float rimward = smoothstep(0.1, 1.0, t);
+        col = mix(col, uAmber * 0.7, uTouch * rimward);
+        a = max(a, uTouch * 0.15 * rimward * (0.5 + 0.8 * n));
+        gl_FragColor = vec4(col, a * mix(0.15, 1.0, max(uDetail, uTouch)));
       }`,
-      { uShare: { value: stats[i]?.share ?? 0 } },
+      { uShare: { value: stats[i]?.share ?? 0 }, uTouch: touches[i] = { value: 0 } },
     );
   });
 
@@ -149,6 +158,9 @@ export function buildWheelFx(
     set(mix, time) {
       shared.uMix.value = mix;
       shared.uTime.value = time;
+    },
+    touch(weights) {
+      touches.forEach((u, i) => (u.value = Math.min(1, Math.max(0, weights[i] ?? 0))));
     },
   };
 }

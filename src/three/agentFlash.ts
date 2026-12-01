@@ -152,13 +152,16 @@ export class FlashQueue {
     return true;
   }
 
-  /** Start queued flashes as slots free up; call once per frame with the clock in seconds. */
-  update(now: number) {
+  /**
+   * Start queued flashes as slots free up; call once per frame with the clock in seconds.
+   * `startable` holds back flashes nobody could see right now (#110): they stay queued.
+   */
+  update(now: number, startable: (f: Flash) => boolean = () => true) {
     const flickering = [...this.flashes.values()].filter((f) => f.start !== null && now - f.start < FLICKER_S).length;
     let free = MAX_ACTIVE - flickering;
     for (const f of this.flashes.values()) {
       if (free <= 0 || now - this.lastStart < STAGGER_S) break;
-      if (!f.pending || (f.start !== null && now - f.start < FLICKER_S)) continue;
+      if (!f.pending || (f.start !== null && now - f.start < FLICKER_S) || !startable(f)) continue;
       f.start = now;
       f.pending = false;
       this.lastStart = now;

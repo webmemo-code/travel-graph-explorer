@@ -150,4 +150,17 @@ describe('FlashQueue (#80)', () => {
     q.sync([]);
     expect(q.flashes.size).toBe(0);
   });
+
+  it('holds back a flash nobody could see and starts it once it can be seen (#110)', () => {
+    const q = new FlashQueue();
+    q.sync([row('border', { key: 'places/ch', kind: 'country' }), row('topic', { key: 'topics/golf', kind: 'topic' })]);
+    const insideOnly = (f: { kind: string }) => f.kind === 'topic';
+    q.update(0, insideOnly);
+    q.update(STAGGER_S, insideOnly);
+    expect(q.flashes.get('topics/golf')!.start).toBe(0);
+    expect(q.flashes.get('places/ch')!.start).toBeNull();
+    expect(q.flashes.get('places/ch')!.pending).toBe(true);
+    q.update(STAGGER_S * 2); // the camera is back outside
+    expect(q.flashes.get('places/ch')!.start).toBe(STAGGER_S * 2);
+  });
 });
