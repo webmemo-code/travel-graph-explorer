@@ -59,6 +59,20 @@ export function touchAt(s: number, reduced = false): number {
   return touchTint(envelope(s));
 }
 
+/** Seconds a wheel sector's amber takes to come in under reduced motion. */
+export const SECTOR_ONSET_S = 0.4;
+
+/**
+ * A wheel sector's amber weight `s` seconds after its topic's flash started (#110).
+ * With motion it flickers with the topic (touchAt). Under reduced motion touchAt
+ * starts at full amber, which the sector, a larger cue than the cylinder, must
+ * not jump to: it fades in over SECTOR_ONSET_S, then settles with the topic.
+ */
+export function sectorTouchAt(s: number, reduced = false): number {
+  const touch = touchAt(s, reduced);
+  return reduced ? touch * smoothstep(0, SECTOR_ONSET_S, s) : touch;
+}
+
 /** Border envelope value below which a border shows its brand colour without amber. */
 export const BORDER_TINT_FLOOR = 0.5;
 
@@ -152,13 +166,16 @@ export class FlashQueue {
     return true;
   }
 
-  /** Start queued flashes as slots free up; call once per frame with the clock in seconds. */
-  update(now: number) {
+  /**
+   * Start queued flashes as slots free up; call once per frame with the clock in seconds.
+   * `startable` holds back flashes nobody could see right now (#110): they stay queued.
+   */
+  update(now: number, startable: (f: Flash) => boolean = () => true) {
     const flickering = [...this.flashes.values()].filter((f) => f.start !== null && now - f.start < FLICKER_S).length;
     let free = MAX_ACTIVE - flickering;
     for (const f of this.flashes.values()) {
       if (free <= 0 || now - this.lastStart < STAGGER_S) break;
-      if (!f.pending || (f.start !== null && now - f.start < FLICKER_S)) continue;
+      if (!f.pending || (f.start !== null && now - f.start < FLICKER_S) || !startable(f)) continue;
       f.start = now;
       f.pending = false;
       this.lastStart = now;

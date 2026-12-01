@@ -13,7 +13,7 @@ import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels, type Rect } from './label';
 import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
 import { VisitorLight } from './visitorLight';
-import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
+import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, sectorTouchAt, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
 import { beamToSkin, frameAgent, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FlightResult, type PathPolicy } from './camera';
 import { agentTargets, brandColor, fetchResolver, listedFetches, tierOf, type LiveBySite } from '../data/live';
 import { CUBE_Y, GHOST_SHELL, MINI, buildSystem, miniGlobePositions } from './system';
@@ -269,6 +269,9 @@ export class GraphScene {
   private links = new THREE.Group();
   private wheel = new THREE.Group();
   private wheelFx: WheelFx | null = null;
+  /** Each topic's wheel sector, and this frame's amber weight per sector (#110). */
+  private sectorOf = new Map<string, number>();
+  private sectorTouch: number[] = [];
   /** What the wheel names at the camera's distance (#88). */
   private lod: WheelLod = 'inside';
   /** Five outputs served, around the authors at the wheel's centre (#88). */
@@ -583,6 +586,8 @@ export class GraphScene {
     this.wheelFx = buildWheelFx(sectors, familyStats(this.graph, sectors), WHEEL_R0, R, this.wheelDetail);
     this.wheel.add(this.wheelFx.group, this.hub.group);
     this.familyKeys = sectors.map((s) => `wheel:${s.name}`);
+    this.sectorOf = new Map(sectors.flatMap((s, i) => s.keys.map((k): [string, number] => [k, i])));
+    this.sectorTouch = sectors.map(() => 0);
     for (const s of sectors) {
       this.labels.set(`wheel:${s.name}`, s.name.toUpperCase(), { ...wheelPoint(s.mid, WHEEL_R + 4), y: 0.6 }, 2500, { px: FAMILY_PX[0], color: '#BDBDBD', views: ['graph'], nudge: true, pivot: WHEEL_CENTRE });
     }
@@ -685,18 +690,25 @@ export class GraphScene {
     flashOnArrival(this.flashes, target?.[0] ?? null, result, this.clock.getElapsedTime());
   }
 
-  /** Per frame: start queued flashes and draw them, from outside the globe in the globe view only. */
+  /**
+   * Per frame: start queued flashes and draw them, in the globe view only. A
+   * topic flashes from anywhere, its wheel sector with it (#110); a country
+   * border sits on the skin, so it waits until the camera is outside.
+   */
   private drawFlashes(t: number) {
     const outside = this.camera.position.length() > DOME_R;
-    const on = this.view === 'graph' && this.live.group.visible && outside;
-    if (on) this.flashes.update(t);
+    const on = this.view === 'graph' && this.live.group.visible;
+    if (on) this.flashes.update(t, (f) => outside || f.kind === 'topic');
     const shown = new Set<string>();
+    this.sectorTouch.fill(0);
     for (const f of this.flashes.flashes.values()) {
       const color = this.mode === 'both' ? f.color : f.siteColors.get(this.mode);
-      if (!on || f.start === null || !color) continue;
+      if (!on || f.start === null || !color || (f.kind === 'country' && !outside)) continue;
       const e = f.kind === 'country' ? borderEnvelope(t - f.start) : envelope(t - f.start, this.reduced.matches);
       const touch = f.kind === 'country' ? touchTint(e, BORDER_TINT_FLOOR) : touchAt(t - f.start, this.reduced.matches);
       const tint = this.flashTint.set(color).lerp(this.touchAmber, touch);
+      const sector = f.kind === 'topic' ? this.sectorOf.get(f.key) : undefined;
+      if (sector !== undefined) this.sectorTouch[sector] = Math.max(this.sectorTouch[sector], sectorTouchAt(t - f.start, this.reduced.matches));
       shown.add(f.key);
       if (f.kind === 'country') {
         let fl = this.flashLines.get(f.key);
@@ -775,9 +787,10 @@ export class GraphScene {
         dot.scale.setScalar(Math.max(3, v.size * 2));
         dot.material.color.copy(tint);
         dot.material.opacity = e;
-        dot.visible = e > 0.003;
+        dot.visible = outside && e > 0.003; // inside, the cylinder itself is in view
       }
     }
+    this.wheelFx?.touch(this.sectorTouch);
     for (const [key, fl] of this.flashLines) {
       if (shown.has(key)) continue;
       fl.line.visible = false;
