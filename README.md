@@ -79,12 +79,13 @@ them.
   in the AI agents panel carries the company's site icon
   (`node scripts/fetch-bot-icons.mjs` refreshes them), its purpose and route
   as one line after the name, and a jade EN or grey DE chip saying which blog
-  was fetched. A new fetch of a place or topic flashes its target in the agent's
-  colour (article fetches do not flash): a place lights its country's border, which fades out along a sine
-  within two seconds; a topic flashes gold amber, then settles to a faint glow in the
-  agent's colour while the agent stays in the feed. Its family's sector on the wheel
-  flushes amber towards the rim and cools back with it. Topics flash from inside the
-  globe too; borders and the dot over a topic's cylinder only show from outside.
+  was fetched. A new fetch for a place or topic triggers a visual cue. A place
+  fetch lights its country's border, which fades out along a sine curve over
+  two seconds. A topic flashes gold amber, then settles to a faint glow in the
+  agent's colour while the agent stays in the feed. Its family's sector on the
+  wheel flushes amber towards the rim and cools back with it. Topics also flash
+  from inside the globe. Country borders and the dot over a topic's cylinder
+  only show from outside.
 - **Follow** (in the Now reading header, on by default): the feed is checked
   every 30 seconds, and the camera flies to each newly seen reader or agent so
   their location and destination are both in view (just the destination when
