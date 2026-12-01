@@ -49,6 +49,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 /** An agent flash's country border: line width in px and its opacity at the peak (#83). */
 const BORDER_PX = 1.5;
 const BORDER_PEAK = 0.8;
+/** Rim glow strength per light and its falloff: a high exponent keeps the glow on the edge, off the face (#110). */
+const RIM_A = { reader: 0.6, agent: 0.82 };
+const RIM_POW = 6.6;
 
 /** True borders on the same rotated globe, as line segments just inside the skin. */
 function borderSegments(geometry: Geometry, out: number[]) {
@@ -608,9 +611,10 @@ export class GraphScene {
     this.visitorMix = m;
     const u = this.rim.material.uniforms;
     u.uColor.value.copy(this.rimColors.reader).lerp(this.rimColors.agent, m);
-    // Agents' light: a thin, bright jade edge, nothing over the face of the globe (V3).
-    u.uA.value = 0.32 + 0.5 * m;
-    u.uPow.value = 3.6 + 3 * m;
+    // Both lights: a thin, bright edge, nothing over the face of the globe, so the grey land dots read (V3, #110).
+    // Jade reads darker than orange under additive blending, so it gets the stronger edge.
+    u.uA.value = RIM_A.reader + (RIM_A.agent - RIM_A.reader) * m;
+    u.uPow.value = RIM_POW;
     this.articles.setVisitorMix(m);
     // The fog layers over the canvas (App's .fog) read --visitor; write it only when it moves.
     if (Math.abs(m - this.fogMix) > 0.002 || (m !== this.fogMix && (m === 0 || m === 1))) {
@@ -2049,7 +2053,7 @@ function articleDisc(r0: number, r1: number, max: number, detail: { value: numbe
 /** A glow that brightens toward the globe's edge (orange, jade in the agents' light); front faces only, so it vanishes once the camera is inside. */
 function rimGlow(radius: number, color: string): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const material = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: 0.32 }, uPow: { value: 3.6 } },
+    uniforms: { uColor: { value: new THREE.Color(color) }, uA: { value: RIM_A.reader }, uPow: { value: RIM_POW } },
     vertexShader: `
       varying vec3 vNormal;
       varying vec3 vView;
