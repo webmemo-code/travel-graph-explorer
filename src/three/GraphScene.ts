@@ -13,7 +13,7 @@ import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels, type Rect } from './label';
 import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
 import { VisitorLight } from './visitorLight';
-import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
+import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, sectorTouchAt, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
 import { beamToSkin, frameAgent, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FlightResult, type PathPolicy } from './camera';
 import { agentTargets, brandColor, fetchResolver, listedFetches, tierOf, type LiveBySite } from '../data/live';
 import { CUBE_Y, GHOST_SHELL, MINI, buildSystem, miniGlobePositions } from './system';
@@ -704,7 +704,7 @@ export class GraphScene {
       const touch = f.kind === 'country' ? touchTint(e, BORDER_TINT_FLOOR) : touchAt(t - f.start, this.reduced.matches);
       const tint = this.flashTint.set(color).lerp(this.touchAmber, touch);
       const sector = f.kind === 'topic' ? this.sectorOf.get(f.key) : undefined;
-      if (sector !== undefined) this.sectorTouch[sector] = Math.max(this.sectorTouch[sector], touch);
+      if (sector !== undefined) this.sectorTouch[sector] = Math.max(this.sectorTouch[sector], sectorTouchAt(t - f.start, this.reduced.matches));
       shown.add(f.key);
       if (f.kind === 'country') {
         let fl = this.flashLines.get(f.key);

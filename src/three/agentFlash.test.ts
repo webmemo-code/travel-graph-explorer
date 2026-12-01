@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BORDER_FADE_S, BORDER_TINT_FLOOR, FADE_S, FLICKER_S, FLOOR, FlashQueue, MAX_ACTIVE, STAGGER_S, borderEnvelope, envelope, flashOnArrival, touchAt, touchTint, TOUCH_REDUCED_S, type FlashRow } from './agentFlash';
+import { BORDER_FADE_S, BORDER_TINT_FLOOR, FADE_S, FLICKER_S, FLOOR, FlashQueue, MAX_ACTIVE, STAGGER_S, borderEnvelope, envelope, flashOnArrival, SECTOR_ONSET_S, sectorTouchAt, touchAt, touchTint, TOUCH_REDUCED_S, type FlashRow } from './agentFlash';
 
 describe('envelope (#80)', () => {
   it('flickers, then fades to the floor and stays there', () => {
@@ -46,6 +46,22 @@ describe('touchTint (#88)', () => {
     expect(touchTint(borderEnvelope(0), BORDER_TINT_FLOOR)).toBe(1);
     expect(touchTint(borderEnvelope(BORDER_FADE_S / 2), BORDER_TINT_FLOOR)).toBeCloseTo(0, 6);
     expect(touchTint(borderEnvelope(BORDER_FADE_S * 0.75), BORDER_TINT_FLOOR)).toBe(0);
+  });
+});
+
+describe('sectorTouchAt (#110)', () => {
+  it('fades in under reduced motion instead of jumping to full amber', () => {
+    expect(sectorTouchAt(-0.1, true)).toBe(0);
+    expect(sectorTouchAt(0, true)).toBe(0);
+    expect(sectorTouchAt(1 / 60, true)).toBeLessThan(0.02); // one frame in
+    expect(sectorTouchAt(SECTOR_ONSET_S / 2, true)).toBeLessThan(sectorTouchAt(SECTOR_ONSET_S, true));
+    const peak = Math.max(...Array.from({ length: 60 }, (_, i) => sectorTouchAt((i / 60) * TOUCH_REDUCED_S, true)));
+    expect(peak).toBeGreaterThan(0.5);
+    expect(sectorTouchAt(TOUCH_REDUCED_S, true)).toBe(0); // settled with the topic
+  });
+
+  it('flickers with the topic when motion is allowed', () => {
+    for (const s of [0, 0.3, 1, 2, 4]) expect(sectorTouchAt(s)).toBe(touchAt(s));
   });
 });
 

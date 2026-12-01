@@ -59,6 +59,20 @@ export function touchAt(s: number, reduced = false): number {
   return touchTint(envelope(s));
 }
 
+/** Seconds a wheel sector's amber takes to come in under reduced motion. */
+export const SECTOR_ONSET_S = 0.4;
+
+/**
+ * A wheel sector's amber weight `s` seconds after its topic's flash started (#110).
+ * With motion it flickers with the topic (touchAt). Under reduced motion touchAt
+ * starts at full amber, which the sector, a larger cue than the cylinder, must
+ * not jump to: it fades in over SECTOR_ONSET_S, then settles with the topic.
+ */
+export function sectorTouchAt(s: number, reduced = false): number {
+  const touch = touchAt(s, reduced);
+  return reduced ? touch * smoothstep(0, SECTOR_ONSET_S, s) : touch;
+}
+
 /** Border envelope value below which a border shows its brand colour without amber. */
 export const BORDER_TINT_FLOOR = 0.5;
 
