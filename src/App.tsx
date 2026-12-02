@@ -87,7 +87,7 @@ function Viewer({ graph }: { graph: Graph }) {
   const [mode, setMode] = useState<SiteMode>('both');
   // ?select=<key> opens with that node or article selected (an unknown key is ignored).
   const [selected, setSelected] = useState<string | null>(() =>
-    readSelect(location.search, (k) => k in SYSTEM_INFO || graph.nodes.some((n) => n.key === k) || graph.posts.some((p) => postKey(p) === k)),
+    readSelect(location.search, (k) => Object.hasOwn(SYSTEM_INFO, k) || graph.nodes.some((n) => n.key === k) || graph.posts.some((p) => postKey(p) === k)),
   );
   const [hover, setHover] = useState<{ key: string; x: number; y: number } | null>(null);
   const [query, setQuery] = useState('');

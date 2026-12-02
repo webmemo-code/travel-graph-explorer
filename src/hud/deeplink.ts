@@ -11,7 +11,8 @@ export function readSelect(search: string, known: (key: string) => boolean): str
 }
 
 /** `href` with ?select= set to `key`, or removed when `key` is null.
- *  Other parameters are kept byte for byte (a bare `?live` stays bare). */
+ *  Other parameters keep their spelling (a bare `?live` stays bare); empty
+ *  segments such as a doubled `&&` are dropped. */
 export function withSelect(href: string, key: string | null): string {
   const url = new URL(href);
   const parts = url.search
