@@ -55,6 +55,13 @@ the regions, towns and sights inside it with their article counts per blog,
 and the photos of its articles. An article draws rays to its entities.
 **Reset view** flies back to the start.
 
+**Deeplinks:** `?select=<key>` opens the globe with one place, topic or article
+selected, and the address bar follows every selection, so copying it shares
+the current view. Keys are `places/saint-tropez` for an entity and
+`post:travelmemo:41308` for an article
+([example](https://webmemo-code.github.io/travel-graph-explorer/?select=post:travelmemo:41308)).
+An unknown key opens the normal start view.
+
 ![The lens on Switzerland](docs/screens/lens.jpg)
 
 ## Live
