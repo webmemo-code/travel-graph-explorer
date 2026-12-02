@@ -31,6 +31,17 @@ describe('withSelect', () => {
     expect(withSelect(`${base}?live&select=places/saint-tropez`, null)).toBe(`${base}?live`);
     expect(withSelect(`${base}?select=places/saint-tropez`, null)).toBe(base);
   });
+  it('replaces and removes an encoded spelling of the parameter name', () => {
+    const encoded = `${base}?live&sel%65ct=places/saint-tropez`;
+    expect(readSelect(new URL(encoded).search, known)).toBe('places/saint-tropez');
+    const replaced = withSelect(encoded, 'post:travelmemo:41308');
+    expect(replaced).toBe(`${base}?live&select=post:travelmemo:41308`);
+    expect(readSelect(new URL(replaced).search, known)).toBe('post:travelmemo:41308');
+    const reset = withSelect(encoded, null);
+    expect(reset).toBe(`${base}?live`);
+    expect(readSelect(new URL(reset).search, known)).toBeNull();
+    expect(withSelect(`${base}?a=%E0%A4%A&select=x`, null)).toBe(`${base}?a=%E0%A4%A`);
+  });
   it('round-trips through readSelect', () => {
     const href = withSelect(base, 'post:travelmemo:41308');
     expect(readSelect(new URL(href).search, known)).toBe('post:travelmemo:41308');

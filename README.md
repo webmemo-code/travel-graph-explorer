@@ -58,7 +58,7 @@ and the photos of its articles. An article draws rays to its entities.
 **Deeplinks:** `?select=<key>` opens the globe with one place, topic or article
 selected, and the address bar follows every selection, so copying it shares
 the current view. Keys are `places/saint-tropez` for an entity and
-`post:travelmemo:41308` for an article
+`post:travelmemo:41308` for an article (a system card such as `sys:jsonld` opens in How it works)
 ([example](https://webmemo-code.github.io/travel-graph-explorer/?select=post:travelmemo:41308)).
 An unknown key opens the normal start view.
 

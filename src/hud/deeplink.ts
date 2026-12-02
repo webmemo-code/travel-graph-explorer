@@ -10,6 +10,17 @@ export function readSelect(search: string, known: (key: string) => boolean): str
   return key && known(key) ? key : null;
 }
 
+/** A query segment's parameter name, decoded the way URLSearchParams reads it,
+ *  so `?sel%65ct=` is recognised (and replaced) as `select` too. */
+function paramName(segment: string): string {
+  const raw = segment.split('=', 1)[0].split('+').join(' ');
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 /** `href` with ?select= set to `key`, or removed when `key` is null.
  *  Other parameters keep their spelling (a bare `?live` stays bare); empty
  *  segments such as a doubled `&&` are dropped. */
@@ -18,7 +29,7 @@ export function withSelect(href: string, key: string | null): string {
   const parts = url.search
     .slice(1)
     .split('&')
-    .filter((p) => p && p !== PARAM && !p.startsWith(`${PARAM}=`));
+    .filter((p) => p && paramName(p) !== PARAM);
   // Keys are path-like; ':' and '/' are legal in a query, so keep them readable.
   if (key) parts.push(`${PARAM}=${encodeURIComponent(key).replace(/%3A/gi, ':').replace(/%2F/gi, '/')}`);
   url.search = parts.length ? `?${parts.join('&')}` : '';

@@ -95,7 +95,10 @@ function Viewer({ graph }: { graph: Graph }) {
   const [tourStep, setTourStep] = useState<number | null>(null);
   // The stop whose shot the camera has reached: caption and highlight follow it, not the button press.
   const [shownStep, setShownStep] = useState<number | null>(null);
-  const [view, setView] = useState<View>('graph');
+  // A system-card deeplink (?select=sys:jsonld) opens in the system scene, where that card lives.
+  const [view, setView] = useState<View>(() =>
+    selected && Object.prototype.hasOwnProperty.call(SYSTEM_INFO, selected) ? 'system' : 'graph',
+  );
   // Read by the tour effect without re-running it when the stop itself changes the view.
   const viewRef = useRef(view);
   viewRef.current = view;
