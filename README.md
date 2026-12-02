@@ -1,6 +1,6 @@
 # Travel Graph Explorer
 
-**Live:** [webmemo-code.github.io/travel-graph-explorer](https://webmemo-code.github.io/travel-graph-explorer/?live)
+**Live:** [webmemo-code.github.io/travel-graph-explorer](https://webmemo-code.github.io/travel-graph-explorer/?live=demo)
 
 **Guide:** [How the travel graph works](https://webmemo-code.github.io/travel-graph-explorer/guide/): the ontology, each output (JSON-LD, taxonomies, EntityMap, llms.txt, OKF), discovery, AI-traffic measurement and an article index, built from [guide/](guide/) with every deploy.
 
