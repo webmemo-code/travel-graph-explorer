@@ -5,6 +5,7 @@ import { Lens } from './Lens';
 import { SYSTEM_INFO } from './systemInfo';
 import { TOUR } from './tour';
 import { postKey } from './data/globe';
+import { readSelect, withSelect } from './hud/deeplink';
 import { loadAtlas, type Atlas } from './data/atlas';
 import { agentRows, botName, citiesReady, demoLive, fetchLive, fetchResolver, tierOf, type LiveBySite, type LiveSnapshot } from './data/live';
 import { AgentsPanel } from './hud/AgentsPanel';
@@ -84,14 +85,20 @@ function Viewer({ graph }: { graph: Graph }) {
   const host = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<GraphScene | null>(null);
   const [mode, setMode] = useState<SiteMode>('both');
-  const [selected, setSelected] = useState<string | null>(null);
+  // ?select=<key> opens with that node or article selected (an unknown key is ignored).
+  const [selected, setSelected] = useState<string | null>(() =>
+    readSelect(location.search, (k) => Object.prototype.hasOwnProperty.call(SYSTEM_INFO, k) || graph.nodes.some((n) => n.key === k) || graph.posts.some((p) => postKey(p) === k)),
+  );
   const [hover, setHover] = useState<{ key: string; x: number; y: number } | null>(null);
   const [query, setQuery] = useState('');
   const [, setDetailsLoaded] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
   // The stop whose shot the camera has reached: caption and highlight follow it, not the button press.
   const [shownStep, setShownStep] = useState<number | null>(null);
-  const [view, setView] = useState<View>('graph');
+  // A system-card deeplink (?select=sys:jsonld) opens in the system scene, where that card lives.
+  const [view, setView] = useState<View>(() =>
+    selected && Object.prototype.hasOwnProperty.call(SYSTEM_INFO, selected) ? 'system' : 'graph',
+  );
   // Read by the tour effect without re-running it when the stop itself changes the view.
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -192,6 +199,8 @@ function Viewer({ graph }: { graph: Graph }) {
     tourSelRef.current = undefined;
     sceneRef.current?.select(selected, !quiet, { pair: pairRef.current ?? undefined });
     pairRef.current = null;
+    // The address bar follows the selection, so the view can be shared; replace, not push, so Back leaves the app.
+    window.history.replaceState(window.history.state, '', withSelect(location.href, selected));
   }, [selected, tourStep]);
   useEffect(() => {
     if (detailsRequested || (!query && !live && !(selected && posts.has(selected)))) return;
