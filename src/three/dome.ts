@@ -40,6 +40,8 @@ export interface AtlasIndex {
   size: number;
   index: Record<string, number>;
   src: Record<string, string>;
+  /** The texture file next to the index (content-hashed); absent in indexes built before it was versioned. */
+  image?: string;
 }
 
 /**

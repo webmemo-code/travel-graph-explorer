@@ -915,7 +915,8 @@ export class GraphScene {
     }
     try {
       const index: AtlasIndex = await fetch('atlas/articles.json').then((r) => r.json());
-      const tex = await new THREE.TextureLoader().loadAsync('atlas/articles.jpg');
+      // The index names its own texture: a hashed file, so a cached old JPEG can never pair with a new index.
+      const tex = await new THREE.TextureLoader().loadAsync(`atlas/${index.image ?? 'articles.jpg'}`);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       this.photos = { tex, index };

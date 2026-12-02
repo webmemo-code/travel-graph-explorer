@@ -1,12 +1,16 @@
 // Pack every article thumbnail into one small texture so the dome loads in a
 // single request. Reads .cache/thumbs/{site}/ (scripts/fetch_thumbs.py) and
-// writes public/atlas/articles.jpg plus an index the viewer maps tiles with.
+// writes public/atlas/articles-{hash}.jpg plus an index (articles.json) that
+// names that file. The viewer fetches the index, then the image it names, so a
+// cached JPEG from an older build can never be paired with a newer index. The
+// image the previous index named is kept for clients still holding that index.
 // Cells are 64 px on purpose: tiles are small on screen, and a soft blur when
 // zooming in is part of the look.
 //
 //   node scripts/build-atlas.mjs
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -46,11 +50,24 @@ for (const e of entries) {
   }
 }
 
-await fs.mkdir(path.join(ROOT, 'public', 'atlas'), { recursive: true });
-await sharp({ create: { width: size, height: size, channels: 3, background: '#000000' } })
+const dir = path.join(ROOT, 'public', 'atlas');
+await fs.mkdir(dir, { recursive: true });
+// The image the current (soon previous) index names: an index without `image` predates versioning and uses articles.jpg.
+let previous = null;
+try {
+  previous = JSON.parse(await fs.readFile(path.join(dir, 'articles.json'), 'utf8')).image ?? 'articles.jpg';
+} catch {
+  // first build
+}
+const jpeg = await sharp({ create: { width: size, height: size, channels: 3, background: '#000000' } })
   .composite(composites)
   .jpeg({ quality: 72, mozjpeg: true })
-  .toFile(path.join(ROOT, 'public', 'atlas', 'articles.jpg'));
-await fs.writeFile(path.join(ROOT, 'public', 'atlas', 'articles.json'), JSON.stringify({ cell: CELL, cols, size, index, src }));
-const kb = Math.round((await fs.stat(path.join(ROOT, 'public', 'atlas', 'articles.jpg'))).size / 1024);
-console.log(`${i - 1} thumbnails, ${size}x${size}px, ${kb} KB`);
+  .toBuffer();
+const image = `articles-${createHash('sha256').update(jpeg).digest('hex').slice(0, 12)}.jpg`;
+await fs.writeFile(path.join(dir, image), jpeg);
+await fs.writeFile(path.join(dir, 'articles.json'), JSON.stringify({ cell: CELL, cols, size, image, index, src }));
+// Keep the new image and the previous one; older atlas images have no index left that names them.
+for (const f of await fs.readdir(dir)) {
+  if (/^articles(-[0-9a-f]+)?.jpg$/.test(f) && f !== image && f !== previous) await fs.unlink(path.join(dir, f));
+}
+console.log(`${i - 1} thumbnails, ${size}x${size}px, ${Math.round(jpeg.length / 1024)} KB -> ${image} (kept previous: ${previous ?? 'none'})`);
