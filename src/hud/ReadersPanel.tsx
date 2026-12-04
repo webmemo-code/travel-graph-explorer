@@ -12,7 +12,7 @@ function SplitBar({ split }: { split: [number, number] }) {
   );
 }
 
-/** What one page view is, for the counter's tooltip (#119). */
+/** What one page view is (#119): a tooltip for the mouse, an sr-only copy for screen readers. */
 const PAGE_VIEW_DEF = 'One page view is a distinct country, city and page title in GA4 Realtime over the last 30 minutes, not a person.';
 
 /** Big count of page views, what they were on, their history and the blog split (null hides the split). */
@@ -25,6 +25,7 @@ export function ReadersPanel({ total, articles, other, split, history }: { total
       <div className="big-row" title={PAGE_VIEW_DEF}>
         <b key={total} className="big flick">{total}</b>
         <span>page views in the last 30 min</span>
+        <span className="sr-only">{PAGE_VIEW_DEF}</span>
       </div>
       {total > 0 && <p className="breakdown">{breakdownLine(articles, other)}</p>}
       {bars.length >= 3 ? (
@@ -57,6 +58,7 @@ export function ReadersStrip({ total, articles, split, ref }: { total: number; a
       <span className="pdot orange" />
       <b key={total} className="flick">{total}</b>
       <span className="muted" title={PAGE_VIEW_DEF}>{total === 1 ? 'page view' : 'page views'}</span>
+      <span className="sr-only">{PAGE_VIEW_DEF}</span>
       {total > 0 && <span className="muted strip-articles">· {articles} {articles === 1 ? 'article' : 'articles'}</span>}
       {split && <SplitBar split={split} />}
     </section>
