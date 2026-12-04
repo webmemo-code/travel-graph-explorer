@@ -103,6 +103,10 @@ and article, five at a time.
   every 30 seconds, and the camera flies to each newly seen reader or agent so
   their location and destination are both in view (just the destination when
   the arc runs behind the globe), then circles it slowly until the next one.
+  The globe glows orange after a reader and jade after an AI agent, and keeps
+  that light until a different visitor arrives or you click a row of the other
+  kind. When one check brings both, the kind that differs from the current
+  light goes first, for the camera and the light alike.
   The camera stays outside the globe: an agent fetching an entity is framed
   over its shoulder, the agent in front and the spot above its target behind.
   When the agent's marker sits below the target's horizon (it hovers over its

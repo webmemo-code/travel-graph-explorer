@@ -3,6 +3,7 @@
 // timestamp and a repeat visit reuses its row id. So "new" means newly
 // observed: a row id that was not in its blog's previous snapshot.
 import type { SiteKey } from '../data/types';
+import type { Visitor } from '../three/visitorLight';
 import type { ReadingRow } from './derive';
 
 /** Row ids seen in each blog's last successful snapshot. */
@@ -15,29 +16,36 @@ export type Baseline = Map<SiteKey, Set<string>>;
  *   seen for the first time counts nothing as new either.
  * - First poll (`prev` null): one row only, no burst: the freshest bot, else the
  *   first reader.
- * - Several new rows: a reader first (people reading is the headline), else the
- *   freshest bot. `bots` come newest first, `readers` as the feed gives them.
- * - `kinds`: which kinds of visitor newly arrived, for the globe's light (#88),
- *   independent of the camera's reader-first choice; on the first poll, the kind
- *   of the row picked.
+ * - New rows of one kind: the first new reader, or the freshest new bot. `bots`
+ *   come newest first, `readers` as the feed gives them.
+ * - New rows of both kinds (#107): reader rows carry no timestamp, so the order
+ *   within a poll is unknown. The kind that differs from `light`, the globe's
+ *   current light, wins: a different visitor certainly arrived. Otherwise an
+ *   agent seen alongside a reader would never get its turn, since on the next
+ *   poll it is no longer new. The globe's light follows the same row, so colour
+ *   and camera agree.
  */
 export function nextFollow(
   prev: Baseline | null,
   readers: ReadingRow[],
   bots: ReadingRow[],
   present: SiteKey[],
-): { row: ReadingRow | null; baseline: Baseline; kinds: { reader: boolean; agent: boolean } } {
+  light: Visitor = 'agent',
+): { row: ReadingRow | null; baseline: Baseline } {
   const baseline: Baseline = new Map(prev ?? []);
   for (const site of present) baseline.set(site, new Set([...readers, ...bots].filter((r) => r.site === site).map((r) => r.id)));
   if (!prev) {
-    const row = bots[0] ?? readers[0] ?? null;
-    return { row, baseline, kinds: { reader: row?.kind === 'reader', agent: row?.kind === 'bot' } };
+    return { row: bots[0] ?? readers[0] ?? null, baseline };
   }
   const isNew = (r: ReadingRow) => present.includes(r.site) && !!prev.get(r.site) && !prev.get(r.site)!.has(r.id);
   const reader = readers.find(isNew);
   const bot = bots.find(isNew);
-  return { row: reader ?? bot ?? null, baseline, kinds: { reader: !!reader, agent: !!bot } };
+  if (reader && bot) return { row: light === 'reader' ? bot : reader, baseline };
+  return { row: reader ?? bot ?? null, baseline };
 }
+
+/** The globe's light for a row (#107): orange for a reader, jade for an AI agent. */
+export const visitorOf = (row: Pick<ReadingRow, 'kind'>): Visitor => (row.kind === 'bot' ? 'agent' : 'reader');
 
 /**
  * A row the camera could not fly to when it came in (the user was dragging,
