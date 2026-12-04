@@ -107,7 +107,7 @@ describe('30-day share line (#122)', () => {
   const share = { pages: 64, ontology: 29, okf: 6, llms: 0.5, entitymap: 0.5 };
   it('names the buckets in order, labels the window, its end, both blogs and the image exclusion', () => {
     expect(shareLine({ as_of: '2026-12-03', window_days: 30, retrieval_share: share })).toBe(
-      `AI crawlers · both blogs · 30 days through Dec 3 · images excluded: Pages${NBSP}64% · Ontology${NBSP}29% · OKF${NBSP}6% · llms.txt${NBSP}<1% · EntityMap${NBSP}<1%`,
+      `AI crawlers · both blogs · 30 days through Dec 3 · images excluded: Pages${NBSP}64% · Ontology${NBSP}pages${NBSP}29% · OKF${NBSP}6% · llms.txt${NBSP}<1% · EntityMap${NBSP}<1%`,
     );
   });
   it('tells identical splits of different dates apart (Codex on #123)', () => {

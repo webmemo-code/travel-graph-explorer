@@ -100,13 +100,13 @@ export function liveStats(data: LiveBySite, mode: SiteMode, isArticle: IsArticle
   return { readers, total, articles, other: total - articles, bots, served };
 }
 
-/** A no-break space: keeps a share label with its value when the Served strip wraps. */
+/** A no-break space: keeps a share label and its value together when the Served strip wraps. */
 export const NBSP = String.fromCharCode(160);
 
 /** system.json's retrieval_share buckets, in the order the share line names them (entity-map#563). */
 const SHARE_BUCKETS: [string, string][] = [
   ['pages', 'Pages'],
-  ['ontology', 'Ontology'],
+  ['ontology', 'Ontology pages'],
   ['okf', 'OKF'],
   ['llms', 'llms.txt'],
   ['entitymap', 'EntityMap'],
@@ -125,7 +125,7 @@ export function shareLine(system?: { as_of?: string; window_days?: number; retri
   const share = system?.retrieval_share;
   if (!share) return null;
   const parts = SHARE_BUCKETS.filter(([k]) => typeof share[k] === 'number').map(
-    ([k, label]) => `${label}${NBSP}${share[k] > 0 && share[k] < 1 ? '<1' : Math.round(share[k])}%`,
+    ([k, label]) => `${label.split(' ').join(NBSP)}${NBSP}${share[k] > 0 && share[k] < 1 ? '<1' : Math.round(share[k])}%`,
   );
   if (parts.length === 0) return null;
   const days = system?.window_days ? `${system.window_days} days` : '';
