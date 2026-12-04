@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 import { PanelHead } from './PanelHead';
-import type { ReadingRow } from './derive';
+import { READING_MAX, breakdownLine, readingNote, type ReadingRow } from './derive';
 
 const BARS = 26;
 
@@ -12,17 +12,21 @@ function SplitBar({ split }: { split: [number, number] }) {
   );
 }
 
-/** Big count of active reads, its history and the blog split (null hides the split). */
-export function ReadersPanel({ total, split, history }: { total: number; split: [number, number] | null; history: number[] }) {
+/** What one page view is, for the counter's tooltip (#119). */
+const PAGE_VIEW_DEF = 'One page view is a distinct country, city and page title in GA4 Realtime over the last 30 minutes, not a person.';
+
+/** Big count of page views, what they were on, their history and the blog split (null hides the split). */
+export function ReadersPanel({ total, articles, other, split, history }: { total: number; articles: number; other: number; split: [number, number] | null; history: number[] }) {
   const bars = history.slice(-BARS);
   const max = Math.max(1, ...bars);
   return (
     <section className="hud panel readers" aria-label="Readers now">
       <PanelHead dot="orange" label="Readers now" />
-      <div className="big-row">
+      <div className="big-row" title={PAGE_VIEW_DEF}>
         <b key={total} className="big flick">{total}</b>
-        <span>active reads in the last 30 min</span>
+        <span>page views in the last 30 min</span>
       </div>
+      {total > 0 && <p className="breakdown">{breakdownLine(articles, other)}</p>}
       {bars.length >= 3 ? (
         <div className="spark" aria-hidden>
           {Array.from({ length: BARS - bars.length }, (_, i) => <i key={`g${i}`} className="gap" />)}
@@ -47,12 +51,13 @@ export function ReadersPanel({ total, split, history }: { total: number; split: 
 }
 
 /** One-line readers strip for phones. */
-export function ReadersStrip({ total, split, ref }: { total: number; split: [number, number] | null; ref?: Ref<HTMLElement> }) {
+export function ReadersStrip({ total, articles, split, ref }: { total: number; articles: number; split: [number, number] | null; ref?: Ref<HTMLElement> }) {
   return (
     <section ref={ref} className="hud readers-strip" aria-label="Readers now">
       <span className="pdot orange" />
       <b key={total} className="flick">{total}</b>
-      <span className="muted">active reads</span>
+      <span className="muted" title={PAGE_VIEW_DEF}>{total === 1 ? 'page view' : 'page views'}</span>
+      {total > 0 && <span className="muted strip-articles">· {articles} {articles === 1 ? 'article' : 'articles'}</span>}
       {split && <SplitBar split={split} />}
     </section>
   );
@@ -61,12 +66,15 @@ export function ReadersStrip({ total, split, ref }: { total: number; split: [num
 /** Newest reader rows; each flies to the article. */
 export function ReadingPanel({
   rows,
+  pageViews,
   onPick,
   active,
   follow,
   onFollow,
 }: {
   rows: ReadingRow[];
+  /** All page views in scope, articles or not: explains an empty list (#119). */
+  pageViews: number;
   onPick: (key: string, row?: string) => void;
   /** The row live follow is showing. */
   active?: string | null;
@@ -79,11 +87,12 @@ export function ReadingPanel({
       {follow ? 'Camera follows' : 'Follow'}
     </button>
   );
+  const note = readingNote(rows.length, pageViews);
   return (
     <section className="hud panel reading" aria-label="Now reading">
       <PanelHead dot="orange" label="Now reading" right={toggle} />
       <ul className="rows">
-        {rows.slice(0, 5).map((r) => (
+        {rows.slice(0, READING_MAX).map((r) => (
           <li key={r.id} className={r.id === active ? 'flick following' : 'flick'} aria-current={r.id === active || undefined}>
             <button onClick={() => r.pick && onPick(r.pick, r.id)} title={r.what}>
               <span className="who">{r.who}</span>
@@ -92,7 +101,7 @@ export function ReadingPanel({
             </button>
           </li>
         ))}
-        {rows.length === 0 && <li className="note">Nothing in the last 30 min</li>}
+        {note && <li className="note">{note}</li>}
       </ul>
     </section>
   );

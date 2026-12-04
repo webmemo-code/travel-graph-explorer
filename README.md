@@ -71,9 +71,12 @@ An unknown key opens the normal start view.
 **Live** (the pill at the right of the top bar, globe view, or `?live` in the
 URL). Off, it reads ▶ CONNECT LIVE; on, a green LIVE VISITORS, or amber with what
 is missing while the feed is degraded (connecting, no feed, one blog only, AI
-agents only). The panels around the globe show the active reads per blog, the
+agents only). The panels around the globe show the page views per blog, the
 AI agents by purpose and what each output served; the globe is framed between
-them.
+them. A page view is a distinct country, city and page title in GA4 Realtime
+over the last 30 minutes, not a person. Under the count, the views split into
+articles (the ones Now reading can list, five at most) and other pages, such as
+the homepage, archives or titles the feed could not match to an article.
 
 - **Readers** of the last 30 minutes glow at their city, with a flowing line to
   the article they read (GA4 Realtime): solid orange for Travelmemo, dashed

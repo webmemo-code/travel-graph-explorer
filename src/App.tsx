@@ -1,5 +1,5 @@
 import { liveStatus } from './hud/liveStatus';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GraphScene, type CameraKeyframe, type View } from './three/GraphScene';
 import { Lens } from './Lens';
 import { SYSTEM_INFO } from './systemInfo';
@@ -13,7 +13,7 @@ import { ReadersPanel, ReadersStrip, ReadingPanel } from './hud/ReadersPanel';
 import { ServedStrip } from './hud/ServedStrip';
 import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
-import { demoHistory, liveStats, readerPlace, sampleOf, shareOf, type ReadingRow, type Sample } from './hud/derive';
+import { demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
 import { nextFollow, stillListed, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
@@ -221,8 +221,8 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [query, selected, posts, live]);
 
   // Reader rows (as given) and AI agent rows (newest first); each row flies to what is
-  // being read. Counts are shown on purpose, honestly labelled: a reader row is one
-  // city and article pair, not a person.
+  // being read. Only page views on an article the graph knows become rows; the
+  // counter shows the rest as other pages (#119). A row is a place and page, not a person.
   const reading = useMemo(() => {
     const readers: ReadingRow[] = [];
     const bots: ReadingRow[] = [];
@@ -237,7 +237,7 @@ function Viewer({ graph }: { graph: Graph }) {
     for (const [site, snap] of scoped)
       for (const r of snap.readers) {
         const p = r.post ? posts.get(`post:${site}:${r.post}`) : undefined;
-        if (p) push(readers, { id: `r:${site}:${r.country}:${r.city}:${r.post}`, kind: 'reader', site, who: readerPlace(r.country, r.city), what: titleOf(p), pick: postKey(p) });
+        if (p) push(readers, { id: readerRowId(site, r), kind: 'reader', site, who: readerPlace(r.country, r.city), what: titleOf(p), pick: postKey(p) });
       }
     // One selector with the scene (agentRows): blog scope, resolvable rows, dedup, order (#83).
     for (const { id, site, bot: b } of agentRows(liveState, mode, fetchResolver(posts, byKey))) {
@@ -422,7 +422,9 @@ function Viewer({ graph }: { graph: Graph }) {
   // Panels in the phone's swipe row: the peek and page dots only when there is more than one.
   const cardCount = (showLive ? 3 : 0) + 1; // reading, agents, served when Live is on; the legend always
   const servedShown = showLive && noTour && !mobile;
-  const stats = useMemo(() => liveStats(liveState ?? {}, mode), [liveState, mode]);
+  // The same test as the Now reading rows: an article the graph knows (#119).
+  const isArticle = useCallback<IsArticle>((site, post) => post != null && posts.has(`post:${site}:${post}`), [posts]);
+  const stats = useMemo(() => liveStats(liveState ?? {}, mode, isArticle), [liveState, mode, isArticle]);
   const series = useMemo(() => history.map((s) => s[mode]), [history, mode]);
   // The projection hub at the wheel's centre shows what was served while Live is on (#88).
   useEffect(() => {
@@ -546,7 +548,7 @@ function Viewer({ graph }: { graph: Graph }) {
     setFollow(!follow);
     setFollowed(null);
   };
-  const readingPanel = <ReadingPanel rows={reading.readers} onPick={pickHit} active={followed} follow={follow} onFollow={toggleFollow} />;
+  const readingPanel = <ReadingPanel rows={reading.readers} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} onFollow={toggleFollow} />;
   const agentsPanel = <AgentsPanel rows={reading.bots} count={stats.bots} onPick={pickHit} active={followed} />;
 
   const legendEl = (
@@ -653,7 +655,7 @@ function Viewer({ graph }: { graph: Graph }) {
       {!mobile && (
         <>
           <div ref={leftRef} className="left-col">
-            {showLive && <ReadersPanel total={stats.total} split={split} history={series} />}
+            {showLive && <ReadersPanel total={stats.total} articles={stats.articles} other={stats.other} split={split} history={series} />}
             {showLive && readingPanel}
             {legendEl}
           </div>
@@ -669,7 +671,7 @@ function Viewer({ graph }: { graph: Graph }) {
         </>
       )}
 
-      {mobile && showLive && <ReadersStrip ref={stripRef} total={stats.total} split={split} />}
+      {mobile && showLive && <ReadersStrip ref={stripRef} total={stats.total} articles={stats.articles} split={split} />}
       {mobile && detailsEl}
       {cardsShown && (
         <div ref={cardsRef} className={`hud-cards${cardCount > 1 ? ' multi' : ''}`}>

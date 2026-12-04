@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readerPlace } from './derive';
+import { READING_MAX, breakdownLine, liveStats, readerPlace, readingNote, type IsArticle } from './derive';
+import type { LiveBySite, LiveSnapshot } from '../data/live';
 
 describe('readerPlace', () => {
   it('writes the country name for readers outside Switzerland', () => {
@@ -17,5 +18,56 @@ describe('readerPlace', () => {
   it('falls back to the code when it is not a country', () => {
     expect(readerPlace('ZZ', '')).toBe('ZZ');
     expect(readerPlace('', '')).toBe('');
+  });
+});
+
+describe('page view breakdown (#119)', () => {
+  const snap = (readers: { country: string; city: string; post: number | null }[]) =>
+    ({ generated: '', window_minutes: 30, readers_status: 'ok', readers, bots: [] }) as LiveSnapshot;
+  const data: LiveBySite = {
+    travelmemo: snap([
+      { country: 'US', city: 'Austin', post: 1 },
+      { country: 'US', city: 'Austin', post: null }, // homepage or an unmatched title
+      { country: 'DE', city: 'Hamburg', post: 99 }, // a post the graph does not know
+    ]),
+    reisememo: snap([
+      { country: 'CH', city: 'Bern', post: 7 },
+      { country: 'CH', city: 'Zurich', post: null },
+    ]),
+  };
+  const known = new Set(['travelmemo:1', 'reisememo:7']);
+  const isArticle: IsArticle = (site, post) => post != null && known.has(`${site}:${post}`);
+
+  it('adds up to the total for each blog alone and for both', () => {
+    for (const mode of ['both', 'travelmemo', 'reisememo'] as const) {
+      const s = liveStats(data, mode, isArticle);
+      expect(s.articles + s.other).toBe(s.total);
+    }
+    expect(liveStats(data, 'both', isArticle)).toMatchObject({ total: 5, articles: 2, other: 3 });
+    expect(liveStats(data, 'travelmemo', isArticle)).toMatchObject({ total: 3, articles: 1, other: 2 });
+    expect(liveStats(data, 'reisememo', isArticle)).toMatchObject({ total: 2, articles: 1, other: 1 });
+  });
+
+  it('counts a missing post ID or an unknown post as other, and every view as HTML served', () => {
+    const s = liveStats(data, 'travelmemo', isArticle);
+    expect(s.other).toBe(2);
+    expect(s.served.HTML).toBe(3);
+  });
+
+  it('trusts any post ID without a resolver (older callers)', () => {
+    expect(liveStats(data, 'travelmemo')).toMatchObject({ articles: 2, other: 1 });
+  });
+
+  it('notes the five-row cap and explains an empty list', () => {
+    expect(readingNote(8, 24)).toBe(`${READING_MAX} of 8 articles`);
+    expect(readingNote(READING_MAX, 24)).toBeNull();
+    expect(readingNote(0, 21)).toBe('21 page views, none on an article');
+    expect(readingNote(0, 1)).toBe('1 page view, none on an article');
+    expect(readingNote(0, 0)).toBe('Nothing in the last 30 min');
+  });
+
+  it('writes the breakdown line in words', () => {
+    expect(breakdownLine(3, 21)).toBe('3 articles · 21 other pages');
+    expect(breakdownLine(1, 1)).toBe('1 article · 1 other page');
   });
 });
