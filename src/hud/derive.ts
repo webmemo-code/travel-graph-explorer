@@ -117,17 +117,38 @@ const SHARE_BUCKETS: [string, string][] = [
  * cache-served pages included, images excluded. The exporter writes whole percents
  * and 0.5 for a positive share below one, so 0.5 reads "<1%" and a measured zero "0%".
  * The shares pool both blogs, so the line says so under a single-blog filter too.
+ * It names the window's end (`as_of`) and that images are excluded, so it can't be
+ * read as part of the live counts above it (Codex on #123).
  * Null when the field is absent (older file, offline) or holds no bucket.
  */
-export function shareLine(system?: { window_days?: number; retrieval_share?: Record<string, number> } | null): string | null {
+export function shareLine(system?: { as_of?: string; window_days?: number; retrieval_share?: Record<string, number> } | null): string | null {
   const share = system?.retrieval_share;
   if (!share) return null;
   const parts = SHARE_BUCKETS.filter(([k]) => typeof share[k] === 'number').map(
     ([k, label]) => `${label}${NBSP}${share[k] > 0 && share[k] < 1 ? '<1' : Math.round(share[k])}%`,
   );
   if (parts.length === 0) return null;
-  const days = system?.window_days;
-  return `AI crawlers · both blogs${days ? ` · ${days} days` : ''}: ${parts.join(' · ')}`;
+  const days = system?.window_days ? `${system.window_days} days` : '';
+  const end = asOfDay(system?.as_of);
+  const window = [days, end && `through ${end}`].filter(Boolean).join(' ');
+  return ['AI crawlers', 'both blogs', window, 'images excluded'].filter(Boolean).join(' · ') + `: ${parts.join(' · ')}`;
+}
+
+/** "Dec 3" from system.json's "2026-12-03"; empty when absent or not a date. */
+function asOfDay(asOf?: string): string {
+  if (!asOf || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return '';
+  const d = new Date(`${asOf}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * The AI agents panel's note when its list is empty (Codex on #123): with fetches
+ * counted but none pointing at an article or entity (EntityMap or llms.txt files),
+ * say so rather than claim nothing was seen. Null when the list has rows.
+ */
+export function agentsNote(rows: number, fetches: number): string | null {
+  if (rows > 0) return null;
+  return fetches > 0 ? 'No live fetches with a map target' : 'No live fetches seen in the last 30 min';
 }
 
 /** A Now reading row's id: one per blog, place and article. */

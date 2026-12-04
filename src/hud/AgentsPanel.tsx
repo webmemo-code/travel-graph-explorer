@@ -1,12 +1,12 @@
 import { PanelHead } from './PanelHead';
-import { TIER_LABELS, routeLabel, type ReadingRow } from './derive';
+import { TIER_LABELS, agentsNote, routeLabel, type ReadingRow } from './derive';
 import { AGENT_ROWS, botIcon } from '../data/live';
 
 /** AI agent fetches, newest first; each row flies to its target. */
 export function AgentsPanel({ rows, count, onPick, active }: { rows: ReadingRow[]; count: number; onPick: (key: string, row?: string) => void; active?: string | null }) {
   return (
     <section className="hud panel agents" aria-label="AI agents">
-      <PanelHead dot="jade" label="AI agents" right={<span key={count} className="flick">{count} fetches</span>} />
+      <PanelHead dot="jade" label="AI agents" right={<span key={count} className="flick">{count} {count === 1 ? 'fetch' : 'fetches'}</span>} />
       {/* A sample, not coverage (#122): article pages come from the page cache and never reach the live feed. */}
       <p className="note sample">Live sample · cached article traffic excluded</p>
       <ul className="rows">
@@ -28,7 +28,7 @@ export function AgentsPanel({ rows, count, onPick, active }: { rows: ReadingRow[
             </button>
           </li>
         ))}
-        {rows.length === 0 && <li className="note">No live fetches seen in the last 30 min</li>}
+        {rows.length === 0 && <li className="note">{agentsNote(rows.length, count)}</li>}
       </ul>
     </section>
   );

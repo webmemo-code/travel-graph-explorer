@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MAX, breakdownLine, liveStats, readerPlace, NBSP, readingNote, routeLabel, shareLine, type IsArticle } from './derive';
+import { READING_MAX, breakdownLine, liveStats, readerPlace, NBSP, agentsNote, readingNote, routeLabel, shareLine, type IsArticle } from './derive';
 import type { LiveBySite, LiveSnapshot } from '../data/live';
 
 describe('readerPlace', () => {
@@ -105,13 +105,21 @@ describe('route labels and Served (#122)', () => {
 
 describe('30-day share line (#122)', () => {
   const share = { pages: 64, ontology: 29, okf: 6, llms: 0.5, entitymap: 0.5 };
-  it('names the buckets in order, labels the window and both blogs', () => {
-    expect(shareLine({ window_days: 30, retrieval_share: share })).toBe(
-      `AI crawlers · both blogs · 30 days: Pages${NBSP}64% · Ontology${NBSP}29% · OKF${NBSP}6% · llms.txt${NBSP}<1% · EntityMap${NBSP}<1%`,
+  it('names the buckets in order, labels the window, its end, both blogs and the image exclusion', () => {
+    expect(shareLine({ as_of: '2026-12-03', window_days: 30, retrieval_share: share })).toBe(
+      `AI crawlers · both blogs · 30 days through Dec 3 · images excluded: Pages${NBSP}64% · Ontology${NBSP}29% · OKF${NBSP}6% · llms.txt${NBSP}<1% · EntityMap${NBSP}<1%`,
     );
   });
+  it('tells identical splits of different dates apart (Codex on #123)', () => {
+    const oct = shareLine({ as_of: '2026-10-01', window_days: 30, retrieval_share: share });
+    expect(oct).toContain('30 days through Oct 1 ·');
+    expect(oct).not.toBe(shareLine({ as_of: '2026-12-03', window_days: 30, retrieval_share: share }));
+  });
+  it('drops a missing or malformed date, not the line', () => {
+    expect(shareLine({ as_of: 'soon', window_days: 30, retrieval_share: { pages: 100 } })).toBe(`AI crawlers · both blogs · 30 days · images excluded: Pages${NBSP}100%`);
+  });
   it('writes a measured zero as 0%, not <1%', () => {
-    expect(shareLine({ window_days: 7, retrieval_share: { ...share, entitymap: 0 } })).toContain('· 7 days:');
+    expect(shareLine({ window_days: 7, retrieval_share: { ...share, entitymap: 0 } })).toContain('· 7 days ·');
     expect(shareLine({ window_days: 7, retrieval_share: { ...share, entitymap: 0 } })).toMatch(new RegExp(`EntityMap${NBSP}0%$`));
   });
   it('hides when the field or the file is absent', () => {
@@ -121,6 +129,16 @@ describe('30-day share line (#122)', () => {
     expect(shareLine({ window_days: 30, retrieval_share: {} })).toBeNull();
   });
   it('skips a bucket the file lacks', () => {
-    expect(shareLine({ window_days: 30, retrieval_share: { pages: 100 } })).toBe(`AI crawlers · both blogs · 30 days: Pages${NBSP}100%`);
+    expect(shareLine({ window_days: 30, retrieval_share: { pages: 100 } })).toBe(`AI crawlers · both blogs · 30 days · images excluded: Pages${NBSP}100%`);
+  });
+});
+
+describe('AI agents empty note (Codex on #123)', () => {
+  it('says the fetches had no map target when only index files were fetched', () => {
+    expect(agentsNote(0, 1)).toBe('No live fetches with a map target');
+  });
+  it('keeps the no-activity note for a zero count, and none when rows show', () => {
+    expect(agentsNote(0, 0)).toBe('No live fetches seen in the last 30 min');
+    expect(agentsNote(2, 5)).toBeNull();
   });
 });
