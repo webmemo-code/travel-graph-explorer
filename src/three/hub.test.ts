@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildHub, hubHeight, hubSlots } from './hub';
 
-const served = { HTML: 412, 'JSON-LD': 30, EntityMap: 55, 'llms.txt': 0, OKF: 9 };
+const served = { HTML: 412, 'JSON-LD': 30, 'Entity page': 120, EntityMap: 55, 'llms.txt': 0, OKF: 9 };
 
 describe('projection hub (#88)', () => {
   it('rises on a log scale, so a small output still shows beside a large one', () => {
@@ -15,8 +15,10 @@ describe('projection hub (#88)', () => {
   it('puts the largest straight behind the portraits and the smallest in front', () => {
     const s = hubSlots(served);
     expect(s.HTML).toBe(0); // back
-    expect([s.EntityMap, s['JSON-LD']].sort()).toEqual([1, 4]); // either side of the back
-    expect([s.OKF, s['llms.txt']].sort()).toEqual([2, 3]); // front
+    expect([s['Entity page'], s.EntityMap].sort()).toEqual([1, 5]); // either side of the back
+    expect([s['JSON-LD'], s.OKF].sort()).toEqual([2, 4]); // front sides
+    expect(s['llms.txt']).toBe(3); // straight in front
+    expect(new Set(Object.values(s)).size).toBe(6); // six sectors, six slots
   });
 
   it('turns so the back slot faces away from the camera', () => {

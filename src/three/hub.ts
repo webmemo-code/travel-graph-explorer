@@ -1,6 +1,6 @@
-// The projection hub (#88): five raised sectors at the centre of the topic
+// The projection hub (#88): six raised sectors at the centre of the topic
 // wheel, one per output AI agents and readers retrieve (HTML, JSON-LD,
-// EntityMap, llms.txt, OKF). Each rises and glows with what was served in the
+// Entity page, EntityMap, llms.txt, OKF; #122). Each rises and glows with what was served in the
 // live window, on a log scale so a single OKF fetch still shows beside many
 // HTML reads; a sector whose count rose since the last poll flushes amber (a
 // net rise of a rolling count, not one fetch event). The two authors sit in the
@@ -33,7 +33,7 @@ export function hubHeight(n: number, max: number): number {
  */
 export function hubSlots(served: Served): Record<(typeof SERVED_KEYS)[number], number> {
   const order = [...SERVED_KEYS].sort((a, b) => served[b] - served[a] || SERVED_KEYS.indexOf(a) - SERVED_KEYS.indexOf(b));
-  const SLOT = [0, 1, 4, 2, 3]; // back, back-right, back-left, front-right, front-left
+  const SLOT = [0, 1, 5, 2, 4, 3]; // back, back-right, back-left, front-right, front-left, front
   return Object.fromEntries(order.map((k, i) => [k, SLOT[i]])) as Record<(typeof SERVED_KEYS)[number], number>;
 }
 

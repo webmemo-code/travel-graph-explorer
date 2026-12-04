@@ -37,10 +37,22 @@ export function readerPlace(country: string, city: string): string {
 }
 
 export const TIER_LABELS: Record<BotTier, string> = { training: 'training', search: 'search', user: 'for a user', other: 'other' };
-const ROUTE_LABELS: Record<string, string> = { okf: 'OKF', ontology: 'EntityMap', llms: 'llms.txt', 'llms.txt': 'llms.txt', jsonld: 'JSON-LD' };
+/**
+ * Live feed route → label (#122). `ontology` is a fetch of an entity page (/ontology/places/…);
+ * "EntityMap" is only the EntityMap file itself, which the plugin logs as entitymap.json/.html.
+ */
+const ROUTE_LABELS: Record<string, string> = {
+  okf: 'OKF',
+  ontology: 'Entity page',
+  'entitymap.json': 'EntityMap',
+  'entitymap.html': 'EntityMap',
+  llms: 'llms.txt',
+  'llms.txt': 'llms.txt',
+  jsonld: 'JSON-LD',
+};
 export const routeLabel = (route?: string) => (route ? (ROUTE_LABELS[route] ?? route) : '');
 
-export const SERVED_KEYS = ['HTML', 'JSON-LD', 'EntityMap', 'llms.txt', 'OKF'] as const;
+export const SERVED_KEYS = ['HTML', 'JSON-LD', 'Entity page', 'EntityMap', 'llms.txt', 'OKF'] as const;
 export type Served = Record<(typeof SERVED_KEYS)[number], number>;
 export interface LiveStats {
   /** Page views per blog: GA4 Realtime presence rows, each a distinct country, city and page title (#119). */
@@ -69,7 +81,7 @@ const anyPost: IsArticle = (_site, post) => post != null;
 export function liveStats(data: LiveBySite, mode: SiteMode, isArticle: IsArticle = anyPost): LiveStats {
   const readers: Record<SiteKey, number> = { travelmemo: 0, reisememo: 0 };
   let articles = 0;
-  const served: Served = { HTML: 0, 'JSON-LD': 0, EntityMap: 0, 'llms.txt': 0, OKF: 0 };
+  const served = Object.fromEntries(SERVED_KEYS.map((k) => [k, 0])) as Served;
   let bots = 0;
   for (const [site, snap] of scoped(data, mode)) {
     readers[site] = snap.readers.length;
@@ -86,6 +98,36 @@ export function liveStats(data: LiveBySite, mode: SiteMode, isArticle: IsArticle
   }
   const total = readers.travelmemo + readers.reisememo;
   return { readers, total, articles, other: total - articles, bots, served };
+}
+
+/** A no-break space: keeps a share label with its value when the Served strip wraps. */
+export const NBSP = String.fromCharCode(160);
+
+/** system.json's retrieval_share buckets, in the order the share line names them (entity-map#563). */
+const SHARE_BUCKETS: [string, string][] = [
+  ['pages', 'Pages'],
+  ['ontology', 'Ontology'],
+  ['okf', 'OKF'],
+  ['llms', 'llms.txt'],
+  ['entitymap', 'EntityMap'],
+];
+
+/**
+ * The 30-day line under Served (#122): each bucket's share of AI-crawler requests,
+ * cache-served pages included, images excluded. The exporter writes whole percents
+ * and 0.5 for a positive share below one, so 0.5 reads "<1%" and a measured zero "0%".
+ * The shares pool both blogs, so the line says so under a single-blog filter too.
+ * Null when the field is absent (older file, offline) or holds no bucket.
+ */
+export function shareLine(system?: { window_days?: number; retrieval_share?: Record<string, number> } | null): string | null {
+  const share = system?.retrieval_share;
+  if (!share) return null;
+  const parts = SHARE_BUCKETS.filter(([k]) => typeof share[k] === 'number').map(
+    ([k, label]) => `${label}${NBSP}${share[k] > 0 && share[k] < 1 ? '<1' : Math.round(share[k])}%`,
+  );
+  if (parts.length === 0) return null;
+  const days = system?.window_days;
+  return `AI crawlers · both blogs${days ? ` · ${days} days` : ''}: ${parts.join(' · ')}`;
 }
 
 /** A Now reading row's id: one per blog, place and article. */

@@ -50,7 +50,7 @@ describe('hub fade near the authors (#88)', () => {
 
   it('hides the sector labels once the walls have faded (Codex on #97)', () => {
     const hub = buildHub();
-    hub.setServed({ HTML: 24, 'JSON-LD': 0, EntityMap: 5, 'llms.txt': 0, OKF: 3 }, 0);
+    hub.setServed({ HTML: 24, 'JSON-LD': 0, 'Entity page': 4, EntityMap: 5, 'llms.txt': 0, OKF: 3 }, 0);
     hub.tick(camera([0, 0, 40]), 0, 0, false);
     expect(hub.faded()).toBe(false);
     hub.tick(camera([0, 0, 4]), 0, 0, false);

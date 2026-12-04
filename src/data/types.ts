@@ -86,4 +86,10 @@ export interface SystemNumbers {
   retrievals?: Record<string, number>;
   /** Each search engine's share of all measured search clicks, 0..1 (#35). Absent in older files: Google only. */
   search_split?: Record<string, number>;
+  /**
+   * AI-crawler requests per bucket (pages, ontology, okf, llms, entitymap), both blogs pooled,
+   * images excluded, as whole percents; 0.5 marks a positive share below 1% (entity-map#563).
+   * Absent in older files and on an empty window.
+   */
+  retrieval_share?: Record<string, number>;
 }
