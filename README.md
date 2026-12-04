@@ -88,7 +88,11 @@ and article, five at a time.
   (Cloudflare on Travelmemo, IPinfo Lite on Reisememo) and beams to the article
   or entity it fetched. When the country is unknown it hovers over the
   operator's headquarters instead. Agents on article pages are not seen,
-  because the page cache serves those without PHP. Each satellite and each row
+  because the page cache serves those without PHP, so the panel calls its list
+  a live sample. Served counts entity pages and EntityMap files apart; under
+  it, a line from `system.json` gives the real 30-day split of AI-crawler
+  requests across both blogs (cached pages included, images excluded), hidden
+  when the file lacks it. Each satellite and each row
   in the AI agents panel carries the company's site icon
   (`node scripts/fetch-bot-icons.mjs` refreshes them), its purpose and route
   as one line after the name, and a jade EN or grey DE chip saying which blog
