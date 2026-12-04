@@ -596,6 +596,13 @@ function Viewer({ graph }: { graph: Graph }) {
                 <summary>How to read the map</summary>
                 {live && (
                   <p>
+                    A page view is a distinct country, city and page title in GA4 Realtime over the last 30 minutes, not a person.
+                    Under the count, page views split into articles and other pages: the homepage, archives, or titles the feed could
+                    not match to an article. Now reading lists the article views, one row per place and article, five at a time.
+                  </p>
+                )}
+                {live && (
+                  <p>
                     AI agents hover over the country their request came from, on a thin tether. A ring on the skin is an article being
                     read or fetched, where the article is set; an entity an agent fetches lights up its own outline in the agent's colour.
                   </p>

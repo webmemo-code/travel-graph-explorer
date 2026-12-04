@@ -58,11 +58,21 @@ describe('page view breakdown (#119)', () => {
     expect(liveStats(data, 'travelmemo')).toMatchObject({ articles: 2, other: 1 });
   });
 
-  it('notes the five-row cap and explains an empty list', () => {
-    expect(readingNote(8, 24)).toBe(`${READING_MAX} of 8 articles`);
+  it('counts every matched row as an article view, even two of one post in one city', () => {
+    const twice: LiveBySite = {
+      travelmemo: snap([
+        { country: 'US', city: 'Austin', post: 1 },
+        { country: 'US', city: 'Austin', post: 1 }, // a second GA4 title that resolves to the same post
+      ]),
+    };
+    expect(liveStats(twice, 'both', isArticle)).toMatchObject({ total: 2, articles: 2, other: 0 });
+  });
+
+  it('notes the five-row cap in rows and explains an empty list', () => {
+    expect(readingNote(6, 24)).toBe(`Showing ${READING_MAX} of 6`); // one article read in six cities is six rows
     expect(readingNote(READING_MAX, 24)).toBeNull();
-    expect(readingNote(0, 21)).toBe('21 page views, none on an article');
-    expect(readingNote(0, 1)).toBe('1 page view, none on an article');
+    expect(readingNote(0, 21)).toBe('21 page views, none matched to an article');
+    expect(readingNote(0, 1)).toBe('1 page view, none matched to an article');
     expect(readingNote(0, 0)).toBe('Nothing in the last 30 min');
   });
 

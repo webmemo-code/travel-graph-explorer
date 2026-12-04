@@ -75,8 +75,9 @@ agents only). The panels around the globe show the page views per blog, the
 AI agents by purpose and what each output served; the globe is framed between
 them. A page view is a distinct country, city and page title in GA4 Realtime
 over the last 30 minutes, not a person. Under the count, the views split into
-articles (the ones Now reading can list, five at most) and other pages, such as
-the homepage, archives or titles the feed could not match to an article.
+articles and other pages, such as the homepage, archives or titles the feed could
+not match to an article. Now reading lists the article views, one row per place
+and article, five at a time.
 
 - **Readers** of the last 30 minutes glow at their city, with a flowing line to
   the article they read (GA4 Realtime): solid orange for Travelmemo, dashed

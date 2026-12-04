@@ -46,7 +46,7 @@ export interface LiveStats {
   /** Page views per blog: GA4 Realtime presence rows, each a distinct country, city and page title (#119). */
   readers: Record<SiteKey, number>;
   total: number;
-  /** Of `total`, the views on an article the graph knows (the Now reading rows), and the rest (#119). */
+  /** Of `total`, the views on an article the graph knows, and the rest: both count feed rows, as `total` does (#119). */
   articles: number;
   other: number;
   bots: number;
@@ -68,14 +68,15 @@ const anyPost: IsArticle = (_site, post) => post != null;
  */
 export function liveStats(data: LiveBySite, mode: SiteMode, isArticle: IsArticle = anyPost): LiveStats {
   const readers: Record<SiteKey, number> = { travelmemo: 0, reisememo: 0 };
-  const articleRows = new Set<string>();
+  let articles = 0;
   const served: Served = { HTML: 0, 'JSON-LD': 0, EntityMap: 0, 'llms.txt': 0, OKF: 0 };
   let bots = 0;
   for (const [site, snap] of scoped(data, mode)) {
     readers[site] = snap.readers.length;
     // Every page view is HTML served, an article or not (homepage, archives): the strip counts them all (#119).
     served.HTML += snap.readers.length;
-    for (const r of snap.readers) if (isArticle(site, r.post)) articleRows.add(readerRowId(site, r));
+    // Count every matched row, not the deduplicated list entries: two GA4 titles of one post are two views of an article.
+    for (const r of snap.readers) if (isArticle(site, r.post)) articles++;
     for (const b of snap.bots) {
       bots++;
       const label = routeLabel(b.route);
@@ -84,24 +85,25 @@ export function liveStats(data: LiveBySite, mode: SiteMode, isArticle: IsArticle
     }
   }
   const total = readers.travelmemo + readers.reisememo;
-  const articles = Math.min(articleRows.size, total);
   return { readers, total, articles, other: total - articles, bots, served };
 }
 
-/** A Now reading row's id: one per blog, place and article, so the counter dedups like the list. */
+/** A Now reading row's id: one per blog, place and article. */
 export const readerRowId = (site: SiteKey, r: { country: string; city: string; post: number | null }) => `r:${site}:${r.country}:${r.city}:${r.post}`;
 
 /** Rows Now reading shows at most. */
 export const READING_MAX = 5;
 
 /**
- * The note under the Now reading rows (#119): how many articles the five-row cap hides,
+ * The note under the Now reading rows (#119): how many rows the five-row cap hides
+ * (a row is a place and an article, so one article read in six cities is six rows),
  * or why the list is empty while the counter is not. Null when the list says it all.
  */
-export function readingNote(articles: number, pageViews: number): string | null {
-  if (articles > READING_MAX) return `${READING_MAX} of ${articles} articles`;
-  if (articles === 0 && pageViews === 0) return 'Nothing in the last 30 min';
-  if (articles === 0) return `${pageViews} page ${pageViews === 1 ? 'view' : 'views'}, none on an article`;
+export function readingNote(rows: number, pageViews: number): string | null {
+  if (rows > READING_MAX) return `Showing ${READING_MAX} of ${rows}`;
+  if (rows === 0 && pageViews === 0) return 'Nothing in the last 30 min';
+  // The explorer only knows that no view matched an article, not that none was on one.
+  if (rows === 0) return `${pageViews} page ${pageViews === 1 ? 'view' : 'views'}, none matched to an article`;
   return null;
 }
 
