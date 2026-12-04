@@ -15,7 +15,7 @@ import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
 import { demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
-import { nextFollow, stillListed, type Baseline } from './hud/follow';
+import { nextFollow, stillListed, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
 import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor } from './data/model';
 import type { Graph, GraphNode, GraphPost, Perf, SiteKey, SiteMode, SystemNumbers } from './data/types';
@@ -270,10 +270,19 @@ function Viewer({ graph }: { graph: Graph }) {
   const pendingRef = useRef<string | null>(null);
   const readingRef = useRef(reading);
   readingRef.current = reading;
+  /** The globe's light for a listed row (#107): orange for a reader, jade for an agent. */
+  const lightFor = (id: string) => {
+    const { readers, bots } = readingRef.current;
+    const row = readers.find((r) => r.id === id) ?? bots.find((r) => r.id === id);
+    if (row) sceneRef.current?.showVisitor(visitorOf(row));
+  };
   const tryFollow = (id: string) => {
     const r = sceneRef.current?.followPair(id);
     pendingRef.current = r === 'busy' ? id : null;
-    if (r === 'started') setFollowed(id);
+    if (r === 'started') {
+      setFollowed(id);
+      lightFor(id); // a flight that waited shows its visitor's light when it starts
+    }
   };
   useEffect(() => {
     // A new blog filter or live switched off: start over, and leave a followed pair for home.
@@ -284,10 +293,10 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [mode, live]);
   useEffect(() => {
     if (!liveState) return;
-    const { row, baseline, kinds } = nextFollow(baselineRef.current, reading.readers, reading.bots, Object.keys(liveState) as SiteKey[]);
+    const { row, baseline } = nextFollow(baselineRef.current, reading.readers, reading.bots, Object.keys(liveState) as SiteKey[]);
     baselineRef.current = baseline;
-    // Two lights (#88): every kind that newly arrived colours the globe in turn, whether or not the camera follows it.
-    sceneRef.current?.visitorsArrived(kinds);
+    // Two lights (#107): the newest visitor's light at once, the same row the camera would follow, followed or not.
+    if (row) sceneRef.current?.showVisitor(visitorOf(row));
     const next = row ?? stillListed(pendingRef.current, reading.readers, reading.bots);
     pendingRef.current = next?.id ?? null;
     if (!next || !follow || tourStep !== null || selected) return;
@@ -304,7 +313,8 @@ function Viewer({ graph }: { graph: Graph }) {
       else pendingRef.current = null;
     }, 1000);
     return () => clearInterval(id);
-    // tryFollow reads refs only; the interval restarts when following becomes possible again.
+    // tryFollow (and lightFor) read refs only; the interval restarts when following becomes possible again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [follow, tourStep, selected]);
 
   // Search: every query word must start a word of the name ("zer" finds Zermatt,
@@ -341,6 +351,7 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [hits, q]);
   const pickHit = (key: string, row?: string) => {
     setFollowed(null);
+    if (row) lightFor(row); // a clicked reader turns the globe orange, a clicked agent jade (#107)
     pairRef.current = row ?? null;
     // Another row with the same destination: selected stays put, so frame it here.
     if (row && key === selected && tourStep === null) {

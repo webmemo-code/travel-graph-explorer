@@ -12,7 +12,7 @@ import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels, type Rect } from './label';
 import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
-import { VisitorLight } from './visitorLight';
+import { VisitorLight, type Visitor } from './visitorLight';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, sectorTouchAt, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
 import { beamToSkin, frameAgent, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FlightResult, type PathPolicy } from './camera';
 import { agentTargets, brandColor, fetchResolver, listedFetches, tierOf, type LiveBySite } from '../data/live';
@@ -603,16 +603,15 @@ export class GraphScene {
     this.refreshLive();
   }
 
-  /** Live readers and AI agents (null clears the layer). */
-  /** New arrivals of one poll (#88): the globe takes their light; during a hold they wait their turn. */
-  visitorsArrived(kinds: { reader: boolean; agent: boolean }) {
-    this.visitor.arriveAll(kinds, this.clock.getElapsedTime());
+  /** The most recent visitor (#88, #107): the globe takes its light at once and keeps it until a different one arrives. */
+  showVisitor(visitor: Visitor) {
+    this.visitor.show(visitor);
   }
 
   /** Per frame: ease the visitor light and apply it to the rim, the land, the bars and the wheel. */
   private applyVisitorLight(dt: number) {
     // Gated on the feed itself, not on live.group.visible (that follows the view): live off means readers' light.
-    const m = this.visitor.step(dt, this.clock.getElapsedTime(), this.reduced.matches) * (this.view === 'graph' && this.liveData ? 1 : 0);
+    const m = this.visitor.step(dt, this.reduced.matches) * (this.view === 'graph' && this.liveData ? 1 : 0);
     this.visitorMix = m;
     const u = this.rim.material.uniforms;
     u.uColor.value.copy(this.rimColors.reader).lerp(this.rimColors.agent, m);

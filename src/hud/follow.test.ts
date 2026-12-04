@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteKey } from '../data/types';
 import type { ReadingRow } from './derive';
-import { nextFollow, stillListed, type Baseline } from './follow';
+import { nextFollow, stillListed, visitorOf, type Baseline } from './follow';
 
 const reader = (site: SiteKey, id: string): ReadingRow => ({ id: `r:${site}:${id}`, kind: 'reader', site, who: id, what: id, pick: id });
 const bot = (site: SiteKey, id: string): ReadingRow => ({ id: `b:${site}:${id}`, kind: 'bot', site, who: id, what: id, pick: id });
@@ -69,16 +69,19 @@ describe('a row that came in while the camera was busy', () => {
   });
 });
 
-describe('nextFollow kinds (#88)', () => {
-  it('reports a new reader and a new agent of the same poll, although the camera picks the reader', () => {
+describe('visitor light follows the camera row (#107)', () => {
+  it('picks the reader when a reader and an agent are new in one poll, and lights orange', () => {
     const prev: Baseline = new Map([['travelmemo', new Set<string>()]]);
-    const { row, kinds } = nextFollow(prev, [reader('travelmemo', 'a')], [bot('travelmemo', 'x')], ['travelmemo']);
-    expect(row?.kind).toBe('reader');
-    expect(kinds).toEqual({ reader: true, agent: true });
+    const { row } = nextFollow(prev, [reader('travelmemo', 'a')], [bot('travelmemo', 'x')], ['travelmemo']);
+    expect(visitorOf(row!)).toBe('reader');
   });
 
-  it('reports the kind of the row picked on the first poll', () => {
-    expect(nextFollow(null, [reader('travelmemo', 'a')], [bot('travelmemo', 'x')], ['travelmemo']).kinds).toEqual({ reader: false, agent: true });
-    expect(nextFollow(null, [reader('travelmemo', 'a')], [], ['travelmemo']).kinds).toEqual({ reader: true, agent: false });
+  it('lights jade for an agent row, orange for a reader row', () => {
+    expect(visitorOf(bot('travelmemo', 'x'))).toBe('agent');
+    expect(visitorOf(reader('travelmemo', 'a'))).toBe('reader');
+  });
+
+  it('on the first poll, lights for the row picked: the freshest bot', () => {
+    expect(visitorOf(nextFollow(null, [reader('travelmemo', 'a')], [bot('travelmemo', 'x')], ['travelmemo']).row!)).toBe('agent');
   });
 });
