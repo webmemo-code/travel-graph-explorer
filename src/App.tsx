@@ -13,7 +13,7 @@ import { ReadersPanel, ReadersStrip, ReadingPanel } from './hud/ReadersPanel';
 import { ServedStrip } from './hud/ServedStrip';
 import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
-import { demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
+import { demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
 import { nextFollow, stillListed, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
@@ -562,6 +562,7 @@ function Viewer({ graph }: { graph: Graph }) {
     setFollowed(null);
   };
   const readingPanel = <ReadingPanel rows={reading.readers} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} onFollow={toggleFollow} />;
+  const retrievalShare = shareLine(graph.system);
   const agentsPanel = <AgentsPanel rows={reading.bots} count={stats.bots} onPick={pickHit} active={followed} />;
 
   const legendEl = (
@@ -685,7 +686,7 @@ function Viewer({ graph }: { graph: Graph }) {
           </div>
           {servedShown && (
             <div className="served-wrap">
-              <ServedStrip ref={servedRef} served={stats.served} />
+              <ServedStrip ref={servedRef} served={stats.served} share={retrievalShare} />
             </div>
           )}
         </>
@@ -697,7 +698,7 @@ function Viewer({ graph }: { graph: Graph }) {
         <div ref={cardsRef} className={`hud-cards${cardCount > 1 ? ' multi' : ''}`}>
           {showLive && readingPanel}
           {showLive && agentsPanel}
-          {showLive && <ServedStrip served={stats.served} list />}
+          {showLive && <ServedStrip served={stats.served} share={retrievalShare} list />}
           {legendEl}
         </div>
       )}

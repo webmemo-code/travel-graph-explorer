@@ -147,6 +147,8 @@ button, input { font: inherit; color: inherit; }
 .served { position: relative; pointer-events: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; padding: 10px 16px; font-family: var(--mono); font-size: var(--fs-label); }
 .pair { color: var(--muted); white-space: nowrap; }
 .pair b { margin-left: 6px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.served .share { flex-basis: 100%; margin: 0; text-align: center; text-wrap: balance; }
+.agents .note.sample { margin: -2px 0 6px; }
 .served-pairs { display: grid; gap: 4px; font-family: var(--mono); font-size: var(--fs-meta); }
 .served-pairs .pair { display: flex; justify-content: space-between; }
 .has-served .lens { bottom: calc(16px + var(--served-h, 40px) + 12px); }

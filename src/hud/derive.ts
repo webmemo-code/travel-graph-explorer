@@ -37,10 +37,22 @@ export function readerPlace(country: string, city: string): string {
 }
 
 export const TIER_LABELS: Record<BotTier, string> = { training: 'training', search: 'search', user: 'for a user', other: 'other' };
-const ROUTE_LABELS: Record<string, string> = { okf: 'OKF', ontology: 'EntityMap', llms: 'llms.txt', 'llms.txt': 'llms.txt', jsonld: 'JSON-LD' };
+/**
+ * Live feed route → label (#122). `ontology` is a fetch of an entity page (/ontology/places/…);
+ * "EntityMap" is only the EntityMap file itself, which the plugin logs as entitymap.json/.html.
+ */
+const ROUTE_LABELS: Record<string, string> = {
+  okf: 'OKF',
+  ontology: 'Entity page',
+  'entitymap.json': 'EntityMap',
+  'entitymap.html': 'EntityMap',
+  llms: 'llms.txt',
+  'llms.txt': 'llms.txt',
+  jsonld: 'JSON-LD',
+};
 export const routeLabel = (route?: string) => (route ? (ROUTE_LABELS[route] ?? route) : '');
 
-export const SERVED_KEYS = ['HTML', 'JSON-LD', 'EntityMap', 'llms.txt', 'OKF'] as const;
+export const SERVED_KEYS = ['HTML', 'JSON-LD', 'Entity page', 'EntityMap', 'llms.txt', 'OKF'] as const;
 export type Served = Record<(typeof SERVED_KEYS)[number], number>;
 export interface LiveStats {
   /** Page views per blog: GA4 Realtime presence rows, each a distinct country, city and page title (#119). */
@@ -69,7 +81,7 @@ const anyPost: IsArticle = (_site, post) => post != null;
 export function liveStats(data: LiveBySite, mode: SiteMode, isArticle: IsArticle = anyPost): LiveStats {
   const readers: Record<SiteKey, number> = { travelmemo: 0, reisememo: 0 };
   let articles = 0;
-  const served: Served = { HTML: 0, 'JSON-LD': 0, EntityMap: 0, 'llms.txt': 0, OKF: 0 };
+  const served = Object.fromEntries(SERVED_KEYS.map((k) => [k, 0])) as Served;
   let bots = 0;
   for (const [site, snap] of scoped(data, mode)) {
     readers[site] = snap.readers.length;
@@ -86,6 +98,57 @@ export function liveStats(data: LiveBySite, mode: SiteMode, isArticle: IsArticle
   }
   const total = readers.travelmemo + readers.reisememo;
   return { readers, total, articles, other: total - articles, bots, served };
+}
+
+/** A no-break space: keeps a share label and its value together when the Served strip wraps. */
+export const NBSP = String.fromCharCode(160);
+
+/** system.json's retrieval_share buckets, in the order the share line names them (entity-map#563). */
+const SHARE_BUCKETS: [string, string][] = [
+  ['pages', 'Pages'],
+  ['ontology', 'Ontology pages'],
+  ['okf', 'OKF'],
+  ['llms', 'llms.txt'],
+  ['entitymap', 'EntityMap'],
+];
+
+/**
+ * The 30-day line under Served (#122): each bucket's share of AI-crawler requests,
+ * cache-served pages included, images excluded. The exporter writes whole percents
+ * and 0.5 for a positive share below one, so 0.5 reads "<1%" and a measured zero "0%".
+ * The shares pool both blogs, so the line says so under a single-blog filter too.
+ * It names the window's end (`as_of`) and that images are excluded, so it can't be
+ * read as part of the live counts above it (Codex on #123).
+ * Null when the field is absent (older file, offline) or holds no bucket.
+ */
+export function shareLine(system?: { as_of?: string; window_days?: number; retrieval_share?: Record<string, number> } | null): string | null {
+  const share = system?.retrieval_share;
+  if (!share) return null;
+  const parts = SHARE_BUCKETS.filter(([k]) => typeof share[k] === 'number').map(
+    ([k, label]) => `${label.split(' ').join(NBSP)}${NBSP}${share[k] > 0 && share[k] < 1 ? '<1' : Math.round(share[k])}%`,
+  );
+  if (parts.length === 0) return null;
+  const days = system?.window_days ? `${system.window_days} days` : '';
+  const end = asOfDay(system?.as_of);
+  const window = [days, end && `through ${end}`].filter(Boolean).join(' ');
+  return ['AI crawlers', 'both blogs', window, 'images excluded'].filter(Boolean).join(' · ') + `: ${parts.join(' · ')}`;
+}
+
+/** "Dec 3" from system.json's "2026-12-03"; empty when absent or not a date. */
+function asOfDay(asOf?: string): string {
+  if (!asOf || !/^\d{4}-\d{2}-\d{2}$/.test(asOf)) return '';
+  const d = new Date(`${asOf}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * The AI agents panel's note when its list is empty (Codex on #123): with fetches
+ * counted but none pointing at an article or entity (EntityMap or llms.txt files),
+ * say so rather than claim nothing was seen. Null when the list has rows.
+ */
+export function agentsNote(rows: number, fetches: number): string | null {
+  if (rows > 0) return null;
+  return fetches > 0 ? 'No live fetches with a map target' : 'No live fetches seen in the last 30 min';
 }
 
 /** A Now reading row's id: one per blog, place and article. */
