@@ -106,6 +106,7 @@ button, input { font: inherit; color: inherit; }
 .big-row { display: flex; align-items: baseline; gap: 10px; }
 .big { font-family: var(--mono); font-size: var(--fs-big); font-weight: 800; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .big-row > span { color: var(--muted); font-size: var(--fs-meta); line-height: 1.3; }
+.breakdown { margin: 6px 0 0; font-family: var(--mono); font-size: var(--fs-meta); color: var(--text); font-variant-numeric: tabular-nums; } /* articles vs other pages under the counter (#119) */
 .spark { display: flex; align-items: flex-end; gap: 2px; height: 28px; margin: 12px 0 10px; }
 .spark i { flex: 1 1 0; min-width: 0; border-radius: 1px; background: #555555; }
 .spark i.gap { background: none; }
@@ -239,6 +240,7 @@ section h3 { font-family: var(--mono); font-size: var(--fs-label); font-weight: 
   .readers-strip b { font-family: var(--mono); font-size: var(--fs-title); font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
   .readers-strip .muted { font-size: var(--fs-meta); }
   .readers-strip .split { flex: 1; max-width: 120px; margin-left: auto; }
+  .readers-strip .strip-articles { white-space: nowrap; } /* the article share of the views (#119) */
   .hud-cards { position: absolute; left: 12px; right: 12px; bottom: 12px; max-height: 32vh; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; align-items: flex-start; scrollbar-width: none; }
   .hud-cards > .hud { position: relative; flex: 0 0 calc(100vw - 40px); scroll-snap-align: center; max-height: 32vh; overflow-y: auto; }
   /* Several swipeable panels (#59): each a little narrower than the row, so the
