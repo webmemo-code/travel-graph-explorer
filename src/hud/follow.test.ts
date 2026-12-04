@@ -70,10 +70,33 @@ describe('a row that came in while the camera was busy', () => {
 });
 
 describe('visitor light follows the camera row (#107)', () => {
-  it('picks the reader when a reader and an agent are new in one poll, and lights orange', () => {
-    const prev: Baseline = new Map([['travelmemo', new Set<string>()]]);
-    const { row } = nextFollow(prev, [reader('travelmemo', 'a')], [bot('travelmemo', 'x')], ['travelmemo']);
-    expect(visitorOf(row!)).toBe('reader');
+  const prev: Baseline = new Map([['travelmemo', new Set<string>()]]);
+  const mixed = (light: 'reader' | 'agent') => nextFollow(prev, [reader('travelmemo', 'a')], [bot('travelmemo', 'x')], ['travelmemo'], light);
+
+  it('in a mixed poll, the kind that differs from the current light wins', () => {
+    expect(visitorOf(mixed('reader').row!)).toBe('agent');
+    expect(visitorOf(mixed('agent').row!)).toBe('reader');
+  });
+
+  it('a mixed poll, then the same agent alone: the agent already had its turn', () => {
+    // Orange globe; a reader and an agent are new together: the agent lights the globe.
+    const first = mixed('reader');
+    expect(visitorOf(first.row!)).toBe('agent');
+    // Next poll: only the same agent remains, not new, so nothing changes the light.
+    expect(nextFollow(first.baseline, [], [bot('travelmemo', 'x')], ['travelmemo'], 'agent').row).toBeNull();
+  });
+
+  it('keeps answering mixed polls by alternating, so neither kind is starved', () => {
+    let light: 'reader' | 'agent' = 'reader';
+    let base: Baseline = prev;
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const r = nextFollow(base, [reader('travelmemo', `a${i}`)], [bot('travelmemo', `x${i}`)], ['travelmemo'], light);
+      light = visitorOf(r.row!);
+      seen.push(light);
+      base = r.baseline;
+    }
+    expect(seen).toEqual(['agent', 'reader', 'agent', 'reader']);
   });
 
   it('lights jade for an agent row, orange for a reader row', () => {

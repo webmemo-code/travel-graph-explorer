@@ -293,9 +293,11 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [mode, live]);
   useEffect(() => {
     if (!liveState) return;
-    const { row, baseline } = nextFollow(baselineRef.current, reading.readers, reading.bots, Object.keys(liveState) as SiteKey[]);
+    const light = sceneRef.current?.visitorLight ?? 'reader';
+    const { row, baseline } = nextFollow(baselineRef.current, reading.readers, reading.bots, Object.keys(liveState) as SiteKey[], light);
     baselineRef.current = baseline;
     // Two lights (#107): the newest visitor's light at once, the same row the camera would follow, followed or not.
+    // In a poll with both kinds new, the kind that differs from the current light wins.
     if (row) sceneRef.current?.showVisitor(visitorOf(row));
     const next = row ?? stillListed(pendingRef.current, reading.readers, reading.bots);
     pendingRef.current = next?.id ?? null;

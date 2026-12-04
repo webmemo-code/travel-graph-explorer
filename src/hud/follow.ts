@@ -16,17 +16,21 @@ export type Baseline = Map<SiteKey, Set<string>>;
  *   seen for the first time counts nothing as new either.
  * - First poll (`prev` null): one row only, no burst: the freshest bot, else the
  *   first reader.
- * - Several new rows: a reader first (people reading is the headline), else the
- *   freshest bot. `bots` come newest first, `readers` as the feed gives them.
- * The globe's light follows the same row (#107): reader rows carry no timestamp,
- * so when both kinds are new the true order is unknown, and the light agrees with
- * what the camera shows.
+ * - New rows of one kind: the first new reader, or the freshest new bot. `bots`
+ *   come newest first, `readers` as the feed gives them.
+ * - New rows of both kinds (#107): reader rows carry no timestamp, so the order
+ *   within a poll is unknown. The kind that differs from `light`, the globe's
+ *   current light, wins: a different visitor certainly arrived. Otherwise an
+ *   agent seen alongside a reader would never get its turn, since on the next
+ *   poll it is no longer new. The globe's light follows the same row, so colour
+ *   and camera agree.
  */
 export function nextFollow(
   prev: Baseline | null,
   readers: ReadingRow[],
   bots: ReadingRow[],
   present: SiteKey[],
+  light: Visitor = 'agent',
 ): { row: ReadingRow | null; baseline: Baseline } {
   const baseline: Baseline = new Map(prev ?? []);
   for (const site of present) baseline.set(site, new Set([...readers, ...bots].filter((r) => r.site === site).map((r) => r.id)));
@@ -34,7 +38,10 @@ export function nextFollow(
     return { row: bots[0] ?? readers[0] ?? null, baseline };
   }
   const isNew = (r: ReadingRow) => present.includes(r.site) && !!prev.get(r.site) && !prev.get(r.site)!.has(r.id);
-  return { row: readers.find(isNew) ?? bots.find(isNew) ?? null, baseline };
+  const reader = readers.find(isNew);
+  const bot = bots.find(isNew);
+  if (reader && bot) return { row: light === 'reader' ? bot : reader, baseline };
+  return { row: reader ?? bot ?? null, baseline };
 }
 
 /** The globe's light for a row (#107): orange for a reader, jade for an AI agent. */

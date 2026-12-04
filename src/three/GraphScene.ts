@@ -608,6 +608,11 @@ export class GraphScene {
     this.visitor.show(visitor);
   }
 
+  /** Whose light the globe is in, or turning to (#107). */
+  get visitorLight(): Visitor {
+    return this.visitor.target === 1 ? 'agent' : 'reader';
+  }
+
   /** Per frame: ease the visitor light and apply it to the rim, the land, the bars and the wheel. */
   private applyVisitorLight(dt: number) {
     // Gated on the feed itself, not on live.group.visible (that follows the view): live off means readers' light.
