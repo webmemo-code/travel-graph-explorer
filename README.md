@@ -4,6 +4,8 @@
 
 **Guide:** [How the travel graph works](https://webmemo-code.github.io/travel-graph-explorer/guide/): the ontology, each output (JSON-LD, taxonomies, EntityMap, llms.txt, OKF), discovery, AI-traffic measurement and an article index, built from [guide/](guide/) with every deploy.
 
+**OKF use case:** [Schema.org JSON-LD web publishing](https://github.com/open-knowledge-format/open-knowledge-format/pull/31), our two blogs as a use case in the Open Knowledge Format repo.
+
 ![The globe from outside, with live readers and AI agents](docs/screens/globe-outside.jpg)
 
 ![Inside the globe: the topic wheel in the spotlight](docs/screens/globe-inside.jpg)
