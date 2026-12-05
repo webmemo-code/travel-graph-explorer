@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GraphScene, type CameraKeyframe, type View } from './three/GraphScene';
 import { Lens } from './Lens';
 import { SYSTEM_INFO } from './systemInfo';
-import { TOUR } from './tour';
+import { TOUR, stopFor, tourLayout, type TourLayout } from './tour';
 import { postKey } from './data/globe';
 import { readSelect, withSelect } from './hud/deeplink';
 import { loadAtlas, type Atlas } from './data/atlas';
@@ -367,9 +367,14 @@ function Viewer({ graph }: { graph: Graph }) {
 
   // Guided tour (#45): one cancellable transition per step. Each stop has a
   // canonical shot, worked out once in order, so Back lands where Next did.
+  const landscape = useMedia('(orientation: landscape) and (max-height: 520px)');
+  const mobile = useMedia('(max-width: 767px)') || landscape;
+  const layout = tourLayout(mobile, landscape);
   // The caption and highlight switch when the shot is reached; a stale or
   // cancelled transition never runs on, and Close keeps the current shot.
-  const tourShotsRef = useRef<CameraKeyframe[] | null>(null);
+  // Shots are fixed per layout, so Back lands where Next did; turning the phone
+  // mid-tour recomputes them and reframes the current stop (#106).
+  const tourShotsRef = useRef<{ layout: TourLayout; shots: CameraKeyframe[] } | null>(null);
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -381,18 +386,19 @@ function Viewer({ graph }: { graph: Graph }) {
     }
     scene.setTour(true);
     pendingRef.current = null; // live follow resumes with the next new visitor, not an old one
-    if (!tourShotsRef.current) {
-      tourSelRef.current = selected;
+    if (!tourShotsRef.current) tourSelRef.current = selected;
+    if (tourShotsRef.current?.layout !== layout) {
       const shots: CameraKeyframe[] = [];
-      for (const stop of TOUR) shots.push(scene.tourShot(stop, shots[shots.length - 1]));
-      tourShotsRef.current = shots;
+      for (const stop of TOUR) shots.push(scene.tourShot(stopFor(stop, layout), shots[shots.length - 1]));
+      tourShotsRef.current = { layout, shots };
     }
+    const shots = tourShotsRef.current.shots;
     const step = tourStep;
     const stop = TOUR[step];
     const stopView = stop.view ?? 'graph';
     setView(stopView);
     let current = true;
-    void scene.tourFly(stopView, tourShotsRef.current[step]).then((r) => {
+    void scene.tourFly(stopView, shots[step]).then((r) => {
       // Another step or Close took over; or the shot never started, so it was not reached.
       if (!current || r === 'refused') return;
       scene.select(stop.select ?? null, false);
@@ -400,14 +406,14 @@ function Viewer({ graph }: { graph: Graph }) {
       setSelected(stop.select ?? null);
       setShownStep(step);
       // Cancelled by a drag: show the stop, but leave the camera to the user.
-      if (r === 'done') scene.tourDrift(tourShotsRef.current?.[step + 1]);
+      if (r === 'done') scene.tourDrift(shots[step + 1]);
     });
     return () => {
       current = false;
     };
-    // selected is read only to remember what to return to; only the step drives the tour.
+    // selected is read only to remember what to return to; the step and the layout drive the tour.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tourStep]);
+  }, [tourStep, layout]);
 
   const totals = useMemo(() => {
     const nodes = graph.nodes.filter((n) => statsFor(n, mode));
@@ -426,8 +432,6 @@ function Viewer({ graph }: { graph: Graph }) {
   const hoverPost = hover ? posts.get(hover.key) : undefined;
   const hoverInfo = hover ? SYSTEM_INFO[hover.key] : undefined;
 
-  const landscape = useMedia('(orientation: landscape) and (max-height: 520px)');
-  const mobile = useMedia('(max-width: 767px)') || landscape;
   const noTour = tourStep === null;
   const showLive = view === 'graph' && live;
   const sheetOpen = noTour && !!(node || post || info);

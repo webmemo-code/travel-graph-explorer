@@ -275,6 +275,8 @@ section h3 { font-family: var(--mono); font-size: var(--fs-label); font-weight: 
   .hud-cards.multi > .hud { flex-basis: calc(50vw - 56px); }
   .card-dots { right: auto; width: calc(50% - 16px); bottom: 6px; }
   .details { top: calc(var(--strip-bottom, 100px) + 8px); bottom: 8px; left: 8px; right: auto; width: calc(50% - 12px); height: auto; }
+  /* The tour caption joins the other panels in the left half: the scene is framed in the right (#106). */
+  .tour { top: calc(var(--strip-bottom, 100px) + 8px); bottom: 8px; left: 8px; transform: none; width: calc(50% - 12px); overflow-y: auto; }
 }
 .lead { line-height: 1.55; color: var(--text); }
 a.ext { color: var(--orange-ink); text-decoration: none; }

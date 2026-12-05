@@ -277,15 +277,24 @@ export function framePlace(p: THREE.Vector3, reach: number, prevEye?: THREE.Vect
 
 /**
  * Inside the dome, from the skin side: just inside the skin above `t`, looking
- * in toward the centre, so `t` sits in the foreground with the inner shells and
+ * in at it, so `t` sits in the middle of the frame with the inner shells and
  * the wheel beyond. A run of these shots all look inward, so a camera moving
  * between them never passes its own target.
+ *
+ * The target is `t` itself (#106): the tour drift turns about the target, so
+ * `t` holds still while the shells behind it turn. The eye's side step and
+ * lift scale with its distance from `t`, so an entity the skin crowds the eye
+ * against is seen at the same angle as one deeper in, not 34 degrees off.
  */
 export function frameInward(t: THREE.Vector3, prevEye?: THREE.Vector3): CameraKeyframe {
   const out = t.lengthSq() > 1e-6 ? t.clone().normalize() : new THREE.Vector3(0, 0, -1);
-  const r = Math.min(t.length() + 16, DOME_R * 0.86);
-  const eyeWith = (side: THREE.Vector3) => out.clone().multiplyScalar(r).addScaledVector(side, 5).addScaledVector(UP, 3);
-  return key(eyeWith(sideFor(out, eyeWith, prevEye)), t.clone().multiplyScalar(0.55));
+  // 16 out from `t`, but no further out than DOME_R * 0.86; the floor of 4
+  // wins over that cap, so an entity in the outer shells puts the eye past it.
+  const d = Math.max(Math.min(16, DOME_R * 0.86 - t.length()), 4);
+  const r = t.length() + d;
+  const eyeWith = (side: THREE.Vector3) =>
+    out.clone().multiplyScalar(r).addScaledVector(side, (5 / 16) * d).addScaledVector(UP, (3 / 16) * d);
+  return key(eyeWith(sideFor(out, eyeWith, prevEye)), t.clone());
 }
 
 /** A topic sits on the wheel: look across it from above, from the far side. */
