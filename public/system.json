@@ -1,6 +1,6 @@
 {
  "schema": "ontology-cube/system@1",
- "as_of": "2026-11-27",
+ "as_of": "2026-12-04",
  "window_days": 30,
  "outputs": {
   "html": 1186,
@@ -12,32 +12,39 @@
   "entitymap": 224
  },
  "consumers": {
-  "google": 0.71,
-  "search": 0.72,
-  "ai-training": 0.98,
-  "ai-search": 1.0,
-  "assistants": 0.54,
-  "travelers": 0.86
+  "google": 0.7,
+  "search": 0.71,
+  "ai-training": 1.0,
+  "ai-search": 0.85,
+  "assistants": 0.56,
+  "travelers": 0.87
  },
  "share_site": "travelmemo",
  "share": {
-  "google": 0.11,
-  "search": 0.11,
-  "ai-training": 0.48,
-  "ai-search": 0.99,
-  "assistants": 0.52,
-  "travelers": 0.43
+  "google": 0.15,
+  "search": 0.14,
+  "ai-training": 0.47,
+  "ai-search": 0.94,
+  "assistants": 0.47,
+  "travelers": 0.41
  },
  "search_split": {
   "google": 0.89,
   "bing": 0.11
  },
  "retrievals": {
-  "html": 0.94,
-  "images": 1.0,
-  "okf": 0.73,
-  "llms": 0.45,
-  "entitymap": 0.33,
-  "taxonomy": 0.84
+  "html": 1.0,
+  "images": 0.94,
+  "okf": 0.76,
+  "llms": 0.51,
+  "entitymap": 0.34,
+  "taxonomy": 0.92
+ },
+ "retrieval_share": {
+  "pages": 64,
+  "ontology": 29,
+  "okf": 7,
+  "llms": 0.5,
+  "entitymap": 0.5
  }
 }
