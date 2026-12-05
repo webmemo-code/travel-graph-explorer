@@ -288,7 +288,8 @@ export function framePlace(p: THREE.Vector3, reach: number, prevEye?: THREE.Vect
  */
 export function frameInward(t: THREE.Vector3, prevEye?: THREE.Vector3): CameraKeyframe {
   const out = t.lengthSq() > 1e-6 ? t.clone().normalize() : new THREE.Vector3(0, 0, -1);
-  // 16 out from `t`, but no nearer the skin than r 51.6; and never closer than 4.
+  // 16 out from `t`, but no further out than DOME_R * 0.86; the floor of 4
+  // wins over that cap, so an entity in the outer shells puts the eye past it.
   const d = Math.max(Math.min(16, DOME_R * 0.86 - t.length()), 4);
   const r = t.length() + d;
   const eyeWith = (side: THREE.Vector3) =>
