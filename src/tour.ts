@@ -15,6 +15,22 @@ export interface TourStop {
    */
   inside?: string;
   view?: View;
+  /**
+   * A phone held upright frames the scene in a tall strip above the caption, so
+   * a camera shot authored for a wide screen can miss its subject there (#106).
+   */
+  portrait?: CameraKeyframe;
+}
+
+/** Which screen a stop is framed for: wide, a phone upright, or a phone on its side (panels left, scene right). */
+export type TourLayout = 'desk' | 'portrait' | 'landscape';
+
+export const tourLayout = (mobile: boolean, landscape: boolean): TourLayout =>
+  landscape ? 'landscape' : mobile ? 'portrait' : 'desk';
+
+/** The stop as framed for this layout: an upright phone takes the stop's portrait shot when it has one. */
+export function stopFor(stop: TourStop, layout: TourLayout): TourStop {
+  return layout === 'portrait' && stop.portrait ? { ...stop, camera: stop.portrait } : stop;
 }
 
 const cam = (p: [number, number, number], t: [number, number, number]): CameraKeyframe => ({
@@ -70,15 +86,23 @@ export const TOUR: TourStop[] = [
     title: 'Topics stand on a wheel in the middle',
     text: 'Themes like food, hiking or boutique hotels have no place on the map, so they stand on a wheel at the centre, grouped by family. The further out, the more articles; the taller, the more AI agents fetch it. Select one and bold lines run to the countries where we write about it most.',
     select: 'topics/culinary-tourism',
-    // From above the rim, the whole wheel and its towers at a glance; from the
-    // Switzerland side (-z), where the inside stops before it look in from.
-    camera: cam([-28, 30, -66], [0, 1, 0]),
+    // Inside the skin, high over the rim across from the topic (Switzerland
+    // side, -z, where the stops before it look in from): the topic stands at the
+    // top of the frame and its lines fan down above the caption. The eye stays
+    // under r 55 through the whole drift (#106).
+    camera: cam([-35, 33, -24], [12, -10, -4]),
+    // Upright phone: the caption takes the lower half, so look steeply down on
+    // the topic and keep it and its lines in the strip above.
+    portrait: cam([-26, 42, -12], [24, -16, -12]),
   },
   {
     title: 'Every theme starts with the two of us',
     text: 'At the centre of the wheel are the two authors who write both blogs. Every article is signed by one of us, with the same identity on both sites. Switch on Live visitors and six columns ring us: HTML, JSON-LD, entity pages, EntityMap, llms.txt and OKF, each taller the more AI agents and readers retrieved it.',
     // Over the wheel, looking down at the faces in the hub (same side as the wheel shot).
     camera: cam([-6, 7, -14], [0, 1.5, 0]),
+    // Upright phone: further back and aimed below the hub, so the faces and the
+    // ring of columns stand above the caption, not behind it (#106).
+    portrait: cam([-8, 11, -19], [0, -3, 0]),
   },
   {
     title: 'It all comes from one small globe',
