@@ -1,15 +1,21 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { buildHub, hubHeight, hubSlots } from './hub';
+import { WHEEL_R0 } from '../data/topicWheel';
+import { HUB_R0, HUB_R1, buildHub, hubHeight, hubSlots } from './hub';
 
 const served = { HTML: 412, 'JSON-LD': 30, 'Entity page': 120, EntityMap: 55, 'llms.txt': 0, OKF: 9 };
 
 describe('projection hub (#88)', () => {
   it('rises on a log scale, so a small output still shows beside a large one', () => {
-    expect(hubHeight(412, 412)).toBeCloseTo(3.2, 6);
+    expect(hubHeight(412, 412)).toBeCloseTo(5.0, 6);
     expect(hubHeight(0, 412)).toBeCloseTo(0.35, 6);
     expect(hubHeight(9, 412)).toBeGreaterThan(1.1);
     expect(hubHeight(0, 0)).toBeCloseTo(0.35, 6);
+  });
+
+  it('is wide enough to read from outside, yet clear of the article disc (#124)', () => {
+    expect(HUB_R1 - HUB_R0).toBeGreaterThanOrEqual(4);
+    expect(HUB_R1).toBeLessThan(WHEEL_R0);
   });
 
   it('puts the largest straight behind the portraits and the smallest in front', () => {
