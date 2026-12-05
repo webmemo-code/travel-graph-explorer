@@ -10,9 +10,9 @@ import * as THREE from 'three';
 import { SERVED_KEYS, type Served } from '../hud/derive';
 
 export const HUB_R0 = 2.0;
-export const HUB_R1 = 3.8;
+export const HUB_R1 = 6.6; // wide enough to read from outside the globe (#124); stays inside WHEEL_R0
 const H_MIN = 0.35;
-const H_MAX = 3.2;
+const H_MAX = 5.0;
 /** Seconds a fresh serve stays amber before cooling back. */
 const HOT_S = 2.5;
 

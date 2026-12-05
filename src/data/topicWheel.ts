@@ -12,7 +12,7 @@ import type { Vec3 } from './model';
  */
 export const WHEEL_R = 36;
 /** The article scale: 0 articles at WHEEL_R0, WHEEL_MAX at WHEEL_R1, log10 in between. */
-export const WHEEL_R0 = 4;
+export const WHEEL_R0 = 7; // room for the wider projection hub inside it (#124)
 export const WHEEL_R1 = WHEEL_R - 1.5;
 export const WHEEL_MAX = 1000;
 export const articleRadius = (n: number) =>
