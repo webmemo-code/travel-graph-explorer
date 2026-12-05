@@ -5,12 +5,12 @@
   --panel: rgba(24, 24, 24, 0.46);
   --line: #313131;
   --orange: #ff9000;
-  --orange-ink: #ffad42;
+  --orange-ink: #ffad25;  /* OKLCH h69->73, more chroma; capped by --amber at h80 (#126) */
   --orange-wash: rgba(255, 144, 0, 0.2);
   --grey: #989898;
   /* V3 agent palette (#88): jade for agents, deep teal for depth, gold amber for what an agent just touched and for reader arc heads. */
   --jade: #12d6a8;     /* AI agents (V3, #88) */
-  --jade-ink: #7fe3c4;
+  --jade-ink: #4de9da;    /* OKLCH h172->186, toward cyan; search tier sits at h212 (#126) */
   --jade-wash: rgba(18, 214, 168, 0.18);
   --deep: #063a31;     /* deep teal */
   --amber: #ffc04a;    /* what an agent just touched; reader arc heads */
@@ -26,7 +26,7 @@
   --fs-big: 48px;
   /* Live on air: green as light as the orange highlight; amber for a degraded feed. */
   --live: #8fd18a;
-  --live-ink: #a9dda4;
+  --live-ink: #a9e180;    /* OKLCH h142->133, toward lime (#126) */
   --warn: #e5b04d;
   --warn-ink: #ecc77f;
   font-family: 'Nunito Sans Variable', 'Segoe UI', system-ui, sans-serif;
@@ -135,6 +135,8 @@ button, input { font: inherit; color: inherit; }
 .rows .tag { grid-column: 2; font-family: var(--mono); font-size: var(--fs-label); line-height: 1.3; white-space: nowrap; justify-self: end; }
 .rows .tag { padding: 1px 6px; border-radius: 4px; }
 .rows .tag-reader { grid-row: 1 / span 2; align-self: center; background: var(--orange-wash); color: var(--orange-ink); }
+/* Lit rows add 7% white under the chip: a thinner wash keeps EN >= 4.5:1 over light land (4.91 vs 4.43, #126). */
+.rows button:hover .tag-reader:not(.de), .rows button:focus-visible .tag-reader:not(.de), .rows li.following .tag-reader:not(.de) { background: rgba(255, 144, 0, 0.14); }
 .rows .tag-reader.de { background: rgba(152, 152, 152, 0.16); color: var(--grey); }
 /* AI agents (#65, Set 2): purpose and route as a mono meta line after the name; the blog chip is the only chip. */
 .rows .who .meta { margin-left: 8px; font-family: var(--mono); font-size: var(--fs-label); font-weight: 400; color: var(--jade-ink); }
