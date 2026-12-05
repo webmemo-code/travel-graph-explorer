@@ -5,12 +5,12 @@
   --panel: rgba(24, 24, 24, 0.46);
   --line: #313131;
   --orange: #ff9000;
-  --orange-ink: #ffad42;
+  --orange-ink: #ffad25;  /* OKLCH h69->73, more chroma; capped by --amber at h80 (#126) */
   --orange-wash: rgba(255, 144, 0, 0.2);
   --grey: #989898;
   /* V3 agent palette (#88): jade for agents, deep teal for depth, gold amber for what an agent just touched and for reader arc heads. */
   --jade: #12d6a8;     /* AI agents (V3, #88) */
-  --jade-ink: #7fe3c4;
+  --jade-ink: #4de9da;    /* OKLCH h172->186, toward cyan; search tier sits at h212 (#126) */
   --jade-wash: rgba(18, 214, 168, 0.18);
   --deep: #063a31;     /* deep teal */
   --amber: #ffc04a;    /* what an agent just touched; reader arc heads */
@@ -26,7 +26,7 @@
   --fs-big: 48px;
   /* Live on air: green as light as the orange highlight; amber for a degraded feed. */
   --live: #8fd18a;
-  --live-ink: #a9dda4;
+  --live-ink: #a9e180;    /* OKLCH h142->133, toward lime (#126) */
   --warn: #e5b04d;
   --warn-ink: #ecc77f;
   font-family: 'Nunito Sans Variable', 'Segoe UI', system-ui, sans-serif;
