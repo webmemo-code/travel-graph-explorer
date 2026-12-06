@@ -15,6 +15,8 @@ import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
 import { demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
+import { SwissLensPanel } from './hud/SwissLensPanel';
+import { destinationResolver, swissLens } from './hud/swissLens';
 import { nextFollow, stillListed, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
 import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor } from './data/model';
@@ -258,6 +260,15 @@ function Viewer({ graph }: { graph: Graph }) {
     return { readers, bots };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveState, mode, posts, byKey, DETAILS]);
+
+  // Swiss lens (#130). Until its button lands (step 3), ?swisslens shows it for any live data.
+  const swissPreview = useMemo(() => new URLSearchParams(location.search).has('swisslens'), []);
+  const [swissOpen, setSwissOpen] = useState(swissPreview);
+  const closeSwiss = useCallback(() => setSwissOpen(false), []);
+  const swiss = useMemo(() => {
+    if (!atlas || !liveState) return null;
+    return swissLens(liveState, mode, destinationResolver(posts, byKey, placeTree(graph), atlas));
+  }, [atlas, liveState, mode, posts, byKey, graph]);
 
   // Live follow (#44): after each poll, fly to the newest observed row's pair.
   // The followed row is not a selection: selecting would pause following.
@@ -741,7 +752,23 @@ function Viewer({ graph }: { graph: Graph }) {
         </aside>
       )}
 
-      {tourStep === null && view === 'graph' && node && node.class === 'places' && (
+      {tourStep === null && swissOpen && swiss && atlas && (
+        <SwissLensPanel
+          lens={swiss}
+          atlas={atlas}
+          titleOf={(site, id) => {
+            const p = posts.get(`post:${site}:${id}`);
+            return p ? titleOf(p) : null;
+          }}
+          countryName={(key) => {
+            const n = byKey.get(key);
+            return n ? labelFor(n, mode) : key;
+          }}
+          onClose={closeSwiss}
+        />
+      )}
+
+      {tourStep === null && view === 'graph' && node && node.class === 'places' && !(swissOpen && swiss) && (
         <Lens
           node={node}
           graph={graph}

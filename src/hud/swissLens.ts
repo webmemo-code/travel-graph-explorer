@@ -3,7 +3,10 @@
 // there) and where their articles are set. Pure, so every case is testable
 // without the scene; the panel only draws what this returns.
 import { cityCentre, foldCity, type LiveBySite, type LiveSnapshot } from '../data/live';
-import type { SiteKey, SiteMode } from '../data/types';
+import { articleSpot, type Atlas } from '../data/atlas';
+import { articleCountry } from '../data/globe';
+import type { PlaceTree } from '../data/model';
+import type { GraphNode, GraphPost, SiteKey, SiteMode } from '../data/types';
 
 export const SWISS_NODE = 'places/switzerland';
 
@@ -45,6 +48,22 @@ export interface SwissLens {
   unknownOrigin: number;
   /** Rows on no article (homepage, archive, unmatched title) or on one the globe cannot place. */
   unmapped: number;
+}
+
+/**
+ * The globe's destination rule as [lat, lon] and country (articleSpot): an
+ * article's photo point inside its country, else the country's centroid; null
+ * for an unknown post or one without a country the atlas knows.
+ */
+export function destinationResolver(posts: Map<string, GraphPost>, nodes: Map<string, GraphNode>, tree: PlaceTree, atlas: Atlas): ResolveDestination {
+  return (site, id) => {
+    const p = posts.get(`post:${site}:${id}`);
+    const country = p ? articleCountry(p, nodes, tree) : null;
+    const feat = country ? atlas.byNode.get(country) : undefined;
+    if (!p || !country || !feat) return null;
+    const [lat, lon] = articleSpot(feat, p.geo);
+    return { lat, lon, country };
+  };
 }
 
 const SITES: SiteKey[] = ['travelmemo', 'reisememo'];
