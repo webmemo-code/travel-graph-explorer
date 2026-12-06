@@ -2082,7 +2082,9 @@ function rimGlow(radius: number, color: string): THREE.Mesh<THREE.SphereGeometry
       varying vec3 vNormal;
       varying vec3 vView;
       void main() {
-        float rim = pow( 1.0 - max( dot( normalize( vNormal ), normalize( vView ) ), 0.0 ), uPow );
+        // Clamped: the dot of two unit vectors can round past 1, and pow() of a negative base
+        // is NaN, which the bloom pass smears over the whole frame (a one-frame black blink).
+        float rim = pow( clamp( 1.0 - dot( normalize( vNormal ), normalize( vView ) ), 0.0, 1.0 ), uPow );
         gl_FragColor = vec4( uColor, rim * uA );
       }`,
     transparent: true,
