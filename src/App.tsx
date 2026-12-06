@@ -16,7 +16,7 @@ import { TopBar } from './hud/TopBar';
 import { demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
 import { SwissLensPanel } from './hud/SwissLensPanel';
-import { destinationResolver, swissEligible, swissLens } from './hud/swissLens';
+import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
 import { LEAVE_MS, SWISS_CLOSED, swissPhase } from './hud/swissPhase';
 import { nextFollow, stillListed, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
@@ -262,16 +262,23 @@ function Viewer({ graph }: { graph: Graph }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveState, mode, posts, byKey, DETAILS]);
 
-  // Swiss lens (#130): offered while every reader in scope is in Switzerland; the
-  // inset says so and fades out when that stops (swissPhase). Never moves the camera.
-  const swissOk = live && view === 'graph' && swissEligible(liveState, mode);
+  // Swiss lens (#130): offered while every reader in scope is in Switzerland and the
+  // inset can render (atlas loaded, no tour: Codex on #131); it says why and fades out
+  // when that stops (swissPhase). Never moves the camera.
+  const swissWhy = swissStatus(liveState, mode);
+  const swissOk = live && view === 'graph' && atlas !== null && tourStep === null && swissWhy === 'swiss';
+  /** Why the inset is closing, from the feed itself (Codex on #131); read at fade time for the announcement. */
+  const swissReason = swissWhy === 'swiss' ? 'Swiss-only activity can no longer be confirmed' : SWISS_LEAVING[swissWhy];
+  const swissReasonRef = useRef(swissReason);
+  swissReasonRef.current = swissReason;
   const [swissState, swissDispatch] = useReducer(swissPhase, SWISS_CLOSED);
   const [swissNote, setSwissNote] = useState('');
   useEffect(() => swissDispatch({ type: 'eligible', eligible: swissOk }), [swissOk]);
-  // Live off or another view: the lens has nothing left to show, so it closes outright.
+  // Live off, another view or the tour: the lens has nothing to show there, so it closes outright.
+  const touring = tourStep !== null;
   useEffect(() => {
-    if (!live || view !== 'graph') swissDispatch({ type: 'close' });
-  }, [live, view]);
+    if (!live || view !== 'graph' || touring) swissDispatch({ type: 'close' });
+  }, [live, view, touring]);
   useEffect(() => {
     if (swissState.phase === 'leaving' && !swissState.expired) {
       const id = setTimeout(() => swissDispatch({ type: 'expire' }), LEAVE_MS);
@@ -306,7 +313,7 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [focusAfterSwiss]);
   const swissFaded = useCallback(() => {
     swissDispatch({ type: 'faded' });
-    setSwissNote('Swiss lens closed: readers from outside Switzerland arrived.');
+    setSwissNote(`Swiss lens closed: ${swissReasonRef.current.charAt(0).toLowerCase()}${swissReasonRef.current.slice(1)}.`);
     focusAfterSwiss(true);
   }, [focusAfterSwiss]);
   const swissHold = useCallback((held: boolean) => swissDispatch({ type: 'hold', held }), []);
@@ -315,6 +322,8 @@ function Viewer({ graph }: { graph: Graph }) {
     if (!atlas || !liveState) return null;
     return swissLens(liveState, mode, destinationResolver(posts, byKey, placeTree(graph), atlas));
   }, [atlas, liveState, mode, posts, byKey, graph]);
+  /** The inset is actually on screen: the button is pressed only then (Codex on #131). */
+  const swissShown = tourStep === null && swissOpen && swiss !== null && atlas !== null;
 
   // Live follow (#44): after each poll, fly to the newest observed row's pair.
   // The followed row is not a selection: selecting would pause following.
@@ -727,10 +736,10 @@ function Viewer({ graph }: { graph: Graph }) {
         onLive={() => setLive(!live)}
         liveStatus={liveStatus(liveState)}
         swiss={{
-          shown: swissOk || swissOpen,
-          open: swissOpen,
+          shown: swissOk || swissShown,
+          open: swissShown,
           onToggle: () => {
-            if (swissOpen) closeSwiss();
+            if (swissShown) closeSwiss();
             else {
               swissDispatch({ type: 'open', eligible: swissOk });
               setSwissNote('');
@@ -812,7 +821,7 @@ function Viewer({ graph }: { graph: Graph }) {
         </aside>
       )}
 
-      {tourStep === null && swissOpen && swiss && atlas && (
+      {swissShown && swiss && atlas && (
         <SwissLensPanel
           lens={swiss}
           atlas={atlas}
@@ -825,14 +834,14 @@ function Viewer({ graph }: { graph: Graph }) {
             return n ? labelFor(n, mode) : key;
           }}
           onClose={closeSwiss}
-          leaving={swissState.phase === 'leaving' || swissState.phase === 'fading'}
+          notice={swissState.phase === 'leaving' || swissState.phase === 'fading' ? swissReason : null}
           fading={swissState.phase === 'fading'}
           onHold={swissHold}
           onFaded={swissFaded}
         />
       )}
 
-      {tourStep === null && view === 'graph' && node && node.class === 'places' && !(swissOpen && swiss) && (
+      {tourStep === null && view === 'graph' && node && node.class === 'places' && !swissShown && (
         <Lens
           node={node}
           graph={graph}

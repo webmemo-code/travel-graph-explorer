@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SWISS_NODE, swissEligible, swissLens, type Destination, type ResolveDestination } from './swissLens';
+import { SWISS_LEAVING, SWISS_NODE, swissEligible, swissLens, swissStatus, type Destination, type ResolveDestination } from './swissLens';
 import type { LiveBySite, LiveReader, LiveSnapshot } from '../data/live';
 
 const snap = (readers: LiveReader[], readers_status: LiveSnapshot['readers_status'] = 'ok'): LiveSnapshot => ({
@@ -48,6 +48,34 @@ describe('swissEligible (#130)', () => {
   it('ignores AI agents from abroad', () => {
     const s = { ...snap([ch('Bern', 1)]), bots: [{ bot: 'gptbot', route: 'okf', kind: 'post' as const, seconds_ago: 5, country: 'US' }] };
     expect(swissEligible({ travelmemo: s }, 'travelmemo')).toBe(true);
+  });
+});
+
+describe('swissStatus: why the lens applies or not (Codex on #131)', () => {
+  const one = (readers: LiveReader[], status: LiveSnapshot['readers_status'] = 'ok'): LiveBySite => ({ travelmemo: snap(readers, status) });
+  it('says swiss only when every row is CH', () => {
+    expect(swissStatus(one([ch('Bern', 1), ch('', null)]), 'travelmemo')).toBe('swiss');
+  });
+  it('names a missing or failed feed', () => {
+    expect(swissStatus(null, 'both')).toBe('no-feed');
+    expect(swissStatus({}, 'travelmemo')).toBe('no-feed');
+    expect(swissStatus(one([ch('Bern', 1)], 'error'), 'travelmemo')).toBe('no-feed');
+    expect(swissStatus(one([ch('Bern', 1)]), 'both')).toBe('no-feed'); // the other blog is missing
+  });
+  it('names an empty window, also after switching to an empty blog', () => {
+    expect(swissStatus(one([]), 'travelmemo')).toBe('empty');
+    expect(swissStatus({ travelmemo: snap([ch('Bern', 1)]), reisememo: snap([]) }, 'reisememo')).toBe('empty');
+  });
+  it('names an unknown country instead of claiming foreign readers', () => {
+    expect(swissStatus(one([ch('Bern', 1), { country: 'ZZ', city: '', post: 1 }]), 'travelmemo')).toBe('unknown');
+    expect(swissStatus(one([ch('Bern', 1), { country: '', city: '', post: 1 }]), 'travelmemo')).toBe('unknown');
+  });
+  it('prefers foreign over unknown when both are present', () => {
+    expect(swissStatus(one([{ country: 'ZZ', city: '', post: 1 }, { country: 'de', city: '', post: 1 }]), 'travelmemo')).toBe('foreign');
+  });
+  it('has a message for every reason the lens can close', () => {
+    for (const k of ['foreign', 'unknown', 'empty', 'no-feed'] as const) expect(SWISS_LEAVING[k]).toBeTruthy();
+    expect(SWISS_LEAVING.empty).not.toMatch(/outside/);
   });
 });
 

@@ -13,8 +13,8 @@ interface Props {
   /** A country node's display name for the abroad marks. */
   countryName: (key: string) => string;
   onClose: () => void;
-  /** Readers outside Switzerland arrived: say so; the inset fades out soon (swissPhase). */
-  leaving?: boolean;
+  /** Why the lens no longer applies (SWISS_LEAVING), shown while it fades out soon (swissPhase); null while it applies. */
+  notice?: string | null;
   /** The fade is running; onFaded fires when it ends. */
   fading?: boolean;
   /** Pointer or keyboard focus entered (true) or left (false) the inset: the fade waits meanwhile. */
@@ -29,7 +29,8 @@ const SITE_CLASS: Record<SiteKey, string> = { travelmemo: 'en', reisememo: 'de' 
  * the articles they read, countries abroad on a ring around it in their map direction.
  * Opened on demand; never moves the globe's camera.
  */
-export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, leaving, fading, onHold, onFaded }: Props) {
+export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, notice, fading, onHold, onFaded }: Props) {
+  const leaving = !!notice;
   // SVG ids must be unique on the page; useId's colons are not valid in url(#…).
   const uid = `sl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const ch = atlas.byNode.get(SWISS_NODE);
@@ -82,7 +83,7 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, lea
       </div>
       {leaving && (
         <p className="swiss-notice" role="status">
-          Readers outside Switzerland now · the Swiss lens closes shortly
+          {notice} · the Swiss lens closes shortly
         </p>
       )}
       <svg className="swiss-map" viewBox={`0 0 ${LENS_W} ${LENS_H}`} role="img" aria-label={summary}>

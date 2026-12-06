@@ -69,17 +69,39 @@ export function destinationResolver(posts: Map<string, GraphPost>, nodes: Map<st
 const SITES: SiteKey[] = ['travelmemo', 'reisememo'];
 
 /**
- * Whether the lens may be offered: every blog in scope answers with reader data
- * (`'both'` needs both blogs), there is at least one reader row, and every row,
- * unmatched and non-article ones included, reports CH. AI agents do not count.
+ * Why the lens may or may not be offered (Codex on #131), in order of precedence:
+ * - `no-feed`: a blog in scope is missing or has no reader data (`'both'` needs both)
+ * - `empty`: no reader rows in the window
+ * - `foreign`: a row reports a country other than CH
+ * - `unknown`: a row's country is missing or unknown (ZZ), so Swiss-only can't be confirmed
+ * - `swiss`: every row, unmatched and non-article ones included, reports CH
+ * AI agents never count.
  */
-export function swissEligible(data: LiveBySite | null, mode: SiteMode): boolean {
-  if (!data) return false;
+export type SwissStatus = 'swiss' | 'foreign' | 'unknown' | 'empty' | 'no-feed';
+
+export function swissStatus(data: LiveBySite | null, mode: SiteMode): SwissStatus {
+  if (!data) return 'no-feed';
   const snaps = (mode === 'both' ? SITES : [mode]).map((s) => data[s]);
-  if (snaps.some((s) => !s || s.readers_status !== 'ok')) return false;
+  if (snaps.some((s) => !s || s.readers_status !== 'ok')) return 'no-feed';
   const rows = (snaps as LiveSnapshot[]).flatMap((s) => s.readers);
-  return rows.length > 0 && rows.every((r) => r.country.toUpperCase() === 'CH');
+  if (rows.length === 0) return 'empty';
+  const codes = rows.map((r) => (r.country ?? '').toUpperCase());
+  const known = (c: string) => /^[A-Z]{2}$/.test(c) && c !== 'ZZ';
+  if (codes.some((c) => known(c) && c !== 'CH')) return 'foreign';
+  if (codes.some((c) => !known(c))) return 'unknown';
+  return 'swiss';
 }
+
+/** Whether the lens may be offered: swissStatus is `swiss`. */
+export const swissEligible = (data: LiveBySite | null, mode: SiteMode) => swissStatus(data, mode) === 'swiss';
+
+/** What the inset says while it closes, and the announcement after: the real reason, never a guess. */
+export const SWISS_LEAVING: Record<Exclude<SwissStatus, 'swiss'>, string> = {
+  foreign: 'Readers outside Switzerland now',
+  unknown: 'A reader’s country is unknown, so Swiss-only activity can’t be confirmed',
+  empty: 'No readers in the last 30 minutes',
+  'no-feed': 'Reader data is unavailable right now',
+};
 
 /**
  * The lens's content for the blogs in scope. Computed whether or not the scope is
