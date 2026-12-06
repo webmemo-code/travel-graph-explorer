@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 import { geoMercator, geoPath } from 'd3-geo';
 import type { Atlas } from '../data/atlas';
 import type { SiteKey } from '../data/types';
@@ -13,6 +13,13 @@ interface Props {
   /** A country node's display name for the abroad marks. */
   countryName: (key: string) => string;
   onClose: () => void;
+  /** Readers outside Switzerland arrived: say so; the inset fades out soon (swissPhase). */
+  leaving?: boolean;
+  /** The fade is running; onFaded fires when it ends. */
+  fading?: boolean;
+  /** Pointer or keyboard focus entered (true) or left (false) the inset: the fade waits meanwhile. */
+  onHold?: (held: boolean) => void;
+  onFaded?: () => void;
 }
 
 const SITE_CLASS: Record<SiteKey, string> = { travelmemo: 'en', reisememo: 'de' };
@@ -22,7 +29,7 @@ const SITE_CLASS: Record<SiteKey, string> = { travelmemo: 'en', reisememo: 'de' 
  * the articles they read, countries abroad on a ring around it in their map direction.
  * Opened on demand; never moves the globe's camera.
  */
-export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: Props) {
+export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, leaving, fading, onHold, onFaded }: Props) {
   // SVG ids must be unique on the page; useId's colons are not valid in url(#…).
   const uid = `sl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const ch = atlas.byNode.get(SWISS_NODE);
@@ -33,6 +40,13 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: P
     return { outline: geoPath(proj)(ch), project };
   }, [ch]);
   const layout = useMemo(() => layoutLens(lens, project), [lens, project]);
+
+  // Held while the pointer or keyboard focus is inside: either one keeps the inset.
+  const inside = useRef({ pointer: false, focus: false });
+  const hold = (by: 'pointer' | 'focus', on: boolean) => {
+    inside.current[by] = on;
+    onHold?.(inside.current.pointer || inside.current.focus);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -47,7 +61,15 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: P
     `${localReads} reads of articles set in Switzerland, ${abroadReads} abroad.`;
 
   return (
-    <aside className="hud lens swiss-lens lens-in" aria-label="Swiss lens">
+    <aside
+      className={`hud lens swiss-lens lens-in${leaving ? ' leaving' : ''}${fading ? ' fading' : ''}`}
+      aria-label="Swiss lens"
+      onPointerEnter={() => hold('pointer', true)}
+      onPointerLeave={() => hold('pointer', false)}
+      onFocus={() => hold('focus', true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && hold('focus', false)}
+      onAnimationEnd={(e) => e.animationName === 'swiss-fade' && onFaded?.()}
+    >
       <div className="lens-head">
         <b className="swiss-title">Switzerland</b>
         <span className="lens-tag">
@@ -58,6 +80,11 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: P
           ✕
         </button>
       </div>
+      {leaving && (
+        <p className="swiss-notice" role="status">
+          Readers outside Switzerland now · the Swiss lens closes shortly
+        </p>
+      )}
       <svg className="swiss-map" viewBox={`0 0 ${LENS_W} ${LENS_H}`} role="img" aria-label={summary}>
         <defs>
           {/* Soft halos, as the globe draws a blurred line under every crisp one (softLine.ts). */}
