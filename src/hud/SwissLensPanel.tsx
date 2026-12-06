@@ -1,44 +1,34 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useId, useMemo } from 'react';
 import { geoMercator, geoPath } from 'd3-geo';
 import type { Atlas } from '../data/atlas';
 import type { SiteKey } from '../data/types';
 import { SWISS_NODE, type SwissLens } from './swissLens';
-import { LENS_H, LENS_W, MAP_W, layoutLens, type Project } from './swissLensLayout';
+import { LENS_H, LENS_W, MAP_BOX, RIM, layoutLens, type Project } from './swissLensLayout';
 
 interface Props {
   lens: SwissLens;
   atlas: Atlas;
   /** An article's title for its ring's tooltip; null when unknown. */
   titleOf: (site: SiteKey, post: number) => string | null;
-  /** A country node's display name for the abroad rows. */
+  /** A country node's display name for the abroad marks. */
   countryName: (key: string) => string;
   onClose: () => void;
 }
 
 const SITE_CLASS: Record<SiteKey, string> = { travelmemo: 'en', reisememo: 'de' };
 
-/** An abroad row's ticks, right-aligned: EN then DE, at most 5 per blog (busier, not a count). */
-const ticks = (n: Record<SiteKey, number>): SiteKey[] => [
-  ...Array<SiteKey>(Math.min(n.travelmemo, 5)).fill('travelmemo'),
-  ...Array<SiteKey>(Math.min(n.reisememo, 5)).fill('reisememo'),
-];
-
 /**
  * The Swiss lens inset (#130): Switzerland in 2D, reader cities as dots, arcs to
- * the articles they read, articles set abroad as rows by country on the right.
+ * the articles they read, countries abroad on a ring around it in their map direction.
  * Opened on demand; never moves the globe's camera.
  */
 export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: Props) {
+  // SVG ids must be unique on the page; useId's colons are not valid in url(#…).
+  const uid = `sl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const ch = atlas.byNode.get(SWISS_NODE);
   const { outline, project } = useMemo(() => {
     if (!ch) return { outline: null, project: (() => null) as Project };
-    const proj = geoMercator().fitExtent(
-      [
-        [16, 16],
-        [MAP_W - 16, LENS_H - 16],
-      ],
-      ch,
-    );
+    const proj = geoMercator().fitExtent(MAP_BOX, ch);
     const project: Project = (lat, lon) => proj([lon, lat]) ?? null;
     return { outline: geoPath(proj)(ch), project };
   }, [ch]);
@@ -69,17 +59,54 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: P
         </button>
       </div>
       <svg className="swiss-map" viewBox={`0 0 ${LENS_W} ${LENS_H}`} role="img" aria-label={summary}>
-        {outline && <path className="swiss-outline" d={outline} />}
-        {layout.arcs.map((a) => (
-          <path key={a.id} className={`swiss-arc ${SITE_CLASS[a.site]}`} d={a.d} style={{ strokeWidth: 1 + 0.4 * Math.min(a.n - 1, 4) }} />
-        ))}
+        <defs>
+          {/* Soft halos, as the globe draws a blurred line under every crisp one (softLine.ts). */}
+          <filter id={`${uid}glow`} x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="2.4" />
+          </filter>
+          <filter id={`${uid}rim`} x="-10%" y="-10%" width="120%" height="120%">
+            <feGaussianBlur stdDeviation="3.5" />
+          </filter>
+          <radialGradient id={`${uid}land`} cx="50%" cy="45%" r="65%">
+            <stop offset="0%" stopColor="var(--deep)" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="var(--deep)" stopOpacity="0.35" />
+          </radialGradient>
+          {/* Each arc runs reader orange to amber where it lands, like the globe's arc heads. */}
+          {layout.arcs.map((a, i) => (
+            <linearGradient key={a.id} id={`${uid}arc${i}`} gradientUnits="userSpaceOnUse" x1={a.a[0]} y1={a.a[1]} x2={a.b[0]} y2={a.b[1]}>
+              <stop offset="0%" stopColor="var(--orange)" stopOpacity="0.55" />
+              <stop offset="75%" stopColor="var(--orange)" />
+              <stop offset="100%" stopColor="var(--amber)" />
+            </linearGradient>
+          ))}
+        </defs>
+        {outline && (
+          <>
+            <path className="swiss-rim" d={outline} filter={`url(#${uid}rim)`} />
+            <path className="swiss-outline" d={outline} fill={`url(#${uid}land)`} />
+          </>
+        )}
+        {layout.abroad.length > 0 && <ellipse className="swiss-rim-ring" cx={RIM.cx} cy={RIM.cy} rx={RIM.rx} ry={RIM.ry} />}
+        {layout.arcs.map((a, i) => {
+          const w = 1.2 + 0.4 * Math.min(a.n - 1, 4);
+          return (
+            <g key={a.id} className={`swiss-arc ${SITE_CLASS[a.site]}`} stroke={`url(#${uid}arc${i})`}>
+              <path className="halo" d={a.d} filter={`url(#${uid}glow)`} style={{ strokeWidth: w * 3.5 }} />
+              <path className="line" d={a.d} style={{ strokeWidth: w }} />
+            </g>
+          );
+        })}
         {layout.rings.map((r) => (
-          <circle key={r.id} className={`swiss-ring ${SITE_CLASS[r.site]}`} cx={r.x} cy={r.y} r={r.r}>
-            <title>{titleOf(r.site, r.post) ?? 'Article'}</title>
-          </circle>
+          <g key={r.id} className="swiss-ring">
+            <circle className="halo" cx={r.x} cy={r.y} r={r.r} filter={`url(#${uid}glow)`} />
+            <circle cx={r.x} cy={r.y} r={r.r}>
+              <title>{titleOf(r.site, r.post) ?? 'Article'}</title>
+            </circle>
+          </g>
         ))}
         {layout.origins.map((o) => (
           <g key={o.key}>
+            <circle className="swiss-origin-halo" cx={o.x} cy={o.y} r={o.r * 2.2} filter={`url(#${uid}glow)`} />
             <circle className="swiss-origin" cx={o.x} cy={o.y} r={o.r}>
               <title>{o.city}</title>
             </circle>
@@ -90,20 +117,15 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: P
             )}
           </g>
         ))}
-        {layout.rows.length > 0 && (
-          <text className="swiss-head" x={MAP_W + 12} y={layout.rows[0].y - 24}>
-            ABROAD
-          </text>
-        )}
-        {layout.rows.map((row) => (
-          <g key={row.country ?? 'more'}>
-            <line className="swiss-stub" x1={MAP_W + 6} y1={row.y} x2={MAP_W + 12} y2={row.y} />
-            <text className="swiss-country" x={MAP_W + 16} y={row.y + 4}>
-              {row.country ? countryName(row.country) : `+ ${row.more} more`}
+        {layout.abroad.map((m) => (
+          <g key={m.country} className="swiss-abroad">
+            <circle className="halo" cx={m.x} cy={m.y} r={m.r} filter={`url(#${uid}glow)`} />
+            <circle cx={m.x} cy={m.y} r={m.r}>
+              <title>{`${countryName(m.country)}: articles set abroad`}</title>
+            </circle>
+            <text className="swiss-country" x={m.lx} y={m.ly} textAnchor={m.anchor}>
+              {countryName(m.country)}
             </text>
-            {ticks(row.n).map((s, i, all) => (
-              <rect key={i} className={`swiss-tick ${SITE_CLASS[s]}`} x={LENS_W - 8 - (all.length - i) * 5} y={row.y - 4} width={3} height={9} rx={1} />
-            ))}
           </g>
         ))}
       </svg>
@@ -114,6 +136,11 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: P
         <span>
           No mapped article destination · <b>{lens.unmapped}</b>
         </span>
+        {layout.more > 0 && (
+          <span>
+            + <b>{layout.more}</b> more {layout.more === 1 ? 'country' : 'countries'} abroad
+          </span>
+        )}
       </div>
     </aside>
   );

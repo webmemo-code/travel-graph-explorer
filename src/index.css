@@ -401,29 +401,38 @@ a.ext:hover { text-decoration: underline; }
 .topbar .row button:hover, .topbar .seg button:hover { color: var(--ink); }
 
 /* Swiss lens (#130): the place lens's frame, a 2D Switzerland inside. */
-.swiss-lens { right: auto; width: min(640px, calc(100vw - 362px - 412px)); max-height: none; }
+.swiss-lens { right: auto; width: min(680px, calc(100vw - 362px - 412px)); max-height: none; }
 .swiss-title { color: var(--ink); font-weight: 800; font-size: var(--fs-head); flex: 1; }
 .swiss-close { background: none; border: 0; padding: 0 2px; cursor: pointer; color: var(--muted); font-size: var(--fs-body); }
 .swiss-close:hover { color: var(--ink); }
-.swiss-map { display: block; width: 100%; height: auto; margin-top: 8px; }
-.swiss-outline { fill: rgba(255, 255, 255, 0.035); stroke: var(--muted); stroke-width: 1; stroke-linejoin: round; }
-.swiss-arc { fill: none; stroke-linecap: round; opacity: 0.85; }
-.swiss-arc.en { stroke: var(--orange); } /* solid, as the legend says for Travelmemo */
-.swiss-arc.de { stroke: var(--grey); stroke-dasharray: 3 3; }
-.swiss-ring { fill: none; stroke-width: 1.5; }
-.swiss-ring.en { stroke: var(--orange); }
-.swiss-ring.de { stroke: var(--grey); }
-.swiss-origin { fill: var(--ink); }
+.swiss-map { display: block; width: 100%; height: auto; max-height: 40vh; margin-top: 8px; } /* the viewBox keeps its shape, centred */
+.swiss-outline { stroke: var(--jade); stroke-opacity: 0.55; stroke-width: 1; stroke-linejoin: round; }
+.swiss-rim { fill: none; stroke: var(--jade); stroke-opacity: 0.45; stroke-width: 4; }
+/* Both blogs read orange, as on the globe; the line style tells them apart (READER_LINE_STYLE). */
+.swiss-arc path { fill: none; stroke-linecap: round; }
+.swiss-arc .halo { opacity: 0.45; }
+/* The dashes flow towards the article, as the globe's do (flowingDash.ts); one period per loop. */
+.swiss-arc.en .line { stroke-dasharray: 14 1.5; animation: swiss-flow-en 1.6s linear infinite; }
+.swiss-arc.de .line { stroke-dasharray: 3 3; animation: swiss-flow-de 0.9s linear infinite; }
+.swiss-arc.de .halo { opacity: 0.3; }
+@keyframes swiss-flow-en { to { stroke-dashoffset: -15.5; } }
+@keyframes swiss-flow-de { to { stroke-dashoffset: -6; } }
+.swiss-ring circle { fill: none; stroke: var(--orange); stroke-width: 1.5; }
+.swiss-ring .halo { stroke-width: 3; opacity: 0.6; }
+.swiss-origin { fill: #c77000; stroke: var(--orange); stroke-width: 0.8; } /* READER_DIM: the globe's dots sit just under bloom */
+.swiss-origin-halo { fill: var(--orange); opacity: 0.35; }
 .swiss-city, .swiss-country { fill: var(--ink); font-size: 12px; }
 .swiss-city { paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
-.swiss-head { fill: var(--muted); font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; }
-.swiss-stub { stroke: var(--muted); }
-.swiss-tick.en { fill: var(--orange); }
-.swiss-tick.de { fill: var(--grey); }
+/* Abroad: amber marks on a faint ring, each in its direction from Switzerland. */
+.swiss-rim-ring { fill: none; stroke: var(--line); stroke-dasharray: 1 4; }
+.swiss-abroad circle { fill: none; stroke: var(--amber); stroke-width: 1.5; }
+.swiss-abroad .halo { stroke-width: 3; opacity: 0.6; }
+.swiss-country { paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
+@media (prefers-reduced-motion: reduce) { .swiss-arc .line { animation: none; } }
 .swiss-foot { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; font-family: var(--mono); font-size: var(--fs-label); color: var(--muted); }
 .swiss-foot b { color: var(--ink); font-weight: 400; font-variant-numeric: tabular-nums; }
 /* Unlike the place lens (hidden below 1100 px), the Swiss lens stays: a bottom sheet on phones. */
-@media (max-width: 1199px) { .swiss-lens { display: flex; left: 16px; right: 16px; width: auto; } }
+@media (max-width: 1199px) { .swiss-lens { display: flex; left: 16px; width: min(640px, calc(100vw - 32px)); } }
 @media (max-width: 767px), (orientation: landscape) and (max-height: 520px) {
-  .swiss-lens { left: 8px; right: 8px; bottom: 8px; z-index: 5; }
+  .swiss-lens { left: 8px; right: 8px; width: auto; bottom: 8px; z-index: 5; }
 }
