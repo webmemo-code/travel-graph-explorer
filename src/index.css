@@ -410,12 +410,15 @@ a.ext:hover { text-decoration: underline; }
 .swiss-rim { fill: none; stroke: var(--jade); stroke-opacity: 0.45; stroke-width: 4; }
 /* Both blogs read orange, as on the globe; the line style tells them apart (READER_LINE_STYLE). */
 .swiss-arc path { fill: none; stroke-linecap: round; }
-.swiss-arc .halo { opacity: 0.45; }
-/* The dashes flow towards the article, as the globe's do (flowingDash.ts); one period per loop. */
-.swiss-arc.en .line { stroke-dasharray: 14 1.5; animation: swiss-flow-en 1.6s linear infinite; }
-.swiss-arc.de .line { stroke-dasharray: 3 3; animation: swiss-flow-de 0.9s linear infinite; }
-.swiss-arc.de .halo { opacity: 0.3; }
-@keyframes swiss-flow-en { to { stroke-dashoffset: -15.5; } }
+/* Everything flows towards the article, as on the globe (flowingDash.ts, softLine.ts): the paths start
+   at the reader, and a falling dash offset moves dashes and pulses along them. One period per loop. */
+.swiss-arc .halo { opacity: 0.25; }
+.swiss-arc .pulse { stroke-dasharray: 10 30; opacity: 0.9; animation: swiss-flow-pulse 1.4s linear infinite; }
+.swiss-arc.de .pulse { opacity: 0.7; }
+.swiss-arc.en .line { stroke-dasharray: 12 1.5; animation: swiss-flow-en 0.6s linear infinite; }
+.swiss-arc.de .line { stroke-dasharray: 3 3; animation: swiss-flow-de 0.35s linear infinite; }
+@keyframes swiss-flow-pulse { to { stroke-dashoffset: -40; } }
+@keyframes swiss-flow-en { to { stroke-dashoffset: -13.5; } }
 @keyframes swiss-flow-de { to { stroke-dashoffset: -6; } }
 .swiss-ring circle { fill: none; stroke: var(--orange); stroke-width: 1.5; }
 .swiss-ring .halo { stroke-width: 3; opacity: 0.6; }
@@ -428,7 +431,7 @@ a.ext:hover { text-decoration: underline; }
 .swiss-abroad circle { fill: none; stroke: var(--amber); stroke-width: 1.5; }
 .swiss-abroad .halo { stroke-width: 3; opacity: 0.6; }
 .swiss-country { paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
-@media (prefers-reduced-motion: reduce) { .swiss-arc .line { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .swiss-arc .line, .swiss-arc .pulse { animation: none; } .swiss-arc .pulse { display: none; } }
 .swiss-foot { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; font-family: var(--mono); font-size: var(--fs-label); color: var(--muted); }
 .swiss-foot b { color: var(--ink); font-weight: 400; font-variant-numeric: tabular-nums; }
 /* Unlike the place lens (hidden below 1100 px), the Swiss lens stays: a bottom sheet on phones. */

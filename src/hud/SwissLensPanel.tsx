@@ -61,10 +61,11 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: P
       <svg className="swiss-map" viewBox={`0 0 ${LENS_W} ${LENS_H}`} role="img" aria-label={summary}>
         <defs>
           {/* Soft halos, as the globe draws a blurred line under every crisp one (softLine.ts). */}
-          <filter id={`${uid}glow`} x="-20%" y="-20%" width="140%" height="140%">
+          {/* The whole map as filter region: a box sized to each shape clips the blur of small dots and flat arcs to squares. */}
+          <filter id={`${uid}glow`} filterUnits="userSpaceOnUse" x={0} y={0} width={LENS_W} height={LENS_H}>
             <feGaussianBlur stdDeviation="2.4" />
           </filter>
-          <filter id={`${uid}rim`} x="-10%" y="-10%" width="120%" height="120%">
+          <filter id={`${uid}rim`} filterUnits="userSpaceOnUse" x={0} y={0} width={LENS_W} height={LENS_H}>
             <feGaussianBlur stdDeviation="3.5" />
           </filter>
           <radialGradient id={`${uid}land`} cx="50%" cy="45%" r="65%">
@@ -92,6 +93,8 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose }: P
           return (
             <g key={a.id} className={`swiss-arc ${SITE_CLASS[a.site]}`} stroke={`url(#${uid}arc${i})`}>
               <path className="halo" d={a.d} filter={`url(#${uid}glow)`} style={{ strokeWidth: w * 3.5 }} />
+              {/* Glow pulses travelling to the article, as the globe's halo grain does; each arc starts at its own phase. */}
+              <path className="pulse" d={a.d} filter={`url(#${uid}glow)`} style={{ strokeWidth: w * 4, animationDelay: `${-(i % 7) * 0.2}s` }} />
               <path className="line" d={a.d} style={{ strokeWidth: w }} />
             </g>
           );
