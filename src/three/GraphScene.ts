@@ -32,7 +32,7 @@ import type { Atlas } from '../data/atlas';
 import { CLASS_COLORS, GHOST_COLOR, ancestorOfType, entityColor, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor, type PlaceTree, type Vec3 } from '../data/model';
 import type { Graph, GraphNode, GraphPost, Perf, SiteMode, SiteStats } from '../data/types';
 import type { Geometry } from 'geojson';
-import { geoCentroid, geoContains } from 'd3-geo';
+import { articleSpot } from '../data/atlas';
 
 const GHOST_R = DOME_R * GHOST_SHELL;
 const MAX_STEP = Math.cos((12 * Math.PI) / 180);
@@ -830,19 +830,13 @@ export class GraphScene {
     this.live.set(data, {
       atlas: this.atlas,
       tile: (site, id) => this.articles.at(`post:${site}:${id}`)?.clone() ?? null,
-      // Where the article's photos were taken, else its country at its true
-      // centroid; never its cartogram patch. A photo point counts only inside
-      // the article's country (give or take ~50 km for coasts and islands):
-      // some OKF photo lists carry another site's images (wrong GPS), and a
-      // line to the wrong continent is worse than one to the country centre.
+      // Where the article is set (articleSpot: its photos, else its country's
+      // centroid); never its cartogram patch.
       destination: (site, id) => {
         const c = this.articles.countryOf(`post:${site}:${id}`);
         const feat = c ? this.atlas?.byNode.get(c) : undefined;
         if (!feat) return null;
-        const geo = this.postsByKey.get(`post:${site}:${id}`)?.geo;
-        const near = (lat: number, lon: number) =>
-          [0, -0.5, 0.5].some((dy) => [0, -0.5, 0.5].some((dx) => geoContains(feat, [lon + dx, lat + dy])));
-        const [lon, lat] = geo && near(geo.lat, geo.lon) ? [geo.lon, geo.lat] : geoCentroid(feat);
+        const [lat, lon] = articleSpot(feat, this.postsByKey.get(`post:${site}:${id}`)?.geo);
         return new THREE.Vector3(...domeDirection(lat, lon)).multiplyScalar(DOME_R * 1.015);
       },
       entity: (key) => this.layouts.graph.get(key) ?? null,

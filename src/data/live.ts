@@ -240,11 +240,15 @@ export async function fetchLive(): Promise<LiveBySite> {
   return out;
 }
 
+/** Swiss cities for the Swiss-only demo; '' is a reader GA4 gave no city for. */
+const SWISS_DEMO: [string, string][] = [['CH', 'Zurich'], ['CH', 'Bern'], ['CH', 'Basel'], ['CH', 'Lucerne'], ['CH', 'Geneva'], ['CH', 'Lausanne'], ['CH', 'St. Gallen'], ['CH', 'Zurich'], ['CH', '']];
+
 /**
  * Made-up but plausible traffic for previews and recordings (?live=demo):
  * readers mostly from the DACH region on reisememo, more spread on travelmemo.
+ * `swissOnly` (?live=demo-swiss) keeps every reader in Switzerland, so the Swiss lens is offered (#130).
  */
-export function demoLive(graph: Graph, seed = Date.now()): LiveBySite {
+export function demoLive(graph: Graph, seed = Date.now(), swissOnly = false): LiveBySite {
   let s = seed % 2147483647 || 1;
   const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
   const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
@@ -261,7 +265,7 @@ export function demoLive(graph: Graph, seed = Date.now()): LiveBySite {
       window_minutes: 30,
       readers_status: 'ok',
       readers: Array.from({ length: site === 'reisememo' ? 14 : 10 }, () => {
-        const [country, city] = pick(countries[site]);
+        const [country, city] = pick(swissOnly ? SWISS_DEMO : countries[site]);
         return { country, city, post: rnd() < 0.9 ? pick(posts).id : null };
       }),
       bots: Array.from({ length: 4 }, () => {

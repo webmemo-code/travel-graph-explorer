@@ -317,7 +317,17 @@ a.ext:hover { text-decoration: underline; }
 .live-pill.degraded { background: rgba(229, 176, 77, 0.1); border-color: rgba(229, 176, 77, 0.3); color: var(--warn-ink); }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--live); box-shadow: 0 0 6px rgba(143, 209, 138, 0.6); }
 .live-pill.degraded .live-dot { background: var(--warn); box-shadow: 0 0 6px rgba(229, 176, 77, 0.6); }
-.live-pill + .topbar-stats { margin-left: 4px; }
+.live-pill + .topbar-stats, .swiss-btn + .topbar-stats { margin-left: 4px; }
+/* Swiss lens button (#130): a pill like Live, in reader orange; pressed while the inset is open. */
+.swiss-btn {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(255, 144, 0, 0.32); background: rgba(255, 144, 0, 0.08); cursor: pointer;
+  font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange-ink); white-space: nowrap;
+  animation: lens-in 0.5s steps(1, end);
+}
+.swiss-btn.on { background: rgba(255, 144, 0, 0.2); border-color: rgba(255, 144, 0, 0.55); }
+.swiss-cross rect { fill: #d52b1e; }
+.swiss-cross path { fill: #fff; }
 /* Guided tour and Reset view: plain text buttons in the same weight and colour; only the play glyph is orange. */
 .topbar .row button.ghost { background: none; border-color: transparent; }
 .topbar .row button.ghost:hover { color: var(--ink); }
@@ -399,3 +409,53 @@ a.ext:hover { text-decoration: underline; }
 .topbar .seg button.on { background: var(--orange-wash); color: var(--orange-ink); font-weight: 700; }
 .topbar .row button { background: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.08); color: rgba(217, 217, 217, 0.72); }
 .topbar .row button:hover, .topbar .seg button:hover { color: var(--ink); }
+
+/* Swiss lens (#130): the place lens's frame, a 2D Switzerland inside. */
+.swiss-lens { right: auto; width: min(680px, calc(100vw - 362px - 412px)); max-height: none; }
+.swiss-title { color: var(--ink); font-weight: 800; font-size: var(--fs-head); flex: 1; }
+.swiss-close { background: none; border: 0; padding: 0 2px; cursor: pointer; color: var(--muted); font-size: var(--fs-body); }
+.swiss-close:hover { color: var(--ink); }
+.swiss-map { display: block; width: 100%; height: auto; max-height: 40vh; margin-top: 8px; } /* the viewBox keeps its shape, centred */
+.swiss-outline { stroke: var(--jade); stroke-opacity: 0.55; stroke-width: 1; stroke-linejoin: round; }
+.swiss-rim { fill: none; stroke: var(--jade); stroke-opacity: 0.45; stroke-width: 4; }
+/* Both blogs read orange, as on the globe; the line style tells them apart (READER_LINE_STYLE). */
+.swiss-arc path { fill: none; stroke-linecap: round; }
+/* Everything flows towards the article, as on the globe (flowingDash.ts, softLine.ts): the paths start
+   at the reader, and a falling dash offset moves dashes and pulses along them. One period per loop. */
+.swiss-arc .halo { opacity: 0.25; }
+.swiss-arc .pulse { stroke-dasharray: 10 30; opacity: 0.9; animation: swiss-flow-pulse 1.4s linear infinite; }
+.swiss-arc.de .pulse { opacity: 0.7; }
+.swiss-arc.en .line { stroke-dasharray: 12 1.5; animation: swiss-flow-en 0.6s linear infinite; }
+.swiss-arc.de .line { stroke-dasharray: 3 3; animation: swiss-flow-de 0.35s linear infinite; }
+@keyframes swiss-flow-pulse { to { stroke-dashoffset: -40; } }
+@keyframes swiss-flow-en { to { stroke-dashoffset: -13.5; } }
+@keyframes swiss-flow-de { to { stroke-dashoffset: -6; } }
+.swiss-ring circle { fill: none; stroke: var(--orange); stroke-width: 1.5; }
+.swiss-ring .halo { stroke-width: 3; opacity: 0.6; }
+.swiss-origin { fill: #c77000; stroke: var(--orange); stroke-width: 0.8; } /* READER_DIM: the globe's dots sit just under bloom */
+.swiss-origin-halo { fill: var(--orange); opacity: 0.35; }
+.swiss-city, .swiss-country { fill: var(--ink); font-size: 12px; }
+.swiss-city { paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
+/* Abroad: amber marks on a faint ring, each in its direction from Switzerland. */
+.swiss-rim-ring { fill: none; stroke: var(--line); stroke-dasharray: 1 4; }
+.swiss-abroad circle { fill: none; stroke: var(--amber); stroke-width: 1.5; }
+.swiss-abroad .halo { stroke-width: 3; opacity: 0.6; }
+.swiss-country { paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
+@media (prefers-reduced-motion: reduce) { .swiss-arc .line, .swiss-arc .pulse { animation: none; } .swiss-arc .pulse { display: none; } }
+.swiss-foot { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 6px; font-family: var(--mono); font-size: var(--fs-label); color: var(--muted); }
+/* Leaving (#130): why the inset is about to go, then a short fade. */
+.swiss-notice { margin: 8px 0 0; font-family: var(--mono); font-size: var(--fs-label); color: var(--warn-ink); }
+.swiss-lens.leaving .swiss-map { opacity: 0.55; transition: opacity 0.4s; }
+.swiss-lens.fading { animation: swiss-fade 0.6s ease-in forwards; }
+@keyframes swiss-fade { to { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .swiss-lens.fading { animation-duration: 0.01s; } }
+.swiss-foot b { color: var(--ink); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* Unlike the place lens (hidden below 1100 px), the Swiss lens stays: a bottom sheet on phones. */
+/* Mid-size screens: over the AI agents column, so the reader panels it explains stay in view. */
+@media (max-width: 1199px) { .swiss-lens { display: flex; left: auto; right: 16px; width: min(600px, calc(100vw - 32px)); } }
+@media (max-width: 767px), (orientation: landscape) and (max-height: 520px) {
+  .swiss-lens { left: 8px; right: 8px; width: auto; bottom: 8px; z-index: 5; }
+  /* The map scales to ~0.6 on a phone: larger viewBox text keeps labels near 11 px. */
+  .swiss-city, .swiss-country { font-size: 19px; }
+  .swiss-btn { padding: 6px 8px; }
+}

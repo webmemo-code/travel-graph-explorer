@@ -1,5 +1,5 @@
 import { liveStatus } from './hud/liveStatus';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { GraphScene, type CameraKeyframe, type View } from './three/GraphScene';
 import { Lens } from './Lens';
 import { SYSTEM_INFO } from './systemInfo';
@@ -15,6 +15,9 @@ import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
 import { demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
+import { SwissLensPanel } from './hud/SwissLensPanel';
+import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
+import { LEAVE_MS, SWISS_CLOSED, swissPhase } from './hud/swissPhase';
 import { nextFollow, stillListed, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
 import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor } from './data/model';
@@ -164,9 +167,9 @@ function Viewer({ graph }: { graph: Graph }) {
     let stop = false;
     const load = async () => {
       let data: LiveBySite;
-      if (liveParam === 'demo') {
+      if (liveParam === 'demo' || liveParam === 'demo-swiss') {
         await citiesReady();
-        data = demoLive(graph);
+        data = demoLive(graph, Date.now(), liveParam === 'demo-swiss');
       } else {
         data = await fetchLive();
       }
@@ -174,7 +177,7 @@ function Viewer({ graph }: { graph: Graph }) {
       setLiveState(data);
       if (Object.keys(data).length) {
         const now = sampleOf(data);
-        setHistory((h) => [...(h.length || liveParam !== 'demo' ? h : demoHistory(now)), now].slice(-26));
+        setHistory((h) => [...(h.length || !liveParam?.startsWith('demo') ? h : demoHistory(now)), now].slice(-26));
       }
       sceneRef.current?.setLive(data);
     };
@@ -258,6 +261,69 @@ function Viewer({ graph }: { graph: Graph }) {
     return { readers, bots };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveState, mode, posts, byKey, DETAILS]);
+
+  // Swiss lens (#130): offered while every reader in scope is in Switzerland and the
+  // inset can render (atlas loaded, no tour: Codex on #131); it says why and fades out
+  // when that stops (swissPhase). Never moves the camera.
+  const swissWhy = swissStatus(liveState, mode);
+  const swissOk = live && view === 'graph' && atlas !== null && tourStep === null && swissWhy === 'swiss';
+  /** Why the inset is closing, from the feed itself (Codex on #131); read at fade time for the announcement. */
+  const swissReason = swissWhy === 'swiss' ? 'Swiss-only activity can no longer be confirmed' : SWISS_LEAVING[swissWhy];
+  const swissReasonRef = useRef(swissReason);
+  swissReasonRef.current = swissReason;
+  const [swissState, swissDispatch] = useReducer(swissPhase, SWISS_CLOSED);
+  const [swissNote, setSwissNote] = useState('');
+  useEffect(() => swissDispatch({ type: 'eligible', eligible: swissOk }), [swissOk]);
+  // Live off, another view or the tour: the lens has nothing to show there, so it closes outright.
+  const touring = tourStep !== null;
+  useEffect(() => {
+    if (!live || view !== 'graph' || touring) swissDispatch({ type: 'close' });
+  }, [live, view, touring]);
+  useEffect(() => {
+    if (swissState.phase === 'leaving' && !swissState.expired) {
+      const id = setTimeout(() => swissDispatch({ type: 'expire' }), LEAVE_MS);
+      return () => clearTimeout(id);
+    }
+    // The fade's animationend never comes while the inset is hidden (tour): end it anyway.
+    if (swissState.phase === 'fading') {
+      const id = setTimeout(() => swissDispatch({ type: 'faded' }), 1500);
+      return () => clearTimeout(id);
+    }
+  }, [swissState.phase, swissState.expired]);
+  useEffect(() => {
+    // ?debug: inject a feed by hand, e.g. to watch the Swiss lens fade on mixed traffic.
+    if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { setLiveState });
+  }, []);
+  /**
+   * Focus after the inset goes. Closed by hand: its button, still offered. Faded: the
+   * Live pill (the button leaves with eligibility, a frame later), and only when focus
+   * was lost, never pulled away from where the reader went.
+   */
+  const focusAfterSwiss = useCallback((faded: boolean) => {
+    requestAnimationFrame(() => {
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (faded && !lost) return;
+      const btn = faded ? null : document.getElementById('swiss-lens-btn');
+      (btn ?? document.querySelector<HTMLElement>('.live-pill'))?.focus();
+    });
+  }, []);
+  const closeSwiss = useCallback(() => {
+    swissDispatch({ type: 'close' });
+    focusAfterSwiss(false);
+  }, [focusAfterSwiss]);
+  const swissFaded = useCallback(() => {
+    swissDispatch({ type: 'faded' });
+    setSwissNote(`Swiss lens closed: ${swissReasonRef.current.charAt(0).toLowerCase()}${swissReasonRef.current.slice(1)}.`);
+    focusAfterSwiss(true);
+  }, [focusAfterSwiss]);
+  const swissHold = useCallback((held: boolean) => swissDispatch({ type: 'hold', held }), []);
+  const swissOpen = swissState.phase !== 'closed';
+  const swiss = useMemo(() => {
+    if (!atlas || !liveState) return null;
+    return swissLens(liveState, mode, destinationResolver(posts, byKey, placeTree(graph), atlas));
+  }, [atlas, liveState, mode, posts, byKey, graph]);
+  /** The inset is actually on screen: the button is pressed only then (Codex on #131). */
+  const swissShown = tourStep === null && swissOpen && swiss !== null && atlas !== null;
 
   // Live follow (#44): after each poll, fly to the newest observed row's pair.
   // The followed row is not a selection: selecting would pause following.
@@ -647,6 +713,9 @@ function Viewer({ graph }: { graph: Graph }) {
   return (
     <div ref={appRef} className={`app${servedShown ? ' has-served' : ''}`}>
       <div ref={host} className="stage" />
+      <p className="sr-only" role="status" aria-live="polite">
+        {swissNote}
+      </p>
       {/* Fog over the scene (#88): a tinted vignette per light, drifting cloud and grain; GraphScene sets --visitor. */}
       <div className="fog" aria-hidden="true">
         <i className="f-o" />
@@ -666,6 +735,17 @@ function Viewer({ graph }: { graph: Graph }) {
         live={live}
         onLive={() => setLive(!live)}
         liveStatus={liveStatus(liveState)}
+        swiss={{
+          shown: swissOk || swissShown,
+          open: swissShown,
+          onToggle: () => {
+            if (swissShown) closeSwiss();
+            else {
+              swissDispatch({ type: 'open', eligible: swissOk });
+              setSwissNote('');
+            }
+          },
+        }}
         search={searchEl}
         onTour={() => setTourStep(0)}
         onReset={() => {
@@ -741,7 +821,27 @@ function Viewer({ graph }: { graph: Graph }) {
         </aside>
       )}
 
-      {tourStep === null && view === 'graph' && node && node.class === 'places' && (
+      {swissShown && swiss && atlas && (
+        <SwissLensPanel
+          lens={swiss}
+          atlas={atlas}
+          titleOf={(site, id) => {
+            const p = posts.get(`post:${site}:${id}`);
+            return p ? titleOf(p) : null;
+          }}
+          countryName={(key) => {
+            const n = byKey.get(key);
+            return n ? labelFor(n, mode) : key;
+          }}
+          onClose={closeSwiss}
+          notice={swissState.phase === 'leaving' || swissState.phase === 'fading' ? swissReason : null}
+          fading={swissState.phase === 'fading'}
+          onHold={swissHold}
+          onFaded={swissFaded}
+        />
+      )}
+
+      {tourStep === null && view === 'graph' && node && node.class === 'places' && !swissShown && (
         <Lens
           node={node}
           graph={graph}

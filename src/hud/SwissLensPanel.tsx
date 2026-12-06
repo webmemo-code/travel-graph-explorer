@@ -1,0 +1,178 @@
+import { useEffect, useId, useMemo, useRef } from 'react';
+import { geoMercator, geoPath } from 'd3-geo';
+import type { Atlas } from '../data/atlas';
+import type { SiteKey } from '../data/types';
+import { SWISS_NODE, type SwissLens } from './swissLens';
+import { LENS_H, LENS_W, MAP_BOX, RIM, layoutLens, type Project } from './swissLensLayout';
+
+interface Props {
+  lens: SwissLens;
+  atlas: Atlas;
+  /** An article's title for its ring's tooltip; null when unknown. */
+  titleOf: (site: SiteKey, post: number) => string | null;
+  /** A country node's display name for the abroad marks. */
+  countryName: (key: string) => string;
+  onClose: () => void;
+  /** Why the lens no longer applies (SWISS_LEAVING), shown while it fades out soon (swissPhase); null while it applies. */
+  notice?: string | null;
+  /** The fade is running; onFaded fires when it ends. */
+  fading?: boolean;
+  /** Pointer or keyboard focus entered (true) or left (false) the inset: the fade waits meanwhile. */
+  onHold?: (held: boolean) => void;
+  onFaded?: () => void;
+}
+
+const SITE_CLASS: Record<SiteKey, string> = { travelmemo: 'en', reisememo: 'de' };
+
+/**
+ * The Swiss lens inset (#130): Switzerland in 2D, reader cities as dots, arcs to
+ * the articles they read, countries abroad on a ring around it in their map direction.
+ * Opened on demand; never moves the globe's camera.
+ */
+export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, notice, fading, onHold, onFaded }: Props) {
+  const leaving = !!notice;
+  // SVG ids must be unique on the page; useId's colons are not valid in url(#…).
+  const uid = `sl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const ch = atlas.byNode.get(SWISS_NODE);
+  const { outline, project } = useMemo(() => {
+    if (!ch) return { outline: null, project: (() => null) as Project };
+    const proj = geoMercator().fitExtent(MAP_BOX, ch);
+    const project: Project = (lat, lon) => proj([lon, lat]) ?? null;
+    return { outline: geoPath(proj)(ch), project };
+  }, [ch]);
+  const layout = useMemo(() => layoutLens(lens, project), [lens, project]);
+
+  // Held while the pointer or keyboard focus is inside: either one keeps the inset.
+  const inside = useRef({ pointer: false, focus: false });
+  const hold = (by: 'pointer' | 'focus', on: boolean) => {
+    inside.current[by] = on;
+    onHold?.(inside.current.pointer || inside.current.focus);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const localReads = lens.local.reduce((s, r) => s + r.n, 0);
+  const abroadReads = lens.abroad.reduce((s, g) => s + g.n, 0);
+  const summary =
+    `Readers in ${lens.origins.length} Swiss ${lens.origins.length === 1 ? 'city' : 'cities'}: ` +
+    `${localReads} reads of articles set in Switzerland, ${abroadReads} abroad.`;
+
+  return (
+    <aside
+      className={`hud lens swiss-lens lens-in${leaving ? ' leaving' : ''}${fading ? ' fading' : ''}`}
+      aria-label="Swiss lens"
+      onPointerEnter={() => hold('pointer', true)}
+      onPointerLeave={() => hold('pointer', false)}
+      onFocus={() => hold('focus', true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && hold('focus', false)}
+      onAnimationEnd={(e) => e.animationName === 'swiss-fade' && onFaded?.()}
+    >
+      <div className="lens-head">
+        <b className="swiss-title">Switzerland</b>
+        <span className="lens-tag">
+          <span className="lens-dot" /> Swiss lens
+        </span>
+        <span className="lens-count">last 30 min</span>
+        <button className="swiss-close" onClick={onClose} aria-label="Close Swiss lens">
+          ✕
+        </button>
+      </div>
+      {leaving && (
+        <p className="swiss-notice" role="status">
+          {notice} · the Swiss lens closes shortly
+        </p>
+      )}
+      <svg className="swiss-map" viewBox={`0 0 ${LENS_W} ${LENS_H}`} role="img" aria-label={summary}>
+        <defs>
+          {/* Soft halos, as the globe draws a blurred line under every crisp one (softLine.ts). */}
+          {/* The whole map as filter region: a box sized to each shape clips the blur of small dots and flat arcs to squares. */}
+          <filter id={`${uid}glow`} filterUnits="userSpaceOnUse" x={0} y={0} width={LENS_W} height={LENS_H}>
+            <feGaussianBlur stdDeviation="2.4" />
+          </filter>
+          <filter id={`${uid}rim`} filterUnits="userSpaceOnUse" x={0} y={0} width={LENS_W} height={LENS_H}>
+            <feGaussianBlur stdDeviation="3.5" />
+          </filter>
+          <radialGradient id={`${uid}land`} cx="50%" cy="45%" r="65%">
+            <stop offset="0%" stopColor="var(--deep)" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="var(--deep)" stopOpacity="0.35" />
+          </radialGradient>
+          {/* Each arc runs reader orange to amber where it lands, like the globe's arc heads. */}
+          {layout.arcs.map((a, i) => (
+            <linearGradient key={a.id} id={`${uid}arc${i}`} gradientUnits="userSpaceOnUse" x1={a.a[0]} y1={a.a[1]} x2={a.b[0]} y2={a.b[1]}>
+              <stop offset="0%" stopColor="var(--orange)" stopOpacity="0.55" />
+              <stop offset="75%" stopColor="var(--orange)" />
+              <stop offset="100%" stopColor="var(--amber)" />
+            </linearGradient>
+          ))}
+        </defs>
+        {outline && (
+          <>
+            <path className="swiss-rim" d={outline} filter={`url(#${uid}rim)`} />
+            <path className="swiss-outline" d={outline} fill={`url(#${uid}land)`} />
+          </>
+        )}
+        {layout.abroad.length > 0 && <ellipse className="swiss-rim-ring" cx={RIM.cx} cy={RIM.cy} rx={RIM.rx} ry={RIM.ry} />}
+        {layout.arcs.map((a, i) => {
+          const w = 1.2 + 0.4 * Math.min(a.n - 1, 4);
+          return (
+            <g key={a.id} className={`swiss-arc ${SITE_CLASS[a.site]}`} stroke={`url(#${uid}arc${i})`}>
+              <path className="halo" d={a.d} filter={`url(#${uid}glow)`} style={{ strokeWidth: w * 3.5 }} />
+              {/* Glow pulses travelling to the article, as the globe's halo grain does; each arc starts at its own phase. */}
+              <path className="pulse" d={a.d} filter={`url(#${uid}glow)`} style={{ strokeWidth: w * 4, animationDelay: `${-(i % 7) * 0.2}s` }} />
+              <path className="line" d={a.d} style={{ strokeWidth: w }} />
+            </g>
+          );
+        })}
+        {layout.rings.map((r) => (
+          <g key={r.id} className="swiss-ring">
+            <circle className="halo" cx={r.x} cy={r.y} r={r.r} filter={`url(#${uid}glow)`} />
+            <circle cx={r.x} cy={r.y} r={r.r}>
+              <title>{titleOf(r.site, r.post) ?? 'Article'}</title>
+            </circle>
+          </g>
+        ))}
+        {layout.origins.map((o) => (
+          <g key={o.key}>
+            <circle className="swiss-origin-halo" cx={o.x} cy={o.y} r={o.r * 2.2} filter={`url(#${uid}glow)`} />
+            <circle className="swiss-origin" cx={o.x} cy={o.y} r={o.r}>
+              <title>{o.city}</title>
+            </circle>
+            {o.label && (
+              <text className="swiss-city" x={o.x + o.r + 3} y={o.y - o.r - 2}>
+                {o.city}
+              </text>
+            )}
+          </g>
+        ))}
+        {layout.abroad.map((m) => (
+          <g key={m.country} className="swiss-abroad">
+            <circle className="halo" cx={m.x} cy={m.y} r={m.r} filter={`url(#${uid}glow)`} />
+            <circle cx={m.x} cy={m.y} r={m.r}>
+              <title>{`${countryName(m.country)}: articles set abroad`}</title>
+            </circle>
+            <text className="swiss-country" x={m.lx} y={m.ly} textAnchor={m.anchor}>
+              {countryName(m.country)}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <div className="swiss-foot">
+        <span>
+          Origin city unavailable · <b>{lens.unknownOrigin}</b>
+        </span>
+        <span>
+          No mapped article destination · <b>{lens.unmapped}</b>
+        </span>
+        {layout.more > 0 && (
+          <span>
+            + <b>{layout.more}</b> more {layout.more === 1 ? 'country' : 'countries'} abroad
+          </span>
+        )}
+      </div>
+    </aside>
+  );
+}

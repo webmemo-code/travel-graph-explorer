@@ -19,6 +19,8 @@ interface TopBarProps<V extends string> {
   onLive: () => void;
   /** What the feed delivers while Live is on (liveStatus). */
   liveStatus: LiveStatus;
+  /** The Swiss lens button (#130): shown while every reader in scope is in Switzerland, or the inset is open. */
+  swiss: { shown: boolean; open: boolean; onToggle: () => void };
   search: ReactNode;
   onTour: () => void;
   onReset: () => void;
@@ -71,6 +73,27 @@ function LivePill({ on, status, compact, onClick }: { on: boolean; status: LiveS
   );
 }
 
+/** Opens the Swiss lens; a Swiss cross says what it is about, the label (not on phones) says so in words. */
+function SwissButton({ open, compact, onClick }: { open: boolean; compact: boolean; onClick: () => void }) {
+  return (
+    <button
+      id="swiss-lens-btn"
+      className={`swiss-btn${open ? ' on' : ''}`}
+      onClick={onClick}
+      aria-pressed={open}
+      aria-label="Swiss lens"
+      title="All readers are in Switzerland: see where they read from and what"
+    >
+      <svg className="swiss-cross" width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+        <rect width="12" height="12" rx="2.5" />
+        <path d="M5 2.5h2v2.5h2.5v2H7v2.5H5V7H2.5V5H5z" />
+      </svg>
+      {/* On a phone the cross alone: the top row has no room for a word (aria-label names it). */}
+      {!compact && 'Swiss lens'}
+    </button>
+  );
+}
+
 function Stat({ n, label }: { n: number; label: string }) {
   return (
     <div className="tstat">
@@ -107,7 +130,12 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
       ))}
     </div>
   );
-  const liveBtn = graph && <LivePill on={p.live} status={p.liveStatus} compact={p.mobile} onClick={p.onLive} />;
+  const liveBtn = graph && (
+    <>
+      <LivePill on={p.live} status={p.liveStatus} compact={p.mobile} onClick={p.onLive} />
+      {p.swiss.shown && <SwissButton open={p.swiss.open} compact={p.mobile} onClick={p.swiss.onToggle} />}
+    </>
+  );
 
   if (p.mobile)
     return (
