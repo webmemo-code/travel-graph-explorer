@@ -1,6 +1,6 @@
 {
  "schema": "ontology-cube/system@1",
- "as_of": "2026-12-04",
+ "as_of": "2026-12-05",
  "window_days": 30,
  "outputs": {
   "html": 1186,
@@ -15,7 +15,7 @@
   "google": 0.7,
   "search": 0.71,
   "ai-training": 1.0,
-  "ai-search": 0.85,
+  "ai-search": 0.86,
   "assistants": 0.56,
   "travelers": 0.87
  },
@@ -23,9 +23,9 @@
  "share": {
   "google": 0.15,
   "search": 0.14,
-  "ai-training": 0.47,
+  "ai-training": 0.46,
   "ai-search": 0.94,
-  "assistants": 0.47,
+  "assistants": 0.46,
   "travelers": 0.41
  },
  "search_split": {
@@ -35,14 +35,14 @@
  "retrievals": {
   "html": 1.0,
   "images": 0.94,
-  "okf": 0.76,
-  "llms": 0.51,
+  "okf": 0.77,
+  "llms": 0.52,
   "entitymap": 0.34,
   "taxonomy": 0.92
  },
  "retrieval_share": {
-  "pages": 64,
-  "ontology": 29,
+  "pages": 62,
+  "ontology": 31,
   "okf": 7,
   "llms": 0.5,
   "entitymap": 0.5
