@@ -145,11 +145,13 @@ button, input { font: inherit; color: inherit; }
 .bot-icon img { width: 14px; height: 14px; object-fit: contain; }
 .agents .rows .tag-site.de { background: rgba(152, 152, 152, 0.16); color: var(--grey); }
 
-.served-wrap { position: absolute; left: 362px; right: 412px; bottom: 16px; display: flex; justify-content: center; pointer-events: none; }
-.served { position: relative; pointer-events: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; padding: 10px 16px; font-family: var(--mono); font-size: var(--fs-label); }
+/* The served strip sits right of the legend column and spans the rest of the bottom edge; the right column ends above it (#133). */
+.served-wrap { position: absolute; left: 358px; right: 16px; bottom: 16px; display: flex; pointer-events: none; }
+.served { position: relative; flex: 1; min-width: 0; pointer-events: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 24px; padding: 10px 16px; font-family: var(--mono); font-size: var(--fs-label); }
+.has-served .right-col { bottom: calc(16px + var(--served-h, 40px) + 12px); }
 .pair { color: var(--muted); white-space: nowrap; }
 .pair b { margin-left: 6px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-.served .share { flex-basis: 100%; margin: 0; text-align: center; text-wrap: balance; }
+.served .share { flex-basis: 100%; margin: 0; text-align: left; }
 .agents .note.sample { margin: -2px 0 6px; }
 .served-pairs { display: grid; gap: 4px; font-family: var(--mono); font-size: var(--fs-meta); }
 .served-pairs .pair { display: flex; justify-content: space-between; }
