@@ -41,6 +41,8 @@ is tagged with, the same list the [article index](articles/index.html) shows.
 
 Turn on **Live** in the top bar, or open the Explorer with `?live`. Readers of
 the last 30 minutes glow at their city with a line to the article they read.
+Only readers who accepted analytics appear, so a visitor arriving from an AI
+answer often shows from their second page on.
 AI agents hover as satellites coloured by purpose (training, search, on a
 user's behalf) and beam to what they fetched. The feed shows presence, never
 counts. Agents on article pages do not appear live, because the page cache
