@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DOME_R } from '../data/globe';
 import { readerArc } from './arc';
-import { beamToSkin, frameAgent, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
+import { INTERIOR_BEAM_DEG, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
 
 const FOV = 55;
 const ASPECTS = { desktop: 16 / 10, phone: 9 / 19.5 };
@@ -212,4 +212,104 @@ describe('agent fetching an entity, framed from outside', () => {
         if (full) expect(at(sat).inFrame).toBe(true);
       });
     });
+});
+
+describe('agent fetching an entity, framed from inside (#135)', () => {
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const eyeOf = (k: CameraKeyframe) => v(k.position.x, k.position.y, k.position.z);
+  // Viewports as the app sets them up: HUD insets in pixels, the projection
+  // centred on the free rectangle (GraphScene.applyProjection), tans from
+  // its size (GraphScene.frameTans).
+  type Screen = { w: number; h: number; top: number; right: number; bottom: number; left: number };
+  const SCREENS: Record<string, Screen> = {
+    desktop: { w: 1600, h: 1000, top: 0, right: 0, bottom: 0, left: 0 },
+    'desktop with HUD': { w: 1600, h: 1000, top: 70, right: 380, bottom: 80, left: 340 },
+    phone: { w: 390, h: 844, top: 0, right: 0, bottom: 0, left: 0 },
+    'phone with HUD': { w: 390, h: 844, top: 140, right: 0, bottom: 300, left: 0 },
+  };
+  const optsFor = (sc: Screen) => {
+    const t = Math.tan(THREE.MathUtils.degToRad(FOV) / 2);
+    return { tanV: (t * (sc.h - sc.top - sc.bottom)) / sc.h, tanH: (t * (sc.w - sc.left - sc.right)) / sc.h };
+  };
+  /** Pixel position of `p` in the shot `k` on screen `sc`. */
+  const pixel = (k: CameraKeyframe, sc: Screen, p: THREE.Vector3) => {
+    const cam = new THREE.PerspectiveCamera(FOV, sc.w / sc.h, 0.1, 2000);
+    cam.setViewOffset(sc.w, sc.h, (sc.right - sc.left) / 2, (sc.bottom - sc.top) / 2, sc.w, sc.h);
+    cam.position.copy(eyeOf(k));
+    cam.lookAt(k.target.x, k.target.y, k.target.z);
+    cam.updateMatrixWorld();
+    const n = p.clone().project(cam);
+    return { x: ((n.x + 1) / 2) * sc.w, y: ((1 - n.y) / 2) * sc.h, z: n.z };
+  };
+  // Satellites sit 1.3-1.65 dome radii out; entities on the wheel or in the shells.
+  const wheelCases = [
+    { name: 'topic, agent high on the far side', sat: v(-40, 70, 50), entity: v(0, 0, -24) },
+    { name: 'topic, agent low on the near side', sat: v(10, 25, -85), entity: v(15, 0, -15) },
+    { name: 'topic, agent below the wheel', sat: v(30, -60, 50), entity: v(-20, 0, 10) },
+  ];
+  const shellCases = [
+    { name: 'organization, agent overhead', sat: v(0, 95, 10), entity: v(-2, 4, -28) },
+    { name: 'organization, agent to the side', sat: v(-80, 30, 45), entity: v(6, -3, -40) },
+    { name: 'place under the skin', sat: v(60, 70, -10), entity: v(22, 30, -30) },
+  ];
+
+  for (const [screenName, sc] of Object.entries(SCREENS))
+    for (const c of [...wheelCases, ...shellCases])
+      it(`${c.name} on ${screenName}: in the free rectangle, apart and on a diagonal, in pixels`, () => {
+        const shot = frameAgentInterior(c.sat, c.entity, optsFor(sc));
+        expect(shot).not.toBeNull();
+        const k = shot!.key;
+        const eye = eyeOf(k);
+        expect(eye.length()).toBeLessThan(DOME_R * 0.85 + 1e-6);
+        // The entity is the foreground subject: nearer the eye than the agent.
+        expect(eye.distanceTo(c.entity)).toBeLessThan(eye.distanceTo(c.sat));
+        const e = pixel(k, sc, c.entity);
+        const s = pixel(k, sc, c.sat);
+        const fw = sc.w - sc.left - sc.right;
+        const fh = sc.h - sc.top - sc.bottom;
+        const [cx, cy] = [sc.left + fw / 2, sc.top + fh / 2];
+        for (const p of [e, s]) {
+          expect(p.z).toBeLessThan(1);
+          expect(Math.abs(p.x - cx)).toBeLessThanOrEqual((fw / 2) * 0.86);
+          expect(Math.abs(p.y - cy)).toBeLessThanOrEqual((fh / 2) * 0.86);
+        }
+        expect(Math.hypot(s.x - e.x, s.y - e.y) / Math.hypot(fw, fh)).toBeGreaterThanOrEqual(INTERIOR_MIN_SEPARATION - 1e-6);
+        const deg = THREE.MathUtils.radToDeg(Math.atan2(Math.abs(s.y - e.y), Math.abs(s.x - e.x)));
+        expect(deg).toBeGreaterThanOrEqual(INTERIOR_BEAM_DEG[0] - 1e-6);
+        expect(deg).toBeLessThanOrEqual(INTERIOR_BEAM_DEG[1] + 1e-6);
+      });
+
+  it('sees a wheel topic from below the wheel, or from above when the agent is below it', () => {
+    const o = tans(ASPECTS.desktop);
+    for (const c of wheelCases) {
+      const eye = eyeOf(frameAgentInterior(c.sat, c.entity, o)!.key);
+      expect(Math.sign(eye.y)).toBe(c.sat.y >= 0 ? -1 : 1);
+      expect(Math.abs(eye.y)).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('keeps out of the hub', () => {
+    for (const c of [...wheelCases, ...shellCases]) {
+      const eye = eyeOf(frameAgentInterior(c.sat, c.entity, tans(ASPECTS.desktop))!.key);
+      expect(Math.hypot(eye.x, eye.z) >= 9 || eye.y <= -2 || eye.y >= 8).toBe(true);
+    }
+  });
+
+  it("takes the current eye's side when both sides work", () => {
+    const { sat, entity } = shellCases[0];
+    const o = tans(ASPECTS.desktop);
+    const a = eyeOf(frameAgentInterior(sat, entity, o)!.key);
+    // Mirror the first answer through the agent line: the other side.
+    const axis = sat.clone().sub(entity).normalize();
+    const q = a.clone().sub(entity);
+    const mirrored = entity.clone().add(axis.clone().multiplyScalar(2 * q.dot(axis)).sub(q));
+    const b = eyeOf(frameAgentInterior(sat, entity, { ...o, eye: mirrored })!.key);
+    expect(b.distanceTo(mirrored)).toBeLessThan(b.distanceTo(a) + 1e-6);
+    expect(eyeOf(frameAgentInterior(sat, entity, { ...o, eye: a })!.key).distanceTo(a)).toBeLessThan(1e-6);
+  });
+
+  it('gives up when no candidate fits the free rectangle, so the outside shot stays', () => {
+    const { sat, entity } = shellCases[0];
+    expect(frameAgentInterior(sat, entity, { tanH: 0.05, tanV: 0.05 })).toBeNull();
+  });
 });

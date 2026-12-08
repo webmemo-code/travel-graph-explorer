@@ -2,6 +2,7 @@
 // No scene access, so every shot can be tested without WebGL (camera.test.ts).
 import * as THREE from 'three';
 import { DOME_R } from '../data/globe';
+import { WHEEL_R, WHEEL_R0, onWheel } from '../data/topicWheel';
 
 export interface CameraKeyframe {
   position: { x: number; y: number; z: number };
@@ -209,6 +210,100 @@ export function frameAgent(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOp
       return { key: key(eye, target), full: true };
   }
   return framePair([sat, dest], o);
+}
+
+// ---------- an agent fetch, seen from inside (#135) ----------
+
+/** Eye offsets from the entity tried by frameAgentInterior: angles off the agent line, distances (turns: see there). */
+const INTERIOR_TILTS = [30, 45, 60].map((d) => THREE.MathUtils.degToRad(d));
+const INTERIOR_DISTS = [14, 20, 28];
+/** Starting values (#135): tune against rendered captures, not these numbers alone. */
+export const INTERIOR_MIN_SEPARATION = 0.35; // share of the free rectangle's diagonal, in pixels, between entity and agent
+export const INTERIOR_BEAM_DEG: [number, number] = [25, 65]; // the beam off horizontal, in screen pixels
+
+/** Where `p` lands in a frame from `eye` toward `target`: -1..1 across the free rectangle; null when behind. */
+function frameXY(eye: THREE.Vector3, target: THREE.Vector3, p: THREE.Vector3, o: FrameOpts): { x: number; y: number } | null {
+  const fwd = target.clone().sub(eye).normalize();
+  const right = new THREE.Vector3().crossVectors(fwd, UP);
+  if (right.lengthSq() < 1e-6) right.copy(perpendicular(fwd));
+  right.normalize();
+  const up = new THREE.Vector3().crossVectors(right, fwd);
+  const q = p.clone().sub(eye);
+  const z = q.dot(fwd);
+  if (z <= 1e-3) return null;
+  return { x: q.dot(right) / (z * o.tanH), y: q.dot(up) / (z * o.tanV) };
+}
+
+/** Whether an eye stays clear of the wheel slab, the hub and the skin. */
+function clearEye(eye: THREE.Vector3): boolean {
+  const r = Math.hypot(eye.x, eye.z);
+  if (eye.length() > DOME_R * 0.85) return false;
+  if (Math.abs(eye.y) < 4 && r <= WHEEL_R + 2) return false; // in or grazing the wheel
+  return !(r < WHEEL_R0 + 2 && eye.y > -2 && eye.y < 8); // inside the hub
+}
+
+/**
+ * An AI agent fetching an entity inside the dome, from inside (#135): the
+ * entity in the foreground, the beam on a diagonal up to the agent's satellite
+ * in the background. The eye sits behind the entity, off the line from the
+ * agent, and looks at the angular middle of entity and satellite, so the two
+ * sit at opposite ends of the frame.
+ *
+ * The eye leaves the agent line sideways, tilted up or down, so a narrow
+ * phone frame can stack entity and satellite as well as a wide one sets them
+ * side by side. A wheel topic is seen from below the wheel (above it when the
+ * satellite is below the wheel plane). Of the candidates that keep both in the
+ * free rectangle, far enough apart and with the beam diagonal on screen, the
+ * widest, with the beam nearest 45 degrees on screen, wins, with a small bonus for staying near the
+ * current eye. Null when none passes: the caller keeps the outside shot.
+ */
+export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts): PairFrame | null {
+  const m = 1 - (o.margin ?? 0.15);
+  const toSat = sat.clone().sub(entity).normalize();
+  const side = new THREE.Vector3().crossVectors(toSat, UP);
+  if (side.lengthSq() < 1e-6) side.copy(perpendicular(toSat));
+  side.normalize();
+  const wheel = onWheel(entity);
+  // Up across the agent line: world up with its share along the line removed.
+  const vert = UP.clone().addScaledVector(toSat, -toSat.y);
+  if (vert.lengthSq() < 1e-6) vert.copy(perpendicular(side));
+  vert.normalize();
+  // The way off the agent line, turned about it from sideways (0) toward up (+90) or down (-90).
+  // A wheel topic only goes the wheel's far side from the agent: down when the agent is above it.
+  const low = sat.y >= 0 ? -1 : 1;
+  const turns = (wheel ? [20, 45, 70].map((a) => a * low) : [-60, -30, 0, 30, 60]).map((a) => THREE.MathUtils.degToRad(a));
+  const offsets = [1, -1].flatMap((s) => turns.map((a) => side.clone().multiplyScalar(s * Math.cos(a)).addScaledVector(vert, Math.sin(a))));
+  const [lo, hi] = INTERIOR_BEAM_DEG.map((d) => THREE.MathUtils.degToRad(d));
+  let best: { key: CameraKeyframe; score: number } | null = null;
+  for (const off of offsets)
+    for (const tilt of INTERIOR_TILTS)
+      for (const d of INTERIOR_DISTS) {
+        const dir = toSat.clone().negate().multiplyScalar(Math.cos(tilt)).addScaledVector(off, Math.sin(tilt)).normalize();
+        const eye = entity.clone().addScaledVector(dir, d);
+        if (!clearEye(eye)) continue;
+        // Wheel shots stay on their side of the wheel plane.
+        if (wheel && Math.sign(eye.y) !== low) continue;
+        const toE = entity.clone().sub(eye).normalize();
+        const toS = sat.clone().sub(eye).normalize();
+        const target = eye.clone().addScaledVector(toE.add(toS).normalize(), d);
+        const e = frameXY(eye, target, entity, o);
+        const s = frameXY(eye, target, sat, o);
+        if (!e || !s) continue;
+        // Both in the free rectangle; the entity kept off the top edge, with room for its label above it.
+        if (Math.abs(e.x) > m || Math.abs(e.y) > m * 0.85 || Math.abs(s.x) > m || Math.abs(s.y) > m) continue;
+        // Angle and separation as on screen: each delta scaled by its half-dimension of the free
+        // rectangle (tanH, tanV are proportional to them), separation over its real diagonal.
+        const dx = (s.x - e.x) * o.tanH;
+        const dy = (s.y - e.y) * o.tanV;
+        const sep = Math.hypot(dx, dy) / (2 * Math.hypot(o.tanH, o.tanV));
+        const angle = Math.atan2(Math.abs(dy), Math.abs(dx));
+        if (sep < INTERIOR_MIN_SEPARATION || angle < lo || angle > hi) continue;
+        // Wide separation and a beam near 45 degrees on screen; nearness to the current eye only nudges.
+        const near = o.eye ? -eye.distanceTo(o.eye) / (DOME_R * 20) : 0;
+        const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + near;
+        if (!best || score > best.score) best = { key: key(eye, target), score };
+      }
+  return best && { key: best.key, full: true };
 }
 
 /**
