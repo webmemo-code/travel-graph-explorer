@@ -190,6 +190,14 @@ export interface SceneCallbacks {
   onSelect: (key: string | null) => void;
 }
 
+/** A live shot that shows an agent's entity from inside (#135): the row it frames, and when it was set. */
+interface InteriorShot {
+  entity: string;
+  row: string;
+  sat: THREE.Vector3;
+  at: number;
+}
+
 export class GraphScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -338,7 +346,7 @@ export class GraphScene {
   /** The follow shot that shows an agent's stand-in: its eye distance and when it was set (#82). */
   private proxyShot: { eyeR: number; at: number } | null = null;
   /** The live shot that shows an agent's entity from inside (#135): its label is held on until the viewer moves on. */
-  private interiorShot: { entity: string; sat: THREE.Vector3; at: number } | null = null;
+  private interiorShot: InteriorShot | null = null;
   private lastTick = 0;
   private reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private graph: Graph;
@@ -1143,10 +1151,13 @@ export class GraphScene {
       const showMain = this.view !== 'system' && (focus || (!(dim && !this.filter?.has(node.key)) && (present || this.filter?.has(node.key))));
       const onWheel = node.class === 'topics' && this.view === 'graph';
       // Close to the wheel a topic also names its article count (#88).
-      const text = onWheel && this.lod === 'close' && s ? `${labelFor(node, this.mode)} · ${s.posts}` : labelFor(node, this.mode);
+      // The held label of an interior shot names it too, whatever the distance, so framing measures its final width.
+      const text = onWheel && (this.lod === 'close' || focus) && s ? `${labelFor(node, this.mode)} · ${s.posts}` : labelFor(node, this.mode);
       // The selection, its neighbours and search hits always read, whatever their tier.
       const tier = hl?.entities.has(node.key) || this.filter?.has(node.key) || focus ? 0 : tierOf(node);
-      this.labels.set(node.key, showMain ? text : null, this.anchor(v), priority, { px: node.key === this.selected ? 18 : 14, tier, ...(onWheel ? { nudge: true, pivot: WHEEL_CENTRE } : {}) });
+      // The held label sits centred above its anchor, where frameAgentInterior made room for it: no nudge, no side placement.
+      const wheelPlace = onWheel && !focus ? { nudge: true, pivot: WHEEL_CENTRE } : {};
+      this.labels.set(node.key, showMain ? text : null, this.anchor(v), priority, { px: node.key === this.selected ? 18 : 14, tier, ...wheelPlace });
       v.labelled = !!showMain && !!text;
       v.labelPriority = priority;
     }
@@ -1630,11 +1641,13 @@ export class GraphScene {
     const sat = path.points[0];
     const entity = path.points[path.points.length - 1];
     // Places stay outside, where their country flashes on the skin (#85); the move inside comes later (#135).
-    const place = !path.entity || this.nodes.get(path.entity)?.class === 'places';
-    const inside = place ? null : frameAgentInterior(sat, entity, { ...o, label: this.labelShare(path.entity!) });
-    if (inside) {
-      this.setInteriorShot({ entity: path.entity!, sat: sat.clone(), at: performance.now() });
-      return inside.key;
+    const place = !path.entity || this.nodes.get(path.entity)?.class === 'places' || !row;
+    if (!place) {
+      // Hold the label first, so it is measured as it will render: tier 0, full text, centred above its anchor.
+      this.setInteriorShot({ entity: path.entity!, row: row!, sat: sat.clone(), at: performance.now() });
+      const inside = frameAgentInterior(sat, entity, { ...o, label: this.labelShare(path.entity!) });
+      if (inside) return inside.key;
+      this.setInteriorShot(null);
     }
     // Over its shoulder onto the skin above its target (#82). Topics on the
     // wheel (or anything near the centre) have no place on the skin: frame the beam.
@@ -1677,24 +1690,29 @@ export class GraphScene {
   }
 
   /** Hold an entity's label on for an interior shot, or (null) let it go; labels restyle on a change. */
-  private setInteriorShot(shot: { entity: string; sat: THREE.Vector3; at: number } | null) {
+  private setInteriorShot(shot: InteriorShot | null) {
     const changed = shot?.entity !== this.interiorShot?.entity;
     this.interiorShot = shot;
     if (changed) this.applyStyle();
   }
 
-  /** The held label lets go once the viewer takes the camera, a tour starts, or the camera is back outside. */
+  /**
+   * The held label lets go once the viewer takes the camera, a tour starts,
+   * the camera is back outside, or its live row is gone (Live off, a poll
+   * dropped it, the blog filter left it out). The camera stays where it is.
+   */
   private checkInteriorShot() {
     const s = this.interiorShot;
     if (!s) return;
     const outside = !this.flight && this.camera.position.length() > DOME_R;
-    if (this.touchedAt > s.at || this.touring || this.view !== 'graph' || outside) this.setInteriorShot(null);
+    const gone = !this.live.group.visible || !this.live.pathOf(s.row);
+    if (this.touchedAt > s.at || this.touring || this.view !== 'graph' || outside || gone) this.setInteriorShot(null);
   }
 
   /**
    * Dev check for the interior shot (#135): whether one is held, whether its
-   * entity's label actually rendered, and whether the satellite is inside the
-   * HUD's free rectangle, from the current camera.
+   * entity's label rendered wholly inside the HUD's free rectangle, and
+   * whether the satellite is inside it, from the current camera.
    */
   shotReport(): { interior: boolean; entity: string | null; label: boolean; satInFrame: boolean } {
     const s = this.interiorShot;
@@ -1705,7 +1723,9 @@ export class GraphScene {
     const x = ((n.x + 1) / 2) * w;
     const y = ((1 - n.y) / 2) * h;
     const satInFrame = n.z < 1 && x >= left && x <= w - right && y >= top && y <= h - bottom;
-    return { interior: true, entity: s.entity, label: this.labels.shown(s.entity), satInFrame };
+    const r = this.labels.placed(s.entity);
+    const label = !!r && r[0] >= left && r[2] <= w - right && r[1] >= top && r[3] <= h - bottom;
+    return { interior: true, entity: s.entity, label, satInFrame };
   }
 
   /** Half-angle tangents of the HUD's free rectangle, for framing (one focal length for both axes). */

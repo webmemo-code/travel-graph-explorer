@@ -69,6 +69,8 @@ interface Item {
   nudge: boolean;
   /** Anchor beside the label's point, on the side away from this pivot's screen position. */
   pivot: Vec3 | null;
+  /** Where the last update placed it, in pixels; null when it was hidden. */
+  rect: Rect | null;
 }
 
 /** How many times a nudged label may step down past a clash before it gives up. */
@@ -113,7 +115,7 @@ export class Labels {
     }
     const sprite = makeLabel(text, { color: opts.color, plain: tier > 0 });
     this.group.add(sprite);
-    this.items.set(key, { sprite, text, pos, priority, px: opts.px ?? 15, views: opts.views ?? [], always: !!opts.always, tier, nudge: !!opts.nudge, pivot: opts.pivot ?? null });
+    this.items.set(key, { sprite, text, pos, priority, px: opts.px ?? 15, views: opts.views ?? [], always: !!opts.always, tier, nudge: !!opts.nudge, pivot: opts.pivot ?? null, rect: null });
   }
 
   /** Change a label's pixel height without redrawing it. */
@@ -135,9 +137,9 @@ export class Labels {
     return { at: { ...it.pos }, w: h * it.sprite.userData.aspect, h: h + 6 };
   }
 
-  /** Whether a label was placed on screen by the last update. */
-  shown(key: string): boolean {
-    return !!this.items.get(key)?.sprite.visible;
+  /** The pixel box the last update placed a label in; null when it is hidden or missing. */
+  placed(key: string): Rect | null {
+    return this.items.get(key)?.rect ?? null;
   }
 
   keys(): string[] {
@@ -176,6 +178,7 @@ export class Labels {
       const tooFar = !it.always && this.at.length() > REACH[it.tier];
       if (!inView || tooFar || (!it.always && hide?.(key, it.pos)) || this.ndc.z > 1 || Math.abs(this.ndc.x) > 1.1 || Math.abs(this.ndc.y) > 1.1) {
         s.visible = false;
+        it.rect = null;
         continue;
       }
       const depth = fade ? THREE.MathUtils.smoothstep(this.at.dot(this.fwd), fade.from, fade.far) : 0;
@@ -192,6 +195,7 @@ export class Labels {
       const counted = !it.always && !!budget?.counts(key);
       const over = counted && spent >= budget!.max;
       s.visible = !!rect && !clash && !over;
+      it.rect = s.visible ? rect : null;
       if (!rect || clash || over) continue;
       if (counted) spent++;
       placed.push(rect);

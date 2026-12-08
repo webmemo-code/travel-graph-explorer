@@ -23,7 +23,7 @@ a phone. Only the first poll follows a row, the newest one (Architecture). Later
 polls repeat the same rows, so live follow does not fly again.
 
 In a dev build, `window.__scene.shotReport()` says whether an interior shot is
-held, whether its entity's label actually rendered, and whether the satellite
+held, whether its entity's label rendered wholly inside the HUD's free rectangle, and whether the satellite
 is inside the HUD's free rectangle. Every `after` capture checks it.
 
 ## Steps
