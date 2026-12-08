@@ -145,6 +145,8 @@ function Viewer({ graph }: { graph: Graph }) {
       },
     });
     sceneRef.current = scene;
+    // Dev only: camera captures read the scene's shot report (#135, docs/screens/135).
+    if (import.meta.env.DEV) (window as unknown as { __scene?: GraphScene }).__scene = scene;
     // Borders are a 750 KB asset: the globe works without them, so load after.
     loadAtlas(graph)
       .then((a) => {

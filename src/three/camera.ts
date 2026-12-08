@@ -103,6 +103,13 @@ export interface FrameOpts {
   eye?: THREE.Vector3;
   /** Share of the free rectangle kept empty at its edges. */
   margin?: number;
+  /**
+   * The subject's label, centred above its anchor `at` (the subject itself
+   * when missing; a wheel topic's label sits on top of its tick): half its
+   * width and its height as shares of the free rectangle's half-width and
+   * half-height. Shots keep it inside the margin (frameAgentInterior).
+   */
+  label?: { w: number; h: number; at?: THREE.Vector3 };
 }
 
 export interface PairFrame {
@@ -220,6 +227,10 @@ const INTERIOR_DISTS = [14, 20, 28];
 /** Starting values (#135): tune against rendered captures, not these numbers alone. */
 export const INTERIOR_MIN_SEPARATION = 0.35; // share of the free rectangle's diagonal, in pixels, between entity and agent
 export const INTERIOR_BEAM_DEG: [number, number] = [25, 65]; // the beam off horizontal, in screen pixels
+/** Outweighs any separation or angle difference: a shot with the agent above the entity wins when one exists. */
+const INTERIOR_RISING_BONUS = 1;
+/** Then, for a wheel topic, the wheel's far side from the agent: below the wheel, looking up past it. */
+const INTERIOR_FAR_SIDE_BONUS = 0.5;
 
 /** Where `p` lands in a frame from `eye` toward `target`: -1..1 across the free rectangle; null when behind. */
 function frameXY(eye: THREE.Vector3, target: THREE.Vector3, p: THREE.Vector3, o: FrameOpts): { x: number; y: number } | null {
@@ -251,10 +262,12 @@ function clearEye(eye: THREE.Vector3): boolean {
  *
  * The eye leaves the agent line sideways, tilted up or down, so a narrow
  * phone frame can stack entity and satellite as well as a wide one sets them
- * side by side. A wheel topic is seen from below the wheel (above it when the
- * satellite is below the wheel plane). Of the candidates that keep both in the
+ * side by side. A wheel topic is seen from below the wheel when the satellite
+ * is above it (and the other way round), unless only the other side gives a
+ * rising beam. Of the candidates that keep both in the
  * free rectangle, far enough apart and with the beam diagonal on screen, the
- * widest, with the beam nearest 45 degrees on screen, wins, with a small bonus for staying near the
+ * one with the entity below the agent on screen wins, then the widest with the
+ * beam nearest 45 degrees, with a small bonus for staying near the
  * current eye. Null when none passes: the caller keeps the outside shot.
  */
 export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts): PairFrame | null {
@@ -269,9 +282,10 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
   if (vert.lengthSq() < 1e-6) vert.copy(perpendicular(side));
   vert.normalize();
   // The way off the agent line, turned about it from sideways (0) toward up (+90) or down (-90).
-  // A wheel topic only goes the wheel's far side from the agent: down when the agent is above it.
+  // A wheel topic is seen from the wheel's far side from the agent where it can (below the wheel
+  // when the agent is above it), but a rising beam from the near side beats a falling one.
   const low = sat.y >= 0 ? -1 : 1;
-  const turns = (wheel ? [20, 45, 70].map((a) => a * low) : [-60, -30, 0, 30, 60]).map((a) => THREE.MathUtils.degToRad(a));
+  const turns = [-60, -30, 0, 30, 60].map((a) => THREE.MathUtils.degToRad(a));
   const offsets = [1, -1].flatMap((s) => turns.map((a) => side.clone().multiplyScalar(s * Math.cos(a)).addScaledVector(vert, Math.sin(a))));
   const [lo, hi] = INTERIOR_BEAM_DEG.map((d) => THREE.MathUtils.degToRad(d));
   let best: { key: CameraKeyframe; score: number } | null = null;
@@ -281,16 +295,20 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
         const dir = toSat.clone().negate().multiplyScalar(Math.cos(tilt)).addScaledVector(off, Math.sin(tilt)).normalize();
         const eye = entity.clone().addScaledVector(dir, d);
         if (!clearEye(eye)) continue;
-        // Wheel shots stay on their side of the wheel plane.
-        if (wheel && Math.sign(eye.y) !== low) continue;
+        // A wheel topic is seen from above or below the wheel, never from level with it beyond the rim.
+        if (wheel && Math.abs(eye.y) < 4) continue;
         const toE = entity.clone().sub(eye).normalize();
         const toS = sat.clone().sub(eye).normalize();
         const target = eye.clone().addScaledVector(toE.add(toS).normalize(), d);
         const e = frameXY(eye, target, entity, o);
         const s = frameXY(eye, target, sat, o);
         if (!e || !s) continue;
-        // Both in the free rectangle; the entity kept off the top edge, with room for its label above it.
-        if (Math.abs(e.x) > m || Math.abs(e.y) > m * 0.85 || Math.abs(s.x) > m || Math.abs(s.y) > m) continue;
+        // Both in the free rectangle, and the entity's label above its anchor too (by default 15% of the height).
+        if (Math.abs(e.x) > m || Math.abs(e.y) > m || Math.abs(s.x) > m || Math.abs(s.y) > m) continue;
+        const a = o.label?.at ? frameXY(eye, target, o.label.at, o) : e;
+        const lw = o.label?.w ?? 0;
+        const lh = o.label?.h ?? m * 0.15;
+        if (!a || Math.abs(a.x) + lw > m || a.y + lh > m || a.y < -m) continue;
         // Angle and separation as on screen: each delta scaled by its half-dimension of the free
         // rectangle (tanH, tanV are proportional to them), separation over its real diagonal.
         const dx = (s.x - e.x) * o.tanH;
@@ -298,9 +316,12 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
         const sep = Math.hypot(dx, dy) / (2 * Math.hypot(o.tanH, o.tanV));
         const angle = Math.atan2(Math.abs(dy), Math.abs(dx));
         if (sep < INTERIOR_MIN_SEPARATION || angle < lo || angle > hi) continue;
-        // Wide separation and a beam near 45 degrees on screen; nearness to the current eye only nudges.
+        // Wide separation and a beam near 45 degrees on screen; above all the entity low and the
+        // agent high, so the beam leads up and away. Nearness to the current eye only nudges.
         const near = o.eye ? -eye.distanceTo(o.eye) / (DOME_R * 20) : 0;
-        const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + near;
+        const rising = e.y < s.y ? INTERIOR_RISING_BONUS : 0;
+        const farSide = wheel && Math.sign(eye.y) === low ? INTERIOR_FAR_SIDE_BONUS : 0;
+        const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + rising + farSide + near;
         if (!best || score > best.score) best = { key: key(eye, target), score };
       }
   return best && { key: best.key, full: true };

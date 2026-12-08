@@ -276,15 +276,69 @@ describe('agent fetching an entity, framed from inside (#135)', () => {
         expect(Math.hypot(s.x - e.x, s.y - e.y) / Math.hypot(fw, fh)).toBeGreaterThanOrEqual(INTERIOR_MIN_SEPARATION - 1e-6);
         const deg = THREE.MathUtils.radToDeg(Math.atan2(Math.abs(s.y - e.y), Math.abs(s.x - e.x)));
         expect(deg).toBeGreaterThanOrEqual(INTERIOR_BEAM_DEG[0] - 1e-6);
-        expect(deg).toBeLessThanOrEqual(INTERIOR_BEAM_DEG[1] + 1e-6);
-      });
+        expect(deg).toBeLessThanOrEqual(INTERIOR_BEAM_DEG[1] + 1e-6);      });
 
-  it('sees a wheel topic from below the wheel, or from above when the agent is below it', () => {
+  it('lets the beam rise from the entity to the agent wherever a candidate allows it', () => {
+    // A preference, not a rule: a low agent seen in a squat free rectangle may only fit falling.
+    const all = [...wheelCases, ...shellCases];
+    for (const [name, sc] of Object.entries(SCREENS)) {
+      const rising = all.filter((c) => {
+        const k = frameAgentInterior(c.sat, c.entity, optsFor(sc))!.key;
+        return pixel(k, sc, c.entity).y > pixel(k, sc, c.sat).y; // pixel y grows downward
+      }).length;
+      expect(rising, name).toBeGreaterThanOrEqual(all.length - 1);
+    }
+  });
+
+  it('sees a wheel topic from the far side of the wheel, unless only the near side gives a rising beam', () => {
     const o = tans(ASPECTS.desktop);
-    for (const c of wheelCases) {
-      const eye = eyeOf(frameAgentInterior(c.sat, c.entity, o)!.key);
-      expect(Math.sign(eye.y)).toBe(c.sat.y >= 0 ? -1 : 1);
-      expect(Math.abs(eye.y)).toBeGreaterThanOrEqual(4);
+    const side = (c: (typeof wheelCases)[number]) => Math.sign(eyeOf(frameAgentInterior(c.sat, c.entity, o)!.key).y);
+    // Agent high above: below the wheel, looking up past the topic.
+    expect(side(wheelCases[0])).toBe(-1);
+    // Agent low: from below, it would sit under the topic on screen, so above the wheel.
+    expect(side(wheelCases[1])).toBe(1);
+    for (const c of wheelCases) expect(Math.abs(eyeOf(frameAgentInterior(c.sat, c.entity, o)!.key).y)).toBeGreaterThanOrEqual(4);
+  });
+
+  it('demo Architecture fetch (?live=demo-shots): below the wheel, beam rising, on the desktop HUD', () => {
+    // Positions and free rectangle read from the running app (scene.live.pathOf, frameTans).
+    const sat = v(63.9, 57.1, -36.2);
+    const entity = v(2.1, 0, 27.3);
+    const sc = SCREENS['desktop with HUD'];
+    const shot = frameAgentInterior(sat, entity, optsFor(sc));
+    expect(shot).not.toBeNull();
+    const eye = eyeOf(shot!.key);
+    expect(eye.y).toBeLessThanOrEqual(-4);
+    expect(pixel(shot!.key, sc, entity).y).toBeGreaterThan(pixel(shot!.key, sc, sat).y);
+  });
+
+  it("keeps the entity's label inside the free rectangle", () => {
+    const label = { w: 0.45, h: 0.2 };
+    // Anchored at the subject here; GraphScene passes the real anchor (a wheel topic's tick top).
+    for (const [name, sc] of Object.entries(SCREENS))
+      for (const c of [...wheelCases, ...shellCases]) {
+        const o = optsFor(sc);
+        const shot = frameAgentInterior(c.sat, c.entity, { ...o, label });
+        if (!shot) continue; // a wide label may leave no shot: the outside one stays
+        const e = pixel(shot.key, sc, c.entity);
+        const fw = sc.w - sc.left - sc.right;
+        const fh = sc.h - sc.top - sc.bottom;
+        const cx = sc.left + fw / 2;
+        // Half the label's width beside the anchor, its height above it, within the 15% margin.
+        expect(Math.abs(e.x - cx) + label.w * (fw / 2), `${c.name} on ${name}`).toBeLessThanOrEqual((fw / 2) * 0.86);
+        expect(e.y - label.h * (fh / 2), `${c.name} on ${name}`).toBeGreaterThanOrEqual(sc.top + (fh / 2) * 0.14);
+      }
+  });
+
+  it('frames the label at its own anchor, above a tall wheel tick', () => {
+    const { sat, entity } = wheelCases[0];
+    const at = entity.clone().add(v(0, 9, 0));
+    const label = { w: 0.3, h: 0.14, at };
+    for (const [name, sc] of Object.entries(SCREENS)) {
+      const shot = frameAgentInterior(sat, entity, { ...optsFor(sc), label });
+      if (!shot) continue;
+      const fh = sc.h - sc.top - sc.bottom;
+      expect(pixel(shot.key, sc, at).y - label.h * (fh / 2), name).toBeGreaterThanOrEqual(sc.top + (fh / 2) * 0.14);
     }
   });
 
