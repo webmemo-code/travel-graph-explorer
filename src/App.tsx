@@ -681,7 +681,7 @@ function Viewer({ graph }: { graph: Graph }) {
                 {live && (
                   <p>
                     A page view is a distinct country, city and page title in GA4 Realtime over the last 30 minutes, not a person.
-                    Only visitors who accepted analytics count: someone arriving from an AI app often shows from their second page on.
+                    Only views recorded while analytics is allowed count: a page opened before the visitor accepts analytics may be missing.
                     Under the count, page views split into articles and other pages: the homepage, archives, or titles the feed could
                     not match to an article. Now reading lists the article views, one row per place and article, five at a time.
                   </p>

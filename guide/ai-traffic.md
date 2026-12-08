@@ -17,10 +17,11 @@ AI crawlers are grouped by what they fetch for:
 Human visitors, including those arriving from an AI answer, are counted
 separately as readers. Tapping a source link in an AI answer is a human visit,
 not a user-tier fetch: the user tier is the assistant reading the page while
-it writes the answer. A click from an AI answer carries
-`utm_source=chatgpt.com` (or similar) and, from the mobile apps, usually no
-referrer. The apps open links in their own in-app browser, which keeps its own
-cookies, so a consent given there counts for later clicks from the same app.
+it writes the answer. Some assistants tag their links with a
+source, such as `utm_source=chatgpt.com`; others may send only a referrer, or
+neither. An app that opens links in its own in-app browser may keep that
+browser's cookies separately, so a consent given there can carry over to later
+clicks from the same app.
 
 ## What each source sees
 
