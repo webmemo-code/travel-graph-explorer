@@ -114,7 +114,8 @@ function Viewer({ graph }: { graph: Graph }) {
   const [credits, setCredits] = useState<Record<string, Credit>>({});
   const [closeups, setCloseups] = useState<Set<string>>(new Set());
   const [showCredits, setShowCredits] = useState(false);
-  // ?live turns the layer on at load; ?live=demo feeds it made-up traffic (previews, recordings).
+  // ?live turns the layer on at load; ?live=demo feeds it made-up traffic (previews, recordings);
+  // ?live=demo-shots is the same traffic every load, with fixed agent fetches for camera captures (#135).
   const liveParam = new URLSearchParams(location.search).get('live');
   const [live, setLive] = useState(liveParam !== null);
   const [liveState, setLiveState] = useState<LiveBySite | null>(null);
@@ -167,9 +168,10 @@ function Viewer({ graph }: { graph: Graph }) {
     let stop = false;
     const load = async () => {
       let data: LiveBySite;
-      if (liveParam === 'demo' || liveParam === 'demo-swiss') {
+      if (liveParam === 'demo' || liveParam === 'demo-swiss' || liveParam === 'demo-shots') {
         await citiesReady();
-        data = demoLive(graph, Date.now(), liveParam === 'demo-swiss');
+        const shots = liveParam === 'demo-shots';
+        data = demoLive(graph, shots ? 135 : Date.now(), liveParam === 'demo-swiss', shots);
       } else {
         data = await fetchLive();
       }

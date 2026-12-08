@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT_ROWS, KNOWN_BOTS, agentTargets, botIcon, brandColor, fetchResolver, listedFetches, type LiveBot, type LiveBySite } from './live';
+import { readFileSync } from 'node:fs';
+import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentTargets, demoLive, botIcon, brandColor, fetchResolver, listedFetches, type LiveBot, type LiveBySite } from './live';
 
 describe('listedFetches (#83)', () => {
   const bot = (entity: string, seconds_ago: number, route = 'ontology'): LiveBot =>
@@ -91,5 +92,26 @@ describe('brandColor (#83)', () => {
   it('shares one colour per operator and has none for an unknown crawler', () => {
     expect(brandColor('gptbot')).toBe(brandColor('chatgpt-user'));
     expect(brandColor('somebot')).toBeNull();
+  });
+});
+
+describe('demoLive shots (#135)', () => {
+  const graph = JSON.parse(readFileSync('public/graph.json', 'utf8'));
+  const run = () => demoLive(graph, 135, false, true);
+
+  it('names entities that exist in the snapshot', () => {
+    const keys = new Set(graph.nodes.map((n: { key: string }) => n.key));
+    for (const s of DEMO_SHOTS) expect(keys.has(s.entity), s.entity).toBe(true);
+  });
+
+  it('serves the fixed agent fetches, newest first, and the same traffic on every call', () => {
+    const a = run();
+    expect(a.travelmemo!.bots.map((b) => b.entity)).toEqual(DEMO_SHOTS.map((s) => s.entity));
+    expect(a.reisememo!.bots).toEqual([]);
+    const ages = a.travelmemo!.bots.map((b) => b.seconds_ago);
+    expect([...ages].sort((x, y) => x - y)).toEqual(ages);
+    const b = run();
+    expect(b.travelmemo!.readers).toEqual(a.travelmemo!.readers);
+    expect(b.reisememo!.readers).toEqual(a.reisememo!.readers);
   });
 });
