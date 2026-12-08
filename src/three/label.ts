@@ -127,6 +127,19 @@ export class Labels {
     if (item) item.pos = pos;
   }
 
+  /** A label's anchor and its box in pixels at full emphasis, as update() sizes it; null when there is none. */
+  box(key: string): { at: Vec3; w: number; h: number } | null {
+    const it = this.items.get(key);
+    if (!it) return null;
+    const h = it.px * 1.6 * SCALE[it.tier];
+    return { at: { ...it.pos }, w: h * it.sprite.userData.aspect, h: h + 6 };
+  }
+
+  /** Whether a label was placed on screen by the last update. */
+  shown(key: string): boolean {
+    return !!this.items.get(key)?.sprite.visible;
+  }
+
   keys(): string[] {
     return [...this.items.keys()];
   }

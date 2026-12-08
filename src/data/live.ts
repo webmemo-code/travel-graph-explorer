@@ -246,12 +246,15 @@ const SWISS_DEMO: [string, string][] = [['CH', 'Zurich'], ['CH', 'Bern'], ['CH',
 /**
  * The fixed agent fetches of ?live=demo-shots (#135), one per camera case, newest
  * first so live follow takes the topic: a topic on the wheel, an interior entity
- * away from it, and a country that starts on the far side of the globe from home.
+ * away from it, a country that starts on the far side of the globe from home,
+ * and an entity whose interior shot falls back on a phone.
  */
 export const DEMO_SHOTS: { bot: string; entity: string; country: string }[] = [
   { bot: 'claudebot', entity: 'topics/architecture', country: 'US' },
   { bot: 'gptbot', entity: 'organizations/aman', country: 'US' },
   { bot: 'perplexitybot', entity: 'places/new-zealand', country: 'US' },
+  // No interior shot fits on a phone, so it falls back outside there (#135); on desktop it goes inside.
+  { bot: 'oai-searchbot', entity: 'organizations/wilderness-safaris', country: 'US' },
 ];
 
 /**
