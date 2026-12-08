@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DOME_R } from '../data/globe';
 import { readerArc } from './arc';
-import { INTERIOR_BEAM_DEG, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
+import { INTERIOR_BEAM_DEG, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
 
 const FOV = 55;
 const ASPECTS = { desktop: 16 / 10, phone: 9 / 19.5 };
@@ -342,6 +342,19 @@ describe('agent fetching an entity, framed from inside (#135)', () => {
     }
   });
 
+  it('keeps entity and agent above a pop-up floor, or gives up', () => {
+    const floor = -0.3; // a panel over the bottom 35% of the free rectangle
+    for (const [name, sc] of Object.entries(SCREENS))
+      for (const c of [...wheelCases, ...shellCases]) {
+        const shot = frameAgentInterior(c.sat, c.entity, { ...optsFor(sc), floor });
+        if (!shot) continue;
+        const fh = sc.h - sc.top - sc.bottom;
+        const floorPx = sc.top + ((1 - floor) / 2) * fh;
+        expect(pixel(shot.key, sc, c.entity).y, `${c.name} on ${name}`).toBeLessThanOrEqual(floorPx + 1e-6);
+        expect(pixel(shot.key, sc, c.sat).y, `${c.name} on ${name}`).toBeLessThanOrEqual(floorPx + 1e-6);
+      }
+  });
+
   it('keeps out of the hub', () => {
     for (const c of [...wheelCases, ...shellCases]) {
       const eye = eyeOf(frameAgentInterior(c.sat, c.entity, tans(ASPECTS.desktop))!.key);
@@ -365,5 +378,20 @@ describe('agent fetching an entity, framed from inside (#135)', () => {
   it('gives up when no candidate fits the free rectangle, so the outside shot stays', () => {
     const { sat, entity } = shellCases[0];
     expect(frameAgentInterior(sat, entity, { tanH: 0.05, tanV: 0.05 })).toBeNull();
+  });
+});
+
+describe('a place fetch: outside reveal, then the dive (#135)', () => {
+  it('reveals outside first, for a click or a follow from outside', () => {
+    expect(placePlan({ reduced: false, eyeInside: false, owner: 'follow' })).toBe('reveal');
+    expect(placePlan({ reduced: false, eyeInside: false, owner: 'select' })).toBe('reveal');
+    // A click from inside still goes out for the flash: the viewer asked for this fetch.
+    expect(placePlan({ reduced: false, eyeInside: true, owner: 'select' })).toBe('reveal');
+  });
+  it('lets live follow skip the trip back out when the camera is already inside', () => {
+    expect(placePlan({ reduced: false, eyeInside: true, owner: 'follow' })).toBe('straight');
+  });
+  it('cuts once under reduced motion', () => {
+    for (const eyeInside of [false, true]) for (const owner of ['follow', 'select'] as const) expect(placePlan({ reduced: true, eyeInside, owner })).toBe('cut');
   });
 });

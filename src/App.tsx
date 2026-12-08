@@ -519,6 +519,9 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [live, liveState, stats, mode]);
   const split = mode === 'both' && stats.total > 0 ? shareOf(stats.readers.travelmemo, stats.total) : null;
 
+  // The Lens pops up over the globe's lower part without changing the HUD insets: interior shots keep clear of it (#135).
+  const setLensCover = useCallback((top: number | null) => sceneRef.current?.setCover(top), []);
+
   // Tell the camera how much of the viewport the HUD covers, and publish the bar/strip sizes to CSS.
   const appRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLElement>(null);
@@ -856,6 +859,7 @@ function Viewer({ graph }: { graph: Graph }) {
           titleOf={titleOf}
           closeups={closeups}
           anchor={() => sceneRef.current?.screenPoint(node.key) ?? null}
+          onCover={setLensCover}
         />
       )}
 
