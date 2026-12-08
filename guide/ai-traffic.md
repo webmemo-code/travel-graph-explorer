@@ -15,7 +15,13 @@ AI crawlers are grouped by what they fetch for:
 | **User**: fetches a page live because a person asked | ChatGPT-User, Claude-User, Perplexity-User | When the person clicks |
 
 Human visitors, including those arriving from an AI answer, are counted
-separately as readers.
+separately as readers. Tapping a source link in an AI answer is a human visit,
+not a user-tier fetch: the user tier is the assistant reading the page while
+it writes the answer. Some assistants tag their links with a
+source, such as `utm_source=chatgpt.com`; others may send only a referrer, or
+neither. An app that opens links in its own in-app browser may keep that
+browser's cookies separately, so a consent given there can carry over to later
+clicks from the same app.
 
 ## What each source sees
 
@@ -24,7 +30,7 @@ separately as readers.
 | **Edge logs** (Cloudflare, Travelmemo) | Every request, cached or not, with the country it came from | Nothing on Reisememo, which is not behind Cloudflare |
 | **Server logs** (Apache and nginx, Reisememo) | Every request that reaches the server | Requests answered by a cache in front of it |
 | **Plugin counters** | Fetches of the virtual outputs (llms.txt, EntityMap, OKF) | Article pages, because the page cache serves those without running PHP |
-| **GA4** | Human readers, their city and the article they read | Crawlers, which do not run its script |
+| **GA4** | Human readers who accepted analytics, their city and the article they read | Crawlers, which do not run its script, and readers who declined or have not answered the consent banner |
 
 The travel blogs' crawler counts come from the edge and server logs, loaded
 nightly into BigQuery, so they count article pages as well. On a day that both

@@ -13,7 +13,7 @@ function SplitBar({ split }: { split: [number, number] }) {
 }
 
 /** What one page view is (#119): a tooltip for the mouse, an sr-only copy for screen readers. */
-const PAGE_VIEW_DEF = 'One page view is a distinct country, city and page title in GA4 Realtime over the last 30 minutes, not a person.';
+const PAGE_VIEW_DEF = 'One page view is a distinct country, city and page title in GA4 Realtime over the last 30 minutes, not a person. Only views recorded while analytics is allowed count: a page opened before the visitor accepts analytics may be missing.';
 
 /** Big count of page views, what they were on, their history and the blog split (null hides the split). */
 export function ReadersPanel({ total, articles, other, split, history }: { total: number; articles: number; other: number; split: [number, number] | null; history: number[] }) {
