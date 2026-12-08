@@ -218,8 +218,8 @@ export function frameAgent(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOp
 const INTERIOR_TILTS = [30, 45, 60].map((d) => THREE.MathUtils.degToRad(d));
 const INTERIOR_DISTS = [14, 20, 28];
 /** Starting values (#135): tune against rendered captures, not these numbers alone. */
-export const INTERIOR_MIN_SEPARATION = 0.35; // share of the frame diagonal between entity and agent
-export const INTERIOR_BEAM_DEG: [number, number] = [25, 65]; // the beam on screen, off horizontal
+export const INTERIOR_MIN_SEPARATION = 0.35; // share of the free rectangle's diagonal, in pixels, between entity and agent
+export const INTERIOR_BEAM_DEG: [number, number] = [25, 65]; // the beam off horizontal, in screen pixels
 
 /** Where `p` lands in a frame from `eye` toward `target`: -1..1 across the free rectangle; null when behind. */
 function frameXY(eye: THREE.Vector3, target: THREE.Vector3, p: THREE.Vector3, o: FrameOpts): { x: number; y: number } | null {
@@ -254,7 +254,7 @@ function clearEye(eye: THREE.Vector3): boolean {
  * side by side. A wheel topic is seen from below the wheel (above it when the
  * satellite is below the wheel plane). Of the candidates that keep both in the
  * free rectangle, far enough apart and with the beam diagonal on screen, the
- * widest and most diagonal wins, with a small bonus for staying near the
+ * widest, with the beam nearest 45 degrees on screen, wins, with a small bonus for staying near the
  * current eye. Null when none passes: the caller keeps the outside shot.
  */
 export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts): PairFrame | null {
@@ -291,10 +291,14 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
         if (!e || !s) continue;
         // Both in the free rectangle; the entity kept off the top edge, with room for its label above it.
         if (Math.abs(e.x) > m || Math.abs(e.y) > m * 0.85 || Math.abs(s.x) > m || Math.abs(s.y) > m) continue;
-        const sep = Math.hypot(s.x - e.x, s.y - e.y) / (2 * Math.SQRT2);
-        const angle = Math.atan2(Math.abs(s.y - e.y), Math.abs(s.x - e.x));
+        // Angle and separation as on screen: each delta scaled by its half-dimension of the free
+        // rectangle (tanH, tanV are proportional to them), separation over its real diagonal.
+        const dx = (s.x - e.x) * o.tanH;
+        const dy = (s.y - e.y) * o.tanV;
+        const sep = Math.hypot(dx, dy) / (2 * Math.hypot(o.tanH, o.tanV));
+        const angle = Math.atan2(Math.abs(dy), Math.abs(dx));
         if (sep < INTERIOR_MIN_SEPARATION || angle < lo || angle > hi) continue;
-        // Wide separation and a beam near the frame's diagonal; nearness to the current eye only nudges.
+        // Wide separation and a beam near 45 degrees on screen; nearness to the current eye only nudges.
         const near = o.eye ? -eye.distanceTo(o.eye) / (DOME_R * 20) : 0;
         const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + near;
         if (!best || score > best.score) best = { key: key(eye, target), score };

@@ -217,12 +217,29 @@ describe('agent fetching an entity, framed from outside', () => {
 describe('agent fetching an entity, framed from inside (#135)', () => {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const eyeOf = (k: CameraKeyframe) => v(k.position.x, k.position.y, k.position.z);
-  const ndc = (k: CameraKeyframe, aspect: number, p: THREE.Vector3) => {
-    const cam = new THREE.PerspectiveCamera(FOV, aspect, 0.1, 2000);
+  // Viewports as the app sets them up: HUD insets in pixels, the projection
+  // centred on the free rectangle (GraphScene.applyProjection), tans from
+  // its size (GraphScene.frameTans).
+  type Screen = { w: number; h: number; top: number; right: number; bottom: number; left: number };
+  const SCREENS: Record<string, Screen> = {
+    desktop: { w: 1600, h: 1000, top: 0, right: 0, bottom: 0, left: 0 },
+    'desktop with HUD': { w: 1600, h: 1000, top: 70, right: 380, bottom: 80, left: 340 },
+    phone: { w: 390, h: 844, top: 0, right: 0, bottom: 0, left: 0 },
+    'phone with HUD': { w: 390, h: 844, top: 140, right: 0, bottom: 300, left: 0 },
+  };
+  const optsFor = (sc: Screen) => {
+    const t = Math.tan(THREE.MathUtils.degToRad(FOV) / 2);
+    return { tanV: (t * (sc.h - sc.top - sc.bottom)) / sc.h, tanH: (t * (sc.w - sc.left - sc.right)) / sc.h };
+  };
+  /** Pixel position of `p` in the shot `k` on screen `sc`. */
+  const pixel = (k: CameraKeyframe, sc: Screen, p: THREE.Vector3) => {
+    const cam = new THREE.PerspectiveCamera(FOV, sc.w / sc.h, 0.1, 2000);
+    cam.setViewOffset(sc.w, sc.h, (sc.right - sc.left) / 2, (sc.bottom - sc.top) / 2, sc.w, sc.h);
     cam.position.copy(eyeOf(k));
     cam.lookAt(k.target.x, k.target.y, k.target.z);
     cam.updateMatrixWorld();
-    return p.clone().project(cam);
+    const n = p.clone().project(cam);
+    return { x: ((n.x + 1) / 2) * sc.w, y: ((1 - n.y) / 2) * sc.h, z: n.z };
   };
   // Satellites sit 1.3-1.65 dome radii out; entities on the wheel or in the shells.
   const wheelCases = [
@@ -236,24 +253,27 @@ describe('agent fetching an entity, framed from inside (#135)', () => {
     { name: 'place under the skin', sat: v(60, 70, -10), entity: v(22, 30, -30) },
   ];
 
-  for (const [aspectName, aspect] of Object.entries(ASPECTS))
+  for (const [screenName, sc] of Object.entries(SCREENS))
     for (const c of [...wheelCases, ...shellCases])
-      it(`${c.name} on ${aspectName}: entity and agent in frame, apart, on a diagonal`, () => {
-        const shot = frameAgentInterior(c.sat, c.entity, tans(aspect));
+      it(`${c.name} on ${screenName}: in the free rectangle, apart and on a diagonal, in pixels`, () => {
+        const shot = frameAgentInterior(c.sat, c.entity, optsFor(sc));
         expect(shot).not.toBeNull();
         const k = shot!.key;
         const eye = eyeOf(k);
         expect(eye.length()).toBeLessThan(DOME_R * 0.85 + 1e-6);
         // The entity is the foreground subject: nearer the eye than the agent.
         expect(eye.distanceTo(c.entity)).toBeLessThan(eye.distanceTo(c.sat));
-        const e = ndc(k, aspect, c.entity);
-        const s = ndc(k, aspect, c.sat);
+        const e = pixel(k, sc, c.entity);
+        const s = pixel(k, sc, c.sat);
+        const fw = sc.w - sc.left - sc.right;
+        const fh = sc.h - sc.top - sc.bottom;
+        const [cx, cy] = [sc.left + fw / 2, sc.top + fh / 2];
         for (const p of [e, s]) {
-          expect(Math.abs(p.x)).toBeLessThanOrEqual(0.86);
-          expect(Math.abs(p.y)).toBeLessThanOrEqual(0.86);
           expect(p.z).toBeLessThan(1);
+          expect(Math.abs(p.x - cx)).toBeLessThanOrEqual((fw / 2) * 0.86);
+          expect(Math.abs(p.y - cy)).toBeLessThanOrEqual((fh / 2) * 0.86);
         }
-        expect(Math.hypot(s.x - e.x, s.y - e.y) / (2 * Math.SQRT2)).toBeGreaterThanOrEqual(INTERIOR_MIN_SEPARATION - 1e-6);
+        expect(Math.hypot(s.x - e.x, s.y - e.y) / Math.hypot(fw, fh)).toBeGreaterThanOrEqual(INTERIOR_MIN_SEPARATION - 1e-6);
         const deg = THREE.MathUtils.radToDeg(Math.atan2(Math.abs(s.y - e.y), Math.abs(s.x - e.x)));
         expect(deg).toBeGreaterThanOrEqual(INTERIOR_BEAM_DEG[0] - 1e-6);
         expect(deg).toBeLessThanOrEqual(INTERIOR_BEAM_DEG[1] + 1e-6);
