@@ -244,11 +244,24 @@ export async function fetchLive(): Promise<LiveBySite> {
 const SWISS_DEMO: [string, string][] = [['CH', 'Zurich'], ['CH', 'Bern'], ['CH', 'Basel'], ['CH', 'Lucerne'], ['CH', 'Geneva'], ['CH', 'Lausanne'], ['CH', 'St. Gallen'], ['CH', 'Zurich'], ['CH', '']];
 
 /**
+ * The fixed agent fetches of ?live=demo-shots (#135), one per camera case, newest
+ * first so live follow takes the topic: a topic on the wheel, an interior entity
+ * away from it, and a country that starts on the far side of the globe from home.
+ */
+export const DEMO_SHOTS: { bot: string; entity: string; country: string }[] = [
+  { bot: 'claudebot', entity: 'topics/architecture', country: 'US' },
+  { bot: 'gptbot', entity: 'organizations/aman', country: 'US' },
+  { bot: 'perplexitybot', entity: 'places/new-zealand', country: 'US' },
+];
+
+/**
  * Made-up but plausible traffic for previews and recordings (?live=demo):
  * readers mostly from the DACH region on reisememo, more spread on travelmemo.
  * `swissOnly` (?live=demo-swiss) keeps every reader in Switzerland, so the Swiss lens is offered (#130).
+ * `shots` (?live=demo-shots) swaps the random agents for DEMO_SHOTS; pass a fixed seed with it
+ * so every poll and every capture sees the same traffic.
  */
-export function demoLive(graph: Graph, seed = Date.now(), swissOnly = false): LiveBySite {
+export function demoLive(graph: Graph, seed = Date.now(), swissOnly = false, shots = false): LiveBySite {
   let s = seed % 2147483647 || 1;
   const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
   const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
@@ -268,15 +281,19 @@ export function demoLive(graph: Graph, seed = Date.now(), swissOnly = false): Li
         const [country, city] = pick(swissOnly ? SWISS_DEMO : countries[site]);
         return { country, city, post: rnd() < 0.9 ? pick(posts).id : null };
       }),
-      bots: Array.from({ length: 4 }, () => {
-        const bot = pick(Object.keys(TIERS));
-        const entity = rnd() < 0.3;
-        // Crawlers mostly run in US cloud regions, some in Europe and Asia.
-        const country = pick(['US', 'US', 'US', 'IE', 'DE', 'SG', 'NL']);
-        return entity
-          ? { bot, route: 'ontology', kind: 'entity' as const, entity: pick(entities), seconds_ago: Math.floor(rnd() * 1800), country }
-          : { bot, route: 'okf', kind: 'post' as const, post: pick(posts).id, seconds_ago: Math.floor(rnd() * 1800), country };
-      }),
+      bots: shots
+        ? site === 'travelmemo'
+          ? DEMO_SHOTS.filter((b) => graph.nodes.some((n) => n.key === b.entity)).map((b, i) => ({ ...b, route: 'ontology', kind: 'entity' as const, seconds_ago: 60 + i * 120 }))
+          : []
+        : Array.from({ length: 4 }, () => {
+            const bot = pick(Object.keys(TIERS));
+            const entity = rnd() < 0.3;
+            // Crawlers mostly run in US cloud regions, some in Europe and Asia.
+            const country = pick(['US', 'US', 'US', 'IE', 'DE', 'SG', 'NL']);
+            return entity
+              ? { bot, route: 'ontology', kind: 'entity' as const, entity: pick(entities), seconds_ago: Math.floor(rnd() * 1800), country }
+              : { bot, route: 'okf', kind: 'post' as const, post: pick(posts).id, seconds_ago: Math.floor(rnd() * 1800), country };
+          })
     };
   }
   return out;
