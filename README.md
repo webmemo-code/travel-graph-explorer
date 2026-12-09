@@ -115,7 +115,7 @@ and article, five at a time.
   entity and its label in front, the beam rising diagonally to the agent's
   satellite behind. A place is first shown from outside while its border
   flashes, then after a one-second pause the camera dives inside. Where no
-  inside shot fits (on narrow phones, some entities), the camera stays
+  inside shot fits (some places on a phone), the camera stays
   outside and frames the agent over its shoulder, the agent in front and the
   spot above its target behind. When the agent's marker sits below the
   target's horizon (it hovers over its company's headquarters), a stand-in
