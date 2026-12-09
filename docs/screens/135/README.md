@@ -1,7 +1,7 @@
 # Camera captures for #135
 
 `before-*` is the camera before #135 (captured on PR #137). `after-*` is the camera
-with the interior shot wired in (PR 3a). Both use the recipe below, so each pair
+with the interior shot wired in (PR 3a) and the place sequence (PR 3b). Both use the recipe below, so each pair
 can be compared one to one. Rows that only exist in the `after` set are marked
 *after only*.
 
@@ -36,7 +36,8 @@ Waits are measured from the click (or from the load, for the follow captures).
 2. Turn **Follow** off, press **Reset view**, wait 2.5 s → `*-desktop-0-home`
 3. Click the agent row **ClaudeBot → Architecture**, wait 3 s → `*-desktop-1-topic`
 4. Click **GPTBot → Aman**, wait 3 s → `*-desktop-2-interior`
-5. Click **PerplexityBot → New Zealand**, wait 3.5 s → `*-desktop-3-place`
+5. Click **PerplexityBot → New Zealand**, wait 3.5 s → `before-desktop-3-place`. In the `after` set, wait 6 s
+   instead: the whole sequence (outside flight 1.9 s, pause 1 s, dive 2 s) → `after-desktop-3-place`
 6. Click **OAI-SearchBot → Wilderness**, wait 3 s → `after-desktop-4-fallback` (*after only*; inside on desktop)
 
 **Narrow.** Rows are on the **AI agents** card, second in the swipe row. A
@@ -46,11 +47,16 @@ the first.
 1. Load the URL with Follow left on. Wait 6 s for live follow to fly to Architecture → `*-narrow-1-topic-follow`
 2. Turn **Follow** off, press **Reset view**, wait 2.5 s → `*-narrow-0-home`
 3. From home, click **OAI-SearchBot → Wilderness**, wait 3 s → `after-narrow-4-fallback` (*after only*)
-4. Reload, turn Follow off, press Reset view, wait 2.5 s, click **PerplexityBot → New Zealand**, wait 3.5 s → `*-narrow-3-place-from-home`
+4. Reload, turn Follow off, press Reset view, wait 2.5 s, click **PerplexityBot → New Zealand**, wait 3.5 s
+   (`after`: 6 s) → `*-narrow-3-place-from-home`
 5. Reload the same way, click **GPTBot → Aman**, wait 3 s → `after-narrow-2-interior-from-home` (*after only*)
 
 Clicking a row selects the entity, so the detail panel opens. Live follow does
 not open it.
+
+**Place sequence** (*after only*). Start from home as in desktop step 5, or narrow
+step 4. Frames are taken 0.3 s, 2.1 s, 3.4 s and 6 s after the click, and combined
+into one sheet → `after-desktop-3-place-sequence`, `after-narrow-3-place-sequence`.
 
 ## What the after set shows
 
@@ -58,15 +64,13 @@ not open it.
 |---|---|---|
 | Architecture (wheel topic) | inside, below the wheel | outside: the label on top of the tick does not fit |
 | Aman | inside | inside |
-| New Zealand (place) | outside, unchanged (the place sequence is PR 3b) | outside, unchanged |
+| New Zealand (place) | border flash outside, then the dive inside, above the Lens panel | border flash outside; no interior shot fits, so it stays outside |
 | Wilderness Safaris | inside | outside (fallback) |
 
 ## Known gaps
 
-- The New Zealand captures are stills taken after the country border's 2 s flash
-  has faded. PR 3b records the whole sequence (the flash from outside, then the
-  move inside) on desktop and at narrow width.
-- Automatic follow is only exercised for Architecture. If PR 3b needs follow to
-  fly to New Zealand, the demo must add that row after the first poll.
-- On phones the interior shot fits less often (Architecture falls back). Tuning
-  for narrow screens is left for its own PR.
+- Automatic follow is only exercised for Architecture. The place sequence is
+  captured from a click. Follow runs the same code, except that it skips the
+  trip back out when the camera is already inside (a unit test covers that rule).
+- On phones the interior shot fits less often (Architecture and New Zealand fall
+  back). Tuning for narrow screens is left for its own PR.

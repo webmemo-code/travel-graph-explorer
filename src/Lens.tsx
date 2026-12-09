@@ -14,10 +14,12 @@ interface LensProps {
   titleOf: (post: GraphPost) => string;
   closeups: Set<string>;
   anchor: () => { x: number; y: number } | null;
+  /** The panel's top edge in viewport pixels while it is open, null once it closes: shots keep clear of it (#135). */
+  onCover?: (top: number | null) => void;
 }
 
 /** Magnifier for a selected place: regions inside it, its article photos, and a leader line to the globe. */
-export function Lens({ node, graph, mode, byKey, onPick, titleOf, closeups, anchor }: LensProps) {
+export function Lens({ node, graph, mode, byKey, onPick, titleOf, closeups, anchor, onCover }: LensProps) {
   const tree = useMemo(() => placeTree(graph), [graph]);
   const panel = useRef<HTMLElement>(null);
   const inside = useRef<HTMLDivElement>(null);
@@ -26,6 +28,20 @@ export function Lens({ node, graph, mode, byKey, onPick, titleOf, closeups, anch
   const ring = useRef<SVGCircleElement>(null);
   const anchorRef = useRef(anchor);
   anchorRef.current = anchor;
+
+  // Report the panel's top edge while it is open, and null once it closes.
+  useEffect(() => {
+    const el = panel.current;
+    if (!el || !onCover) return;
+    const report = () => onCover(el.getBoundingClientRect().top);
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    report();
+    return () => {
+      ro.disconnect();
+      onCover(null);
+    };
+  }, [node.key, onCover]);
 
   const posts = useMemo(() => postsFor(graph, mode), [graph, mode]);
   const under = useMemo(() => descendants(tree, node.key), [tree, node.key]);

@@ -14,7 +14,7 @@ import { Labels, type Rect } from './label';
 import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
 import { VisitorLight, type Visitor } from './visitorLight';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, sectorTouchAt, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
-import { beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FlightResult, type PathPolicy } from './camera';
+import { DIVE_MS, DIVE_PAUSE_MS, beamToSkin, frameAgent, frameAgentInterior, placePlan, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FlightResult, type PathPolicy } from './camera';
 import { agentTargets, brandColor, fetchResolver, listedFetches, tierOf, type LiveBySite } from '../data/live';
 import { CUBE_Y, GHOST_SHELL, MINI, buildSystem, miniGlobePositions } from './system';
 import { buildArticleLayer, type ArticleLayer } from './articles';
@@ -190,12 +190,17 @@ export interface SceneCallbacks {
   onSelect: (key: string | null) => void;
 }
 
+/** A live row's rendered curve (LiveLayer.pathOf): origin first, and the entity an agent fetched. */
+type LivePath = { points: THREE.Vector3[]; interior: boolean; entity?: string };
+
 /** A live shot that shows an agent's entity from inside (#135): the row it frames, and when it was set. */
 interface InteriorShot {
   entity: string;
   row: string;
   sat: THREE.Vector3;
   at: number;
+  // The shot itself: a flight to it is cancelled if the row goes away mid-flight (Codex on #141).
+  key?: CameraKeyframe;
 }
 
 export class GraphScene {
@@ -347,6 +352,10 @@ export class GraphScene {
   private proxyShot: { eyeR: number; at: number } | null = null;
   /** The live shot that shows an agent's entity from inside (#135): its label is held on until the viewer moves on. */
   private interiorShot: InteriorShot | null = null;
+  /** Top edge (viewport px) of a pop-up over the globe's lower part, such as the Lens; interior shots stay above it. */
+  private coverTop: number | null = null;
+  /** Bumped by every flight, by Follow off and by a tour: a pending dive (#135) that sees it change gives up. */
+  private shotSeq = 0;
   private lastTick = 0;
   private reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   private graph: Graph;
@@ -1508,7 +1517,7 @@ export class GraphScene {
     // Nothing selected and already home (e.g. on load): no flight, so live follow is not blocked.
     if (!key) return this.atHome && !this.flight ? undefined : this.flyHome(1600, owner);
     const path = pair && this.view === 'graph' && this.live.group.visible ? this.live.pathOf(pair) : null;
-    if (path) return void this.flyTo(this.pairShot(path, pair), 1900, owner).then((r) => this.flashOnLanding(pair!, r));
+    if (path) return void this.flyPair(path, pair!, owner, 1900);
     this.live.setProxy(null);
     this.setInteriorShot(null);
     const shot = this.shotFor(key);
@@ -1547,6 +1556,7 @@ export class GraphScene {
   /** While on, the tour alone moves the camera. Off ends a tour flight and its drift where they are: Close keeps the shot. */
   setTour(on: boolean) {
     this.touring = on;
+    this.shotSeq++;
     if (on) return;
     if (this.flight?.owner === 'tour') this.cancelFlight();
     if (this.drift?.kind === 'tour') this.drift = null;
@@ -1609,30 +1619,93 @@ export class GraphScene {
     const path = this.live.pathOf(row);
     if (!path) return 'none';
     const reduced = this.reduced.matches;
-    void this.flyTo(this.pairShot(path, row), reduced ? 1 : 2400, 'follow').then((r) => {
-      this.flashOnLanding(row, r);
+    void this.flyPair(path, row, 'follow', reduced ? 1 : 2400).then((r) => {
       // Inside, circling would swing the eye into the wheel or the shells: the interior shot holds still.
       if (r === 'done' && !reduced && !this.interiorShot) this.drift = { kind: 'pair' };
     });
     return 'started';
   }
 
+  /**
+   * Fly to a live row's pair as `owner` and flash its target on landing.
+   * Resolves with the last flight's result.
+   *
+   * A place fetch is one cancellable sequence (Codex on #135): the outside
+   * shot, where the country border flashes on landing, a pause while it
+   * registers, then the dive to the interior shot. If no interior shot fits,
+   * it ends outside. Live follow with the camera already inside goes straight
+   * to the interior shot; reduced motion cuts to the final shot. Any flight,
+   * a touch, Follow off, a tour or the row going away before the dive cancels it.
+   */
+  private flyPair(path: LivePath, row: string, owner: CameraOwner, ms: number): Promise<FlightResult> {
+    const flashed = (r: FlightResult) => (this.flashOnLanding(row, r), r);
+    if (!this.isPlace(path)) return this.flyTo(this.pairShot(path, row), ms, owner).then(flashed);
+    const plan = placePlan({ reduced: this.reduced.matches, eyeInside: this.camera.position.length() < DOME_R, owner });
+    // Direct to the interior shot: the outside shot is built only if that fails, since
+    // building it can raise a stand-in satellite the interior shot does not use (Codex on #141).
+    if (plan !== 'reveal') {
+      this.live.setProxy(null);
+      this.proxyShot = null;
+      const inside = this.insideShot(path, row);
+      if (inside) return this.flyTo(inside, plan === 'cut' ? 1 : ms, owner);
+    }
+    const outside = this.pairShot(path, row);
+    if (plan === 'cut') return this.flyTo(outside, 1, owner).then(flashed);
+    const flight = this.flyTo(outside, ms, owner);
+    const seq = this.shotSeq;
+    return flight.then(async (r) => {
+      flashed(r);
+      if (r !== 'done') return r;
+      const landed = performance.now();
+      await new Promise((wait) => setTimeout(wait, DIVE_PAUSE_MS));
+      const stale = seq !== this.shotSeq || this.touchedAt > landed || this.touring || this.view !== 'graph';
+      if (stale || !this.live.group.visible || !this.live.pathOf(row)) return 'cancelled';
+      this.live.setProxy(null);
+      this.proxyShot = null;
+      const inside = this.insideShot(path, row);
+      return inside ? this.flyTo(inside, DIVE_MS, owner) : 'done';
+    });
+  }
+
+  /** Whether a live path ends at a place: shown outside first, where its country flashes (#85, #135). */
+  private isPlace(path: LivePath): boolean {
+    return path.interior && !!path.entity && this.nodes.get(path.entity)?.class === 'places';
+  }
+
+  /**
+   * The interior shot of an agent's entity (#135), with its label held so it
+   * is measured as it will render: tier 0, full text, centred above its
+   * anchor. Null, and no hold, when none fits.
+   */
+  private insideShot(path: LivePath, row: string): CameraKeyframe | null {
+    if (!path.entity) return null;
+    const sat = path.points[0];
+    const entity = path.points[path.points.length - 1];
+    this.setInteriorShot({ entity: path.entity, row, sat: sat.clone(), at: performance.now() });
+    const shot = frameAgentInterior(sat, entity, { ...this.frameTans(), eye: this.camera.position, label: this.labelShare(path.entity), floor: this.coverFloor() });
+    if (!shot) this.setInteriorShot(null);
+    else if (this.interiorShot) this.interiorShot.key = shot.key;
+    return shot?.key ?? null;
+  }
+
   /** Follow switched off: end a follow flight and the drift where they are; other flights carry on. */
   stopFollow() {
+    this.shotSeq++;
     if (this.flight?.owner === 'follow' || this.flight?.owner === 'drift') this.cancelFlight();
     if (this.drift?.kind === 'pair') this.drift = null;
     this.live.setProxy(null);
   }
 
   /**
-   * The shot for a live row. Readers and article fetches frame their whole
-   * curve from outside. An agent fetching a topic or another entity inside the
-   * dome is seen from inside (#135): the entity in front, the beam leading to
-   * the satellite behind it (frameAgentInterior). A place, or an entity no
-   * interior shot fits, keeps the outside shot: over the agent's shoulder onto
-   * the skin, or the beam down to where it enters the skin.
+   * The first shot for a live row. Readers and article fetches frame their
+   * whole curve from outside. An agent fetching a topic or another entity
+   * inside the dome is seen from inside (#135): the entity in front, the beam
+   * leading to the satellite behind it (frameAgentInterior). A place, or an
+   * entity no interior shot fits, gets the outside shot: over the agent's
+   * shoulder onto the skin, or the beam down to where it enters the skin.
+   * A place then dives inside (flyPair).
    */
-  private pairShot(path: { points: THREE.Vector3[]; interior: boolean; entity?: string }, row?: string): CameraKeyframe {
+  private pairShot(path: LivePath, row?: string): CameraKeyframe {
     this.live.setProxy(null);
     this.proxyShot = null;
     this.setInteriorShot(null);
@@ -1640,14 +1713,10 @@ export class GraphScene {
     if (!path.interior) return framePair(path.points, o).key;
     const sat = path.points[0];
     const entity = path.points[path.points.length - 1];
-    // Places stay outside, where their country flashes on the skin (#85); the move inside comes later (#135).
-    const place = !path.entity || this.nodes.get(path.entity)?.class === 'places' || !row;
-    if (!place) {
-      // Hold the label first, so it is measured as it will render: tier 0, full text, centred above its anchor.
-      this.setInteriorShot({ entity: path.entity!, row: row!, sat: sat.clone(), at: performance.now() });
-      const inside = frameAgentInterior(sat, entity, { ...o, label: this.labelShare(path.entity!) });
-      if (inside) return inside.key;
-      this.setInteriorShot(null);
+    // A place is shown outside first, where its country flashes on the skin (#85); flyPair dives in after.
+    if (row && !this.isPlace(path)) {
+      const inside = this.insideShot(path, row);
+      if (inside) return inside;
     }
     // Over its shoulder onto the skin above its target (#82). Topics on the
     // wheel (or anything near the centre) have no place on the skin: frame the beam.
@@ -1679,6 +1748,20 @@ export class GraphScene {
     }
   }
 
+  /** A pop-up over the globe's lower part (the Lens) opened at `top` viewport px, or (null) closed. */
+  setCover(top: number | null) {
+    this.coverTop = top;
+  }
+
+  /** FrameOpts.floor for an open pop-up: its top edge in free-rectangle y, with a little room; undefined when none. */
+  private coverFloor(): number | undefined {
+    if (this.coverTop === null) return undefined;
+    const { top, bottom } = this.insets;
+    const fh = Math.max(this.container.clientHeight - top - bottom, 1);
+    const y = 1 - (2 * (this.coverTop - top)) / fh;
+    return y > -1 ? Math.min(y + 0.05, 0.5) : undefined;
+  }
+
   /** An entity's label for FrameOpts.label: its anchor, and its box as shares of the free rectangle's half-sizes. */
   private labelShare(key: string): { w: number; h: number; at: THREE.Vector3 } | undefined {
     const box = this.labels.box(key);
@@ -1699,13 +1782,15 @@ export class GraphScene {
   /**
    * The held label lets go once the viewer takes the camera, a tour starts,
    * the camera is back outside, or its live row is gone (Live off, a poll
-   * dropped it, the blog filter left it out). The camera stays where it is.
+   * dropped it, the blog filter left it out). The camera stays where it is:
+   * a flight still heading for the shot stops there (Codex on #141).
    */
   private checkInteriorShot() {
     const s = this.interiorShot;
     if (!s) return;
-    const outside = !this.flight && this.camera.position.length() > DOME_R;
     const gone = !this.live.group.visible || !this.live.pathOf(s.row);
+    if (gone && s.key && this.flight?.to === s.key) this.cancelFlight();
+    const outside = !this.flight && this.camera.position.length() > DOME_R;
     if (this.touchedAt > s.at || this.touring || this.view !== 'graph' || outside || gone) this.setInteriorShot(null);
   }
 
@@ -1722,9 +1807,10 @@ export class GraphScene {
     const n = s.sat.clone().project(this.camera);
     const x = ((n.x + 1) / 2) * w;
     const y = ((1 - n.y) / 2) * h;
-    const satInFrame = n.z < 1 && x >= left && x <= w - right && y >= top && y <= h - bottom;
+    const floor = Math.min(h - bottom, this.coverTop ?? Infinity); // above an open pop-up too
+    const satInFrame = n.z < 1 && x >= left && x <= w - right && y >= top && y <= floor;
     const r = this.labels.placed(s.entity);
-    const label = !!r && r[0] >= left && r[2] <= w - right && r[1] >= top && r[3] <= h - bottom;
+    const label = !!r && r[0] >= left && r[2] <= w - right && r[1] >= top && r[3] <= floor;
     return { interior: true, entity: s.entity, label, satInFrame };
   }
 
@@ -1748,6 +1834,7 @@ export class GraphScene {
    */
   flyTo(to: CameraKeyframe, ms = 1600, owner: CameraOwner = 'select', path?: PathPolicy): Promise<FlightResult> {
     if (this.flight && outranks(this.flight.owner, owner)) return Promise.resolve('refused');
+    this.shotSeq++;
     this.cancelFlight();
     this.drift = null;
     this.controls.autoRotate = false;

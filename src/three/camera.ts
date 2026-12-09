@@ -110,6 +110,8 @@ export interface FrameOpts {
    * half-height. Shots keep it inside the margin (frameAgentInterior).
    */
   label?: { w: number; h: number; at?: THREE.Vector3 };
+  /** Lowest y (-1..1, bottom to top of the free rectangle) the subject, its label and the satellite may take: a pop-up below. */
+  floor?: number;
 }
 
 export interface PairFrame {
@@ -305,6 +307,7 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
         if (!e || !s) continue;
         // Both in the free rectangle, and the entity's label above its anchor too (by default 15% of the height).
         if (Math.abs(e.x) > m || Math.abs(e.y) > m || Math.abs(s.x) > m || Math.abs(s.y) > m) continue;
+        if (o.floor !== undefined && (e.y < o.floor || s.y < o.floor)) continue;
         const a = o.label?.at ? frameXY(eye, target, o.label.at, o) : e;
         const lw = o.label?.w ?? 0;
         const lh = o.label?.h ?? m * 0.15;
@@ -325,6 +328,24 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
         if (!best || score > best.score) best = { key: key(eye, target), score };
       }
   return best && { key: best.key, full: true };
+}
+
+// ---------- a place fetch: outside reveal, then the dive (#135) ----------
+
+/** After the outside shot lands, the pause before the dive: the border flash (BORDER_FADE_S, 2 s) is half faded. */
+export const DIVE_PAUSE_MS = 1000;
+/** The dive from the outside shot to the interior one. */
+export const DIVE_MS = 2000;
+
+/**
+ * How a live fetch of a place is shown (Codex on #135). 'reveal': the outside
+ * shot, where the country border flashes, then the dive inside. 'straight':
+ * live follow with the camera already inside skips the trip back out. 'cut':
+ * reduced motion, one cut to the final shot.
+ */
+export function placePlan(o: { reduced: boolean; eyeInside: boolean; owner: CameraOwner }): 'reveal' | 'straight' | 'cut' {
+  if (o.reduced) return 'cut';
+  return o.eyeInside && o.owner === 'follow' ? 'straight' : 'reveal';
 }
 
 /**

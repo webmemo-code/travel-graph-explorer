@@ -111,14 +111,17 @@ and article, five at a time.
   that light until a different visitor arrives or you click a row of the other
   kind. When one check brings both, the kind that differs from the current
   light goes first, for the camera and the light alike.
-  The camera stays outside the globe: an agent fetching an entity is framed
-  over its shoulder, the agent in front and the spot above its target behind.
-  When the agent's marker sits below the target's horizon (it hovers over its
-  company's headquarters), a stand-in marker, linked to it by a faint dashed
-  line, takes its place for that shot and fades once you drag or zoom out.
-  Topics in the middle are framed by their beam instead. Dragging,
-  selecting or the tour takes over; clicking any row frames its pair the same
-  way.
+  An agent fetching an entity inside the globe is shown from inside: the
+  entity and its label in front, the beam rising diagonally to the agent's
+  satellite behind. A place is first shown from outside while its border
+  flashes, then after a one-second pause the camera dives inside. Where no
+  inside shot fits (on narrow phones, some entities), the camera stays
+  outside and frames the agent over its shoulder, the agent in front and the
+  spot above its target behind. When the agent's marker sits below the
+  target's horizon (it hovers over its company's headquarters), a stand-in
+  marker, linked to it by a faint dashed line, takes its place for that shot
+  and fades once you drag or zoom out. Dragging, selecting or the tour takes
+  over; clicking any row frames its pair the same way.
 
 ## Data
 
