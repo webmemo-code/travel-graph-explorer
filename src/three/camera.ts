@@ -226,6 +226,13 @@ export function frameAgent(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOp
 /** Eye offsets from the entity tried by frameAgentInterior: angles off the agent line, distances (turns: see there). */
 const INTERIOR_TILTS = [30, 45, 60].map((d) => THREE.MathUtils.degToRad(d));
 const INTERIOR_DISTS = [14, 20, 28];
+/**
+ * Tried only when the grid above finds nothing (phones, #135): shallow tilts stand nearly behind
+ * the entity, so a satellite far off still fits a narrow frame; nearer eyes stay inside the dome
+ * for an entity close to the skin, farther ones fit a long beam.
+ */
+const INTERIOR_TILTS_WIDE = [10, 15, 20, 30, 45, 60].map((d) => THREE.MathUtils.degToRad(d));
+const INTERIOR_DISTS_WIDE = [8, 11, 14, 20, 28, 38];
 /** Starting values (#135): tune against rendered captures, not these numbers alone. */
 export const INTERIOR_MIN_SEPARATION = 0.35; // share of the free rectangle's diagonal, in pixels, between entity and agent
 export const INTERIOR_BEAM_DEG: [number, number] = [25, 65]; // the beam off horizontal, in screen pixels
@@ -270,9 +277,19 @@ function clearEye(eye: THREE.Vector3): boolean {
  * free rectangle, far enough apart and with the beam diagonal on screen, the
  * one with the entity below the agent on screen wins, then the widest with the
  * beam nearest 45 degrees, with a small bonus for staying near the
- * current eye. Null when none passes: the caller keeps the outside shot.
+ * current eye. A wider grid of eyes is tried only when none passes, so the
+ * shots a roomy screen gets stay as they were. Null when that fails too: the
+ * caller keeps the outside shot.
  */
 export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts): PairFrame | null {
+  return (
+    searchInterior(sat, entity, o, INTERIOR_TILTS, INTERIOR_DISTS) ??
+    searchInterior(sat, entity, o, INTERIOR_TILTS_WIDE, INTERIOR_DISTS_WIDE)
+  );
+}
+
+/** frameAgentInterior over one grid of eye tilts and distances. */
+function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts, tilts: number[], dists: number[]): PairFrame | null {
   const m = 1 - (o.margin ?? 0.15);
   const toSat = sat.clone().sub(entity).normalize();
   const side = new THREE.Vector3().crossVectors(toSat, UP);
@@ -292,8 +309,8 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
   const [lo, hi] = INTERIOR_BEAM_DEG.map((d) => THREE.MathUtils.degToRad(d));
   let best: { key: CameraKeyframe; score: number } | null = null;
   for (const off of offsets)
-    for (const tilt of INTERIOR_TILTS)
-      for (const d of INTERIOR_DISTS) {
+    for (const tilt of tilts)
+      for (const d of dists) {
         const dir = toSat.clone().negate().multiplyScalar(Math.cos(tilt)).addScaledVector(off, Math.sin(tilt)).normalize();
         const eye = entity.clone().addScaledVector(dir, d);
         if (!clearEye(eye)) continue;
