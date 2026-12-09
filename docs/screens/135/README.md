@@ -23,8 +23,9 @@ a phone until the phone tuning PR. Only the first poll follows a row, the newest
 polls repeat the same rows, so live follow does not fly again.
 
 In a dev build, `window.__scene.shotReport()` says whether an interior shot is
-held, whether its entity's label rendered wholly inside the HUD's free rectangle, and whether the satellite
-is inside the HUD's free rectangle. Every `after` capture checks it.
+held, whether its entity's label rendered wholly inside the HUD's free rectangle, whether the satellite
+is inside it, and whether the agent's caption rendered wholly inside it (`agentLabel`). Every `after`
+capture checks it. The satellite's own check is a point, so only `agentLabel` catches a clipped caption.
 
 ## Steps
 
@@ -64,20 +65,29 @@ into one sheet → `after-desktop-3-place-sequence`, `after-narrow-3-place-seque
 | Event | Desktop | Narrow |
 |---|---|---|
 | Architecture (wheel topic) | inside, below the wheel | inside, from the wider grid: satellite top left, beam down to the topic |
-| Aman | inside | inside |
-| New Zealand (place) | border flash outside, then the dive inside, above the Lens panel | border flash outside, then the dive inside, above the detail sheet; the flag is close and large |
-| Wilderness Safaris | inside | inside, from the wider grid; busy with the selection's link lines |
+| Aman | inside (a new shot: the old one cut off GPTBot's caption) | inside |
+| New Zealand (place) | border flash outside, then the dive inside, above the Lens panel | border flash outside, then the dive inside, above the detail sheet; PerplexityBot's caption whole, the eye 14 units out |
+| Wilderness Safaris | inside | inside, from the wider grid; the selection's lines faded, reader arcs and the entity's glow still busy |
+
+While an interior shot is held, the agent's caption is drawn first and whole, and
+the selection's focus and hotspot lines fade to a quarter of their strength, so the beam reads first.
+The orange lines left in the Wilderness frames are live reader arcs. For comparison,
+the exterior fallback it replaced is `after-narrow-4-fallback.jpg` on main before this PR.
+`after-desktop-3-place-sequence.jpg` predates the fading; its last frame lands on the same shot.
 
 On a phone, `frameAgentInterior` tries a wider grid of eyes when the first finds
 nothing: shallow tilts (10–20° off the agent line) and nearer and farther eyes.
 A scan over every entity inside the globe and the four demo satellites, at
-390 × 844 with the HUD: 877 of 896 pairs (98%) get an interior shot, up from 732 (82%), and none
-lost. All 19 left are places. At 1600 × 1000 with the HUD no existing shot changed
-(895 of 896 fit before, 896 now).
+390 × 844 with the HUD, the agent's caption included: 876 of 896 pairs (98%) get an interior shot,
+up from 732 (82%). One that fit before is lost because its caption cannot be whole; all 20 left are
+places. At 1600 × 1000 with the HUD 896 of 896 fit (895 before), but 596 shots moved: they had cut
+off the agent's caption. A nearer eye than 14 units now costs a little score, so a wider shot wins
+where one fits; the first grid starts at 14, so this only touches the wider one.
 
 ## Known gaps
 
 - Automatic follow is only exercised for Architecture. The place sequence is
   captured from a click. Follow runs the same code, except that it skips the
   trip back out when the camera is already inside (a unit test covers that rule).
-- On phones, 19 of 896 entity and agent pairs still fall back, all of them places.
+- On phones, 20 of 896 entity and agent pairs still fall back, all of them places.
+- Other agents' captions may still be cut off at the frame edge; only the fetching agent's is held.
