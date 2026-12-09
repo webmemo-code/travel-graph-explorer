@@ -118,6 +118,15 @@ export class Labels {
     this.items.set(key, { sprite, text, pos, priority, px: opts.px ?? 15, views: opts.views ?? [], always: !!opts.always, tier, nudge: !!opts.nudge, pivot: opts.pivot ?? null, rect: null });
   }
 
+  /**
+   * Labels shown first and whole whatever else is on screen, as if `always`: the agent's caption
+   * during an interior shot (Codex on #142). Replaces the previous set.
+   */
+  hold(keys: string[]) {
+    this.held = new Set(keys);
+  }
+  private held = new Set<string>();
+
   /** Change a label's pixel height without redrawing it. */
   resize(key: string, px: number) {
     const item = this.items.get(key);
@@ -169,20 +178,22 @@ export class Labels {
     const k = 2 / (camera.projectionMatrix.elements[5] * h); // sprite scale per pixel, sizeAttenuation off
     const placed: Rect[] = [...obstacles];
     camera.getWorldDirection(this.fwd);
-    for (const [key, it] of [...this.items].sort((a, b) => b[1].priority - a[1].priority)) {
+    const rank = (key: string, it: Item) => it.priority + (this.held.has(key) ? 1e9 : 0);
+    for (const [key, it] of [...this.items].sort((a, b) => rank(b[0], b[1]) - rank(a[0], a[1]))) {
       const s = it.sprite;
+      const always = it.always || this.held.has(key);
       s.position.set(it.pos.x, it.pos.y, it.pos.z);
       const inView = !it.views.length || it.views.includes(view);
       this.ndc.set(it.pos.x, it.pos.y, it.pos.z).project(camera);
       this.at.set(it.pos.x, it.pos.y, it.pos.z).sub(camera.position);
-      const tooFar = !it.always && this.at.length() > REACH[it.tier];
-      if (!inView || tooFar || (!it.always && hide?.(key, it.pos)) || this.ndc.z > 1 || Math.abs(this.ndc.x) > 1.1 || Math.abs(this.ndc.y) > 1.1) {
+      const tooFar = !always && this.at.length() > REACH[it.tier];
+      if (!inView || tooFar || (!always && hide?.(key, it.pos)) || this.ndc.z > 1 || Math.abs(this.ndc.x) > 1.1 || Math.abs(this.ndc.y) > 1.1) {
         s.visible = false;
         it.rect = null;
         continue;
       }
       const depth = fade ? THREE.MathUtils.smoothstep(this.at.dot(this.fwd), fade.from, fade.far) : 0;
-      const emphasis = it.always ? 1 : prominence;
+      const emphasis = always ? 1 : prominence;
       s.material.opacity = ALPHA[it.tier] * (1 - 0.6 * depth) * emphasis;
       const hPx = it.px * 1.6 * SCALE[it.tier] * THREE.MathUtils.lerp(0.85, 1, emphasis);
       const wPx = hPx * s.userData.aspect;
@@ -190,9 +201,9 @@ export class Labels {
       const side = it.pivot ? this.sideOf(ax, it.pivot, camera, w) : 0;
       const x = side > 0 ? ax + SIDE_GAP : side < 0 ? ax - SIDE_GAP - wPx : ax - wPx / 2;
       const y = ((1 - this.ndc.y) / 2) * h - (side ? hPx / 2 : hPx + 6);
-      const rect = it.nudge && !it.always ? nudgeDown([x, y, x + wPx, y + hPx], placed, w, h) : ([x, y, x + wPx, y + hPx] as Rect);
-      const clash = !it.always && !!rect && hits(rect, placed);
-      const counted = !it.always && !!budget?.counts(key);
+      const rect = it.nudge && !always ? nudgeDown([x, y, x + wPx, y + hPx], placed, w, h) : ([x, y, x + wPx, y + hPx] as Rect);
+      const clash = !always && !!rect && hits(rect, placed);
+      const counted = !always && !!budget?.counts(key);
       const over = counted && spent >= budget!.max;
       s.visible = !!rect && !clash && !over;
       it.rect = s.visible ? rect : null;

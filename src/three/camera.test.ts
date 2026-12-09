@@ -312,6 +312,74 @@ describe('agent fetching an entity, framed from inside (#135)', () => {
     expect(pixel(shot!.key, sc, entity).y).toBeGreaterThan(pixel(shot!.key, sc, sat).y);
   });
 
+  // Demo rows on a phone with its HUD (#135): positions and label boxes read from the running app at 390x844.
+  const phoneDemo = [
+    { name: 'Architecture', sat: v(63.9, 57.1, -36.2), entity: v(2.1, 0, 27.3), label: { w: 0.32, h: 0.14, at: v(2.1, 4.5, 27.3) } },
+    { name: 'Wilderness Safaris', sat: v(53.0, 62.4, -23.7), entity: v(-10.9, -40.0, -14.8), label: { w: 0.21, h: 0.14, at: v(-10.9, -38.7, -14.8) } },
+  ];
+  for (const c of phoneDemo)
+    it(`demo ${c.name} fetch on a phone with its HUD: an interior shot from the wider grid, label and agent in frame`, () => {
+      const sc = SCREENS['phone with HUD'];
+      const shot = frameAgentInterior(c.sat, c.entity, { ...optsFor(sc), label: c.label });
+      expect(shot).not.toBeNull();
+      const k = shot!.key;
+      const eye = eyeOf(k);
+      expect(eye.length()).toBeLessThan(DOME_R * 0.85 + 1e-6);
+      expect(eye.distanceTo(c.entity)).toBeLessThan(eye.distanceTo(c.sat));
+      const fw = sc.w - sc.left - sc.right;
+      const fh = sc.h - sc.top - sc.bottom;
+      const [cx, cy] = [sc.left + fw / 2, sc.top + fh / 2];
+      for (const p of [pixel(k, sc, c.entity), pixel(k, sc, c.sat)]) {
+        expect(p.z).toBeLessThan(1);
+        expect(Math.abs(p.x - cx)).toBeLessThanOrEqual((fw / 2) * 0.86);
+        expect(Math.abs(p.y - cy)).toBeLessThanOrEqual((fh / 2) * 0.86);
+      }
+      const a = pixel(k, sc, c.label.at);
+      expect(Math.abs(a.x - cx) + c.label.w * (fw / 2)).toBeLessThanOrEqual((fw / 2) * 0.86);
+      expect(a.y - c.label.h * (fh / 2)).toBeGreaterThanOrEqual(sc.top + (fh / 2) * 0.14);
+    });
+
+  it("demo New Zealand fetch on a phone with the detail sheet open: the agent's caption whole, the eye not too close", () => {
+    // Read from the running app at 390x844 once the dive lands (Codex on #142): the sheet raises the bottom inset.
+    const sc: Screen = { w: 390, h: 844, top: 142, right: 0, bottom: 396, left: 0 };
+    const sat = v(60.81, 55.05, -23.03);
+    const entity = v(-5.91, 6, 31.34);
+    const label = { w: 0.319, h: 0.227, at: v(-5.85, 7.03, 30.92) };
+    const agentLabel = { w: 0.302, h: 0.175, at: v(64.05, 57.98, -24.26) };
+    const shot = frameAgentInterior(sat, entity, { ...optsFor(sc), label, agentLabel });
+    expect(shot).not.toBeNull();
+    const k = shot!.key;
+    expect(eyeOf(k).distanceTo(entity)).toBeGreaterThanOrEqual(14 - 1e-6);
+    const fw = sc.w - sc.left - sc.right;
+    const fh = sc.h - sc.top - sc.bottom;
+    const cx = sc.left + fw / 2;
+    // The caption sits centred above its anchor, as the label layout draws it.
+    const g = pixel(k, sc, agentLabel.at);
+    expect(Math.abs(g.x - cx) + agentLabel.w * (fw / 2)).toBeLessThanOrEqual((fw / 2) * 0.86);
+    expect(g.y - agentLabel.h * (fh / 2)).toBeGreaterThanOrEqual(sc.top + (fh / 2) * 0.14);
+    expect(g.y).toBeLessThanOrEqual(sc.top + fh * 0.93);
+  });
+
+  it("drops a shot that would cut off the agent's caption", () => {
+    // A caption as wide as the frame can never be whole: no interior shot, the outside one stays.
+    const { sat, entity } = shellCases[0];
+    const o = optsFor(SCREENS['phone with HUD']);
+    expect(frameAgentInterior(sat, entity, o)).not.toBeNull();
+    expect(frameAgentInterior(sat, entity, { ...o, agentLabel: { w: 0.9, h: 0.1 } })).toBeNull();
+  });
+
+  it('keeps roomy screens on the first grid: no shallow tilt where a steeper one fits', () => {
+    // The wider grid's shallow tilts (< 30 degrees off the agent line) only stand in for a missing shot.
+    const tilt = (sat: THREE.Vector3, entity: THREE.Vector3, k: CameraKeyframe) =>
+      THREE.MathUtils.radToDeg(eyeOf(k).sub(entity).normalize().angleTo(entity.clone().sub(sat).normalize()));
+    for (const name of ['desktop', 'desktop with HUD'])
+      for (const c of [...wheelCases, ...shellCases, ...phoneDemo]) {
+        const shot = frameAgentInterior(c.sat, c.entity, optsFor(SCREENS[name]));
+        expect(shot, `${c.name} on ${name}`).not.toBeNull();
+        expect(tilt(c.sat, c.entity, shot!.key), `${c.name} on ${name}`).toBeGreaterThan(29.9);
+      }
+  });
+
   it("keeps the entity's label inside the free rectangle", () => {
     const label = { w: 0.45, h: 0.2 };
     // Anchored at the subject here; GraphScene passes the real anchor (a wheel topic's tick top).

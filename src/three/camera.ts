@@ -110,6 +110,8 @@ export interface FrameOpts {
    * half-height. Shots keep it inside the margin (frameAgentInterior).
    */
   label?: { w: number; h: number; at?: THREE.Vector3 };
+  /** The agent's caption, as `label`, anchored at the satellite unless `at` says otherwise: shown whole too (Codex on #142). */
+  agentLabel?: { w: number; h: number; at?: THREE.Vector3 };
   /** Lowest y (-1..1, bottom to top of the free rectangle) the subject, its label and the satellite may take: a pop-up below. */
   floor?: number;
 }
@@ -226,6 +228,19 @@ export function frameAgent(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOp
 /** Eye offsets from the entity tried by frameAgentInterior: angles off the agent line, distances (turns: see there). */
 const INTERIOR_TILTS = [30, 45, 60].map((d) => THREE.MathUtils.degToRad(d));
 const INTERIOR_DISTS = [14, 20, 28];
+/**
+ * Tried only when the grid above finds nothing (phones, #135): shallow tilts stand nearly behind
+ * the entity, so a satellite far off still fits a narrow frame; nearer eyes stay inside the dome
+ * for an entity close to the skin, farther ones fit a long beam.
+ */
+const INTERIOR_TILTS_WIDE = [10, 15, 20, 30, 45, 60].map((d) => THREE.MathUtils.degToRad(d));
+const INTERIOR_DISTS_WIDE = [8, 11, 14, 20, 28, 38];
+/**
+ * Eyes nearer the entity than this lose a little score, so a wider shot of the same pair wins when
+ * one fits (Codex on #142: a close eye fills a phone with the entity's flag or portrait).
+ */
+const INTERIOR_ROOM_DIST = 14;
+const INTERIOR_CLOSE_PENALTY = 0.3;
 /** Starting values (#135): tune against rendered captures, not these numbers alone. */
 export const INTERIOR_MIN_SEPARATION = 0.35; // share of the free rectangle's diagonal, in pixels, between entity and agent
 export const INTERIOR_BEAM_DEG: [number, number] = [25, 65]; // the beam off horizontal, in screen pixels
@@ -270,9 +285,19 @@ function clearEye(eye: THREE.Vector3): boolean {
  * free rectangle, far enough apart and with the beam diagonal on screen, the
  * one with the entity below the agent on screen wins, then the widest with the
  * beam nearest 45 degrees, with a small bonus for staying near the
- * current eye. Null when none passes: the caller keeps the outside shot.
+ * current eye. A wider grid of eyes is tried only when none passes, so the
+ * shots a roomy screen gets stay as they were. Null when that fails too: the
+ * caller keeps the outside shot.
  */
 export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts): PairFrame | null {
+  return (
+    searchInterior(sat, entity, o, INTERIOR_TILTS, INTERIOR_DISTS) ??
+    searchInterior(sat, entity, o, INTERIOR_TILTS_WIDE, INTERIOR_DISTS_WIDE)
+  );
+}
+
+/** frameAgentInterior over one grid of eye tilts and distances. */
+function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts, tilts: number[], dists: number[]): PairFrame | null {
   const m = 1 - (o.margin ?? 0.15);
   const toSat = sat.clone().sub(entity).normalize();
   const side = new THREE.Vector3().crossVectors(toSat, UP);
@@ -292,8 +317,8 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
   const [lo, hi] = INTERIOR_BEAM_DEG.map((d) => THREE.MathUtils.degToRad(d));
   let best: { key: CameraKeyframe; score: number } | null = null;
   for (const off of offsets)
-    for (const tilt of INTERIOR_TILTS)
-      for (const d of INTERIOR_DISTS) {
+    for (const tilt of tilts)
+      for (const d of dists) {
         const dir = toSat.clone().negate().multiplyScalar(Math.cos(tilt)).addScaledVector(off, Math.sin(tilt)).normalize();
         const eye = entity.clone().addScaledVector(dir, d);
         if (!clearEye(eye)) continue;
@@ -312,6 +337,9 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
         const lw = o.label?.w ?? 0;
         const lh = o.label?.h ?? m * 0.15;
         if (!a || Math.abs(a.x) + lw > m || a.y + lh > m || a.y < -m) continue;
+        const g = o.agentLabel;
+        const ga = g && (g.at ? frameXY(eye, target, g.at, o) : s);
+        if (g && (!ga || Math.abs(ga.x) + g.w > m || ga.y + g.h > m || ga.y < -m)) continue;
         // Angle and separation as on screen: each delta scaled by its half-dimension of the free
         // rectangle (tanH, tanV are proportional to them), separation over its real diagonal.
         const dx = (s.x - e.x) * o.tanH;
@@ -324,7 +352,8 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
         const near = o.eye ? -eye.distanceTo(o.eye) / (DOME_R * 20) : 0;
         const rising = e.y < s.y ? INTERIOR_RISING_BONUS : 0;
         const farSide = wheel && Math.sign(eye.y) === low ? INTERIOR_FAR_SIDE_BONUS : 0;
-        const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + rising + farSide + near;
+        const room = d < INTERIOR_ROOM_DIST ? -INTERIOR_CLOSE_PENALTY * (INTERIOR_ROOM_DIST - d) / INTERIOR_ROOM_DIST : 0;
+        const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + rising + farSide + near + room;
         if (!best || score > best.score) best = { key: key(eye, target), score };
       }
   return best && { key: best.key, full: true };

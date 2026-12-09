@@ -191,13 +191,18 @@ export interface SceneCallbacks {
 }
 
 /** A live row's rendered curve (LiveLayer.pathOf): origin first, and the entity an agent fetched. */
-type LivePath = { points: THREE.Vector3[]; interior: boolean; entity?: string };
+type LivePath = { points: THREE.Vector3[]; interior: boolean; entity?: string; sat?: string };
 
 /** A live shot that shows an agent's entity from inside (#135): the row it frames, and when it was set. */
+/** The selection's lines behind an interior shot: faint enough that the agent's beam reads first (Codex on #142). */
+const INTERIOR_FOCUS_DIM = 0.25;
+
 interface InteriorShot {
   entity: string;
   row: string;
   sat: THREE.Vector3;
+  // The satellite's caption key, checked in shotReport.
+  satLabel?: string;
   at: number;
   // The shot itself: a flight to it is cancelled if the row goes away mid-flight (Codex on #141).
   key?: CameraKeyframe;
@@ -1377,6 +1382,7 @@ export class GraphScene {
       this.hotMats.push(mat);
       this.hotLines.add(new LineSegments2(new LineSegmentsGeometry().setPositions([from.x, from.y, from.z, to.x, to.y, to.z]), mat));
     }
+    this.dimFocus();
   }
 
   private refreshFocus() {
@@ -1435,6 +1441,7 @@ export class GraphScene {
     glowMat.resolution.set(this.container.clientWidth, this.container.clientHeight);
     this.focusGlow = new LineSegments2(new LineSegmentsGeometry().setPositions(segs.length ? segs : [0, 0, 0, 0, 0, 0]), glowMat);
     this.focusLinks.add(this.focusGlow, this.focusCore);
+    this.dimFocus();
   }
 
   private clearFocusLines() {
@@ -1681,8 +1688,9 @@ export class GraphScene {
     if (!path.entity) return null;
     const sat = path.points[0];
     const entity = path.points[path.points.length - 1];
-    this.setInteriorShot({ entity: path.entity, row, sat: sat.clone(), at: performance.now() });
-    const shot = frameAgentInterior(sat, entity, { ...this.frameTans(), eye: this.camera.position, label: this.labelShare(path.entity), floor: this.coverFloor() });
+    this.setInteriorShot({ entity: path.entity, row, sat: sat.clone(), satLabel: path.sat, at: performance.now() });
+    const agentLabel = path.sat ? this.labelShare(path.sat) : undefined;
+    const shot = frameAgentInterior(sat, entity, { ...this.frameTans(), eye: this.camera.position, label: this.labelShare(path.entity), agentLabel, floor: this.coverFloor() });
     if (!shot) this.setInteriorShot(null);
     else if (this.interiorShot) this.interiorShot.key = shot.key;
     return shot?.key ?? null;
@@ -1772,11 +1780,30 @@ export class GraphScene {
     return { at, w: box.w / Math.max(w - left - right, 1), h: (2 * box.h) / Math.max(h - top - bottom, 1) };
   }
 
-  /** Hold an entity's label on for an interior shot, or (null) let it go; labels restyle on a change. */
+  /**
+   * Hold an entity's label and its agent's caption on for an interior shot, or (null) let them
+   * go; labels restyle on a change. The selection's lines fade back meanwhile, so the beam
+   * reads first (Codex on #142).
+   */
   private setInteriorShot(shot: InteriorShot | null) {
     const changed = shot?.entity !== this.interiorShot?.entity;
+    const held = !!shot !== !!this.interiorShot;
     this.interiorShot = shot;
+    this.labels.hold(shot?.satLabel ? [shot.satLabel] : []);
     if (changed) this.applyStyle();
+    if (held) this.dimFocus();
+  }
+
+  /** The selection's focus and hotspot lines at full strength, or faded back behind an interior shot's beam. */
+  private dimFocus() {
+    const k = this.interiorShot ? INTERIOR_FOCUS_DIM : 1;
+    for (const g of [this.focusLinks, this.hotLines])
+      g.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (!m || Array.isArray(m)) return;
+        m.userData.opacity ??= m.opacity;
+        m.opacity = m.userData.opacity * k;
+      });
   }
 
   /**
@@ -1796,12 +1823,13 @@ export class GraphScene {
 
   /**
    * Dev check for the interior shot (#135): whether one is held, whether its
-   * entity's label rendered wholly inside the HUD's free rectangle, and
-   * whether the satellite is inside it, from the current camera.
+   * entity's label rendered wholly inside the HUD's free rectangle, whether
+   * the satellite is inside it, and whether the agent's caption rendered
+   * wholly inside it too (Codex on #142), from the current camera.
    */
-  shotReport(): { interior: boolean; entity: string | null; label: boolean; satInFrame: boolean } {
+  shotReport(): { interior: boolean; entity: string | null; label: boolean; satInFrame: boolean; agentLabel: boolean } {
     const s = this.interiorShot;
-    if (!s) return { interior: false, entity: null, label: false, satInFrame: false };
+    if (!s) return { interior: false, entity: null, label: false, satInFrame: false, agentLabel: false };
     const { clientWidth: w, clientHeight: h } = this.container;
     const { top, right, bottom, left } = this.insets;
     const n = s.sat.clone().project(this.camera);
@@ -1809,9 +1837,10 @@ export class GraphScene {
     const y = ((1 - n.y) / 2) * h;
     const floor = Math.min(h - bottom, this.coverTop ?? Infinity); // above an open pop-up too
     const satInFrame = n.z < 1 && x >= left && x <= w - right && y >= top && y <= floor;
-    const r = this.labels.placed(s.entity);
-    const label = !!r && r[0] >= left && r[2] <= w - right && r[1] >= top && r[3] <= floor;
-    return { interior: true, entity: s.entity, label, satInFrame };
+    const inFree = (r: [number, number, number, number] | null) => !!r && r[0] >= left && r[2] <= w - right && r[1] >= top && r[3] <= floor;
+    const label = inFree(this.labels.placed(s.entity));
+    const agentLabel = !!s.satLabel && inFree(this.labels.placed(s.satLabel));
+    return { interior: true, entity: s.entity, label, satInFrame, agentLabel };
   }
 
   /** Half-angle tangents of the HUD's free rectangle, for framing (one focal length for both axes). */
