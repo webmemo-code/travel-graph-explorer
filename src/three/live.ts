@@ -274,13 +274,13 @@ export class LiveLayer {
   }
 
   /** A row's rendered origin -> destination curve, origin first; null when the row draws nothing. */
-  pathOf(row: string): { points: THREE.Vector3[]; interior: boolean; entity?: string } | null {
+  pathOf(row: string): { points: THREE.Vector3[]; interior: boolean; entity?: string; sat?: string } | null {
     const arc = this.readerPaths.get(row);
     if (arc) return { points: arc, interior: false };
     const b = this.botPaths.get(row);
     if (!b) return null;
     // The beam is straight, from the satellite's anchor (it hovers only ~1% off it).
-    return { points: Array.from({ length: 17 }, (_, i) => b.sat.anchor.clone().lerp(b.at, i / 16)), interior: b.interior, entity: b.entity };
+    return { points: Array.from({ length: 17 }, (_, i) => b.sat.anchor.clone().lerp(b.at, i / 16)), interior: b.interior, entity: b.entity, sat: b.sat.key };
   }
 
   private addReader(site: SiteKey, country: string, city: string, post: number | null, ctx: LiveContext, row: string) {

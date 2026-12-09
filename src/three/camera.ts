@@ -110,6 +110,8 @@ export interface FrameOpts {
    * half-height. Shots keep it inside the margin (frameAgentInterior).
    */
   label?: { w: number; h: number; at?: THREE.Vector3 };
+  /** The agent's caption, as `label`, anchored at the satellite unless `at` says otherwise: shown whole too (Codex on #142). */
+  agentLabel?: { w: number; h: number; at?: THREE.Vector3 };
   /** Lowest y (-1..1, bottom to top of the free rectangle) the subject, its label and the satellite may take: a pop-up below. */
   floor?: number;
 }
@@ -233,6 +235,12 @@ const INTERIOR_DISTS = [14, 20, 28];
  */
 const INTERIOR_TILTS_WIDE = [10, 15, 20, 30, 45, 60].map((d) => THREE.MathUtils.degToRad(d));
 const INTERIOR_DISTS_WIDE = [8, 11, 14, 20, 28, 38];
+/**
+ * Eyes nearer the entity than this lose a little score, so a wider shot of the same pair wins when
+ * one fits (Codex on #142: a close eye fills a phone with the entity's flag or portrait).
+ */
+const INTERIOR_ROOM_DIST = 14;
+const INTERIOR_CLOSE_PENALTY = 0.3;
 /** Starting values (#135): tune against rendered captures, not these numbers alone. */
 export const INTERIOR_MIN_SEPARATION = 0.35; // share of the free rectangle's diagonal, in pixels, between entity and agent
 export const INTERIOR_BEAM_DEG: [number, number] = [25, 65]; // the beam off horizontal, in screen pixels
@@ -329,6 +337,9 @@ function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts,
         const lw = o.label?.w ?? 0;
         const lh = o.label?.h ?? m * 0.15;
         if (!a || Math.abs(a.x) + lw > m || a.y + lh > m || a.y < -m) continue;
+        const g = o.agentLabel;
+        const ga = g && (g.at ? frameXY(eye, target, g.at, o) : s);
+        if (g && (!ga || Math.abs(ga.x) + g.w > m || ga.y + g.h > m || ga.y < -m)) continue;
         // Angle and separation as on screen: each delta scaled by its half-dimension of the free
         // rectangle (tanH, tanV are proportional to them), separation over its real diagonal.
         const dx = (s.x - e.x) * o.tanH;
@@ -341,7 +352,8 @@ function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts,
         const near = o.eye ? -eye.distanceTo(o.eye) / (DOME_R * 20) : 0;
         const rising = e.y < s.y ? INTERIOR_RISING_BONUS : 0;
         const farSide = wheel && Math.sign(eye.y) === low ? INTERIOR_FAR_SIDE_BONUS : 0;
-        const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + rising + farSide + near;
+        const room = d < INTERIOR_ROOM_DIST ? -INTERIOR_CLOSE_PENALTY * (INTERIOR_ROOM_DIST - d) / INTERIOR_ROOM_DIST : 0;
+        const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + rising + farSide + near + room;
         if (!best || score > best.score) best = { key: key(eye, target), score };
       }
   return best && { key: best.key, full: true };

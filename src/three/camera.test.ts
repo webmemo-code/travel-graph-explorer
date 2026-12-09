@@ -339,6 +339,35 @@ describe('agent fetching an entity, framed from inside (#135)', () => {
       expect(a.y - c.label.h * (fh / 2)).toBeGreaterThanOrEqual(sc.top + (fh / 2) * 0.14);
     });
 
+  it("demo New Zealand fetch on a phone with the detail sheet open: the agent's caption whole, the eye not too close", () => {
+    // Read from the running app at 390x844 once the dive lands (Codex on #142): the sheet raises the bottom inset.
+    const sc: Screen = { w: 390, h: 844, top: 142, right: 0, bottom: 396, left: 0 };
+    const sat = v(60.81, 55.05, -23.03);
+    const entity = v(-5.91, 6, 31.34);
+    const label = { w: 0.319, h: 0.227, at: v(-5.85, 7.03, 30.92) };
+    const agentLabel = { w: 0.302, h: 0.175, at: v(64.05, 57.98, -24.26) };
+    const shot = frameAgentInterior(sat, entity, { ...optsFor(sc), label, agentLabel });
+    expect(shot).not.toBeNull();
+    const k = shot!.key;
+    expect(eyeOf(k).distanceTo(entity)).toBeGreaterThanOrEqual(14 - 1e-6);
+    const fw = sc.w - sc.left - sc.right;
+    const fh = sc.h - sc.top - sc.bottom;
+    const cx = sc.left + fw / 2;
+    // The caption sits centred above its anchor, as the label layout draws it.
+    const g = pixel(k, sc, agentLabel.at);
+    expect(Math.abs(g.x - cx) + agentLabel.w * (fw / 2)).toBeLessThanOrEqual((fw / 2) * 0.86);
+    expect(g.y - agentLabel.h * (fh / 2)).toBeGreaterThanOrEqual(sc.top + (fh / 2) * 0.14);
+    expect(g.y).toBeLessThanOrEqual(sc.top + fh * 0.93);
+  });
+
+  it("drops a shot that would cut off the agent's caption", () => {
+    // A caption as wide as the frame can never be whole: no interior shot, the outside one stays.
+    const { sat, entity } = shellCases[0];
+    const o = optsFor(SCREENS['phone with HUD']);
+    expect(frameAgentInterior(sat, entity, o)).not.toBeNull();
+    expect(frameAgentInterior(sat, entity, { ...o, agentLabel: { w: 0.9, h: 0.1 } })).toBeNull();
+  });
+
   it('keeps roomy screens on the first grid: no shallow tilt where a steeper one fits', () => {
     // The wider grid's shallow tilts (< 30 degrees off the agent line) only stand in for a missing shot.
     const tilt = (sat: THREE.Vector3, entity: THREE.Vector3, k: CameraKeyframe) =>
