@@ -29,11 +29,15 @@ export function Lens({ node, graph, mode, byKey, onPick, titleOf, closeups, anch
   const anchorRef = useRef(anchor);
   anchorRef.current = anchor;
 
-  // Report the panel's top edge while it is open, and null once it closes.
+  // Report the panel's top edge while it is open and shown, and null once it closes. On a phone
+  // the panel is hidden (no box) and the detail sheet, part of the HUD insets, covers the globe.
   useEffect(() => {
     const el = panel.current;
     if (!el || !onCover) return;
-    const report = () => onCover(el.getBoundingClientRect().top);
+    const report = () => {
+      const r = el.getBoundingClientRect();
+      onCover(r.height > 0 ? r.top : null);
+    };
     const ro = new ResizeObserver(report);
     ro.observe(el);
     report();
