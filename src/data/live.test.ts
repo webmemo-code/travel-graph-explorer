@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentTargets, demoLive, botIcon, brandColor, fetchResolver, listedFetches, type LiveBot, type LiveBySite } from './live';
+import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentTargets, demoLive, fetchLive, botIcon, brandColor, fetchResolver, listedFetches, type LiveBot, type LiveBySite } from './live';
 
 describe('listedFetches (#83)', () => {
   const bot = (entity: string, seconds_ago: number, route = 'ontology'): LiveBot =>
@@ -113,5 +113,28 @@ describe('demoLive shots (#135)', () => {
     const b = run();
     expect(b.travelmemo!.readers).toEqual(a.travelmemo!.readers);
     expect(b.reisememo!.readers).toEqual(a.reisememo!.readers);
+  });
+});
+
+describe('fetchLive: one stalled blog (Codex on #144)', () => {
+  // A request that never answers until its signal aborts it, as a hung server would.
+  const stalled = (_url: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_, fail) => init?.signal?.addEventListener('abort', () => fail(new DOMException('aborted', 'AbortError'))));
+  const ok = (body: object) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  const fetcher = ((url: string | URL | Request, init?: RequestInit) =>
+    String(url).includes('travelmemo') ? stalled(url, init) : ok({ generated: 'x', readers: [], bots: [] })) as typeof fetch;
+
+  it('gives up on the stalled blog and keeps the other', async () => {
+    const t0 = Date.now();
+    const data = await fetchLive({ fetcher, timeoutMs: 50 });
+    expect(Object.keys(data)).toEqual(['reisememo']);
+    expect(Date.now() - t0).toBeLessThan(5000);
+  });
+
+  it('ends at once when Live is switched off', async () => {
+    const abort = new AbortController();
+    const done = fetchLive({ fetcher, timeoutMs: 60_000, signal: abort.signal });
+    abort.abort();
+    expect(Object.keys(await done)).toEqual(['reisememo']);
   });
 });

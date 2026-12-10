@@ -168,6 +168,7 @@ function Viewer({ graph }: { graph: Graph }) {
       return;
     }
     let stop = false;
+    const abort = new AbortController(); // Live off: drop the requests in flight
     let busy = false; // one poll at a time: a slow one is never overtaken, so older data never lands last (#138)
     const load = async () => {
       if (busy) return;
@@ -185,7 +186,7 @@ function Viewer({ graph }: { graph: Graph }) {
         const shots = liveParam === 'demo-shots';
         data = demoLive(graph, shots ? 135 : Date.now(), liveParam === 'demo-swiss', shots);
       } else {
-        data = await fetchLive();
+        data = await fetchLive({ signal: abort.signal });
       }
       if (stop) return;
       setLiveState(data);
@@ -200,6 +201,7 @@ function Viewer({ graph }: { graph: Graph }) {
     const id = setInterval(load, LIVE_POLL_MS);
     return () => {
       stop = true;
+      abort.abort();
       clearInterval(id);
     };
   }, [live, graph, liveParam]);
@@ -383,12 +385,16 @@ function Viewer({ graph }: { graph: Graph }) {
     const light = sceneRef.current?.visitorLight ?? 'reader';
     const { row, rows, baseline } = nextFollow(baselineRef.current, reading.readers, reading.bots, Object.keys(liveState) as SiteKey[], light);
     baselineRef.current = baseline;
-    // Two lights (#107): the newest visitor's light at once, the same row the camera would follow, followed or not.
-    // In a poll with both kinds new, the kind that differs from the current light wins.
-    if (row) sceneRef.current?.showVisitor(visitorOf(row));
-    // Every new row waits its turn (#138), not just the first of the poll.
-    queueRef.current = enqueue(queueRef.current, rows.map((r) => r.id));
-    if (!follow || tourStep !== null || selected) return;
+    // Two lights (#107): while the camera follows, the light changes as each queued shot starts
+    // (followNext), so it stays with the visitor framed (Codex on #144). With Follow off, or paused by a
+    // selection or the tour, the newest visitor's light at once. In a poll with both kinds new, the kind
+    // that differs from the current light leads.
+    const following = follow && tourStep === null && !selected;
+    if (row && !following) sceneRef.current?.showVisitor(visitorOf(row));
+    // Every new row waits its turn (#138), not just the first of the poll; rows that left the lists make room.
+    const listed = (id: string) => reading.readers.some((r) => r.id === id) || reading.bots.some((r) => r.id === id);
+    queueRef.current = enqueue(queueRef.current, rows.map((r) => r.id), listed);
+    if (!following) return;
     followNext();
     // Only a new snapshot triggers a flight; the other values are read as they are then.
     // eslint-disable-next-line react-hooks/exhaustive-deps

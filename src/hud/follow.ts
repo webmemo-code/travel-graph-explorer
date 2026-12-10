@@ -54,14 +54,16 @@ export const FOLLOW_QUEUE_MAX = 4;
 export const FOLLOW_DWELL_MS = 8000;
 
 /**
- * The follow queue after a poll (#138): `ids` appended in order, ones already
- * waiting not repeated. Past `max`, rows already waiting drop first, oldest
- * first; then the poll's own rows from the end, since `ids` come in the order
- * they should fly.
+ * The follow queue after a poll (#138): waiting rows no longer `listed` leave
+ * first, wherever they wait, so they cannot take a place under the cap (Codex
+ * on #144); then `ids` are appended in order, ones already waiting not
+ * repeated. Past `max`, rows already waiting drop first, oldest first; then
+ * the poll's own rows from the end, since `ids` come in the order they should fly.
  */
-export function enqueue(queue: string[], ids: string[], max = FOLLOW_QUEUE_MAX): string[] {
-  const fresh = ids.filter((id, i) => !queue.includes(id) && ids.indexOf(id) === i).slice(0, max);
-  return [...queue.slice(Math.max(0, queue.length + fresh.length - max)), ...fresh];
+export function enqueue(queue: string[], ids: string[], listed: (id: string) => boolean = () => true, max = FOLLOW_QUEUE_MAX): string[] {
+  const waiting = queue.filter(listed);
+  const fresh = ids.filter((id, i) => !waiting.includes(id) && ids.indexOf(id) === i).slice(0, max);
+  return [...waiting.slice(Math.max(0, waiting.length + fresh.length - max)), ...fresh];
 }
 
 /**

@@ -137,6 +137,12 @@ describe('every new row gets its turn (#138)', () => {
     expect(FOLLOW_QUEUE_MAX).toBe(4);
   });
 
+  it('drops waiting rows that left the lists before the cap, wherever they wait (Codex on #144)', () => {
+    // [A, B, C, D] waiting; C and D left; E and F arrive: A and B keep their places.
+    const listed = (id: string) => ['A', 'B', 'E', 'F'].includes(id);
+    expect(enqueue(['A', 'B', 'C', 'D'], ['E', 'F'], listed)).toEqual(['A', 'B', 'E', 'F']);
+  });
+
   it('skips queued rows that left the lists', () => {
     const listed = [reader('travelmemo', 'b')];
     const { row, queue } = headListed(['r:travelmemo:a', 'r:travelmemo:b', 'r:travelmemo:c'], listed, []);
