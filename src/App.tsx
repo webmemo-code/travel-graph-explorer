@@ -7,18 +7,18 @@ import { TOUR, stopFor, tourLayout, type TourLayout } from './tour';
 import { postKey } from './data/globe';
 import { readSelect, withSelect } from './hud/deeplink';
 import { loadAtlas, type Atlas } from './data/atlas';
-import { agentRows, botName, citiesReady, demoLive, fetchLive, fetchResolver, tierOf, type LiveBySite, type LiveSnapshot } from './data/live';
+import { agentRows, botName, citiesReady, demoLive, fetchLive, fetchResolver, LIVE_POLL_MS, tierOf, type LiveBySite, type LiveSnapshot } from './data/live';
 import { AgentsPanel } from './hud/AgentsPanel';
 import { ReadersPanel, ReadersStrip, ReadingPanel } from './hud/ReadersPanel';
 import { ServedStrip } from './hud/ServedStrip';
 import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
-import { demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
+import { SPARK_BARS, demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
 import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
 import { LEAVE_MS, SWISS_CLOSED, swissPhase } from './hud/swissPhase';
-import { nextFollow, stillListed, visitorOf, type Baseline } from './hud/follow';
+import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
 import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor } from './data/model';
 import type { Graph, GraphNode, GraphPost, Perf, SiteKey, SiteMode, SystemNumbers } from './data/types';
@@ -168,28 +168,40 @@ function Viewer({ graph }: { graph: Graph }) {
       return;
     }
     let stop = false;
+    const abort = new AbortController(); // Live off: drop the requests in flight
+    let busy = false; // one poll at a time: a slow one is never overtaken, so older data never lands last (#138)
     const load = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        await poll();
+      } finally {
+        busy = false;
+      }
+    };
+    const poll = async () => {
       let data: LiveBySite;
       if (liveParam === 'demo' || liveParam === 'demo-swiss' || liveParam === 'demo-shots') {
         await citiesReady();
         const shots = liveParam === 'demo-shots';
         data = demoLive(graph, shots ? 135 : Date.now(), liveParam === 'demo-swiss', shots);
       } else {
-        data = await fetchLive();
+        data = await fetchLive({ signal: abort.signal });
       }
       if (stop) return;
       setLiveState(data);
       if (Object.keys(data).length) {
         const now = sampleOf(data);
-        setHistory((h) => [...(h.length || !liveParam?.startsWith('demo') ? h : demoHistory(now)), now].slice(-26));
+        setHistory((h) => [...(h.length || !liveParam?.startsWith('demo') ? h : demoHistory(now)), now].slice(-SPARK_BARS));
       }
       sceneRef.current?.setLive(data);
     };
     load();
-    // 30 s, matching the feed's own snapshot life (webmemo-schema 1.22.8): live follow flies on each new row.
-    const id = setInterval(load, 30_000);
+    // 20 s, 5 s above the feed's own snapshot life (webmemo-schema 1.23.7, #138): each poll finds a fresh one.
+    const id = setInterval(load, LIVE_POLL_MS);
     return () => {
       stop = true;
+      abort.abort();
       clearInterval(id);
     };
   }, [live, graph, liveParam]);
@@ -336,8 +348,9 @@ function Viewer({ graph }: { graph: Graph }) {
   const baselineRef = useRef<Baseline | null>(null);
   const followedRef = useRef<string | null>(null);
   followedRef.current = followed;
-  // A row that came in while the camera was busy; retried below until it flies or leaves the lists.
-  const pendingRef = useRef<string | null>(null);
+  // New rows waiting for their shot (#138), oldest first: each flies once the camera is free and
+  // the last followed shot has been on screen for FOLLOW_DWELL_MS; rows that left the lists drop.
+  const queueRef = useRef<string[]>([]);
   const readingRef = useRef(reading);
   readingRef.current = reading;
   /** The globe's light for a listed row (#107): orange for a reader, jade for an agent. */
@@ -346,46 +359,53 @@ function Viewer({ graph }: { graph: Graph }) {
     const row = readers.find((r) => r.id === id) ?? bots.find((r) => r.id === id);
     if (row) sceneRef.current?.showVisitor(visitorOf(row));
   };
-  const tryFollow = (id: string) => {
-    const r = sceneRef.current?.followPair(id);
-    pendingRef.current = r === 'busy' ? id : null;
+  /** Fly to the first queued row still listed, if the last shot has dwelt long enough; it leaves the queue unless the camera is busy. */
+  const followNext = () => {
+    const scene = sceneRef.current;
+    const { row, queue } = headListed(queueRef.current, readingRef.current.readers, readingRef.current.bots);
+    queueRef.current = queue;
+    if (!scene || !row || !mayFly(scene.followSettledAt, performance.now())) return;
+    const r = scene.followPair(row.id);
+    if (r === 'busy') return; // retried by the loop below
+    queueRef.current = queue.slice(1);
     if (r === 'started') {
-      setFollowed(id);
-      lightFor(id); // a flight that waited shows its visitor's light when it starts
+      setFollowed(row.id);
+      lightFor(row.id); // a flight that waited shows its visitor's light when it starts
     }
   };
   useEffect(() => {
     // A new blog filter or live switched off: start over, and leave a followed pair for home.
     baselineRef.current = null;
-    pendingRef.current = null;
+    queueRef.current = [];
     if (followedRef.current) sceneRef.current?.resetView();
     setFollowed(null);
   }, [mode, live]);
   useEffect(() => {
     if (!liveState) return;
     const light = sceneRef.current?.visitorLight ?? 'reader';
-    const { row, baseline } = nextFollow(baselineRef.current, reading.readers, reading.bots, Object.keys(liveState) as SiteKey[], light);
+    const { row, rows, baseline } = nextFollow(baselineRef.current, reading.readers, reading.bots, Object.keys(liveState) as SiteKey[], light);
     baselineRef.current = baseline;
-    // Two lights (#107): the newest visitor's light at once, the same row the camera would follow, followed or not.
-    // In a poll with both kinds new, the kind that differs from the current light wins.
-    if (row) sceneRef.current?.showVisitor(visitorOf(row));
-    const next = row ?? stillListed(pendingRef.current, reading.readers, reading.bots);
-    pendingRef.current = next?.id ?? null;
-    if (!next || !follow || tourStep !== null || selected) return;
-    tryFollow(next.id);
+    // Two lights (#107): while the camera follows, the light changes as each queued shot starts
+    // (followNext), so it stays with the visitor framed (Codex on #144). With Follow off, or paused by a
+    // selection or the tour, the newest visitor's light at once. In a poll with both kinds new, the kind
+    // that differs from the current light leads.
+    const following = follow && tourStep === null && !selected;
+    if (row && !following) sceneRef.current?.showVisitor(visitorOf(row));
+    // Every new row waits its turn (#138), not just the first of the poll; rows that left the lists make room.
+    const listed = (id: string) => reading.readers.some((r) => r.id === id) || reading.bots.some((r) => r.id === id);
+    queueRef.current = enqueue(queueRef.current, rows.map((r) => r.id), listed);
+    if (!following) return;
+    followNext();
     // Only a new snapshot triggers a flight; the other values are read as they are then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveState]);
-  // Retry a waiting row once a second, so the camera moves as soon as it is free, even on a quiet feed.
+  // Check the queue once a second, so the next row flies as soon as the camera is free and the
+  // last shot has dwelt, between polls too.
   useEffect(() => {
     if (!follow || tourStep !== null || selected) return;
-    const id = setInterval(() => {
-      const row = stillListed(pendingRef.current, readingRef.current.readers, readingRef.current.bots);
-      if (row) tryFollow(row.id);
-      else pendingRef.current = null;
-    }, 1000);
+    const id = setInterval(followNext, 1000);
     return () => clearInterval(id);
-    // tryFollow (and lightFor) read refs only; the interval restarts when following becomes possible again.
+    // followNext (and lightFor) read refs only; the interval restarts when following becomes possible again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [follow, tourStep, selected]);
 
@@ -455,7 +475,7 @@ function Viewer({ graph }: { graph: Graph }) {
       return;
     }
     scene.setTour(true);
-    pendingRef.current = null; // live follow resumes with the next new visitor, not an old one
+    queueRef.current = []; // live follow resumes with the next new visitor, not an old one
     if (!tourShotsRef.current) tourSelRef.current = selected;
     if (tourShotsRef.current?.layout !== layout) {
       const shots: CameraKeyframe[] = [];
@@ -634,7 +654,7 @@ function Viewer({ graph }: { graph: Graph }) {
   const toggleFollow = () => {
     // Off means still: stop a follow flight or drift where it is.
     if (follow) sceneRef.current?.stopFollow();
-    pendingRef.current = null;
+    queueRef.current = [];
     setFollow(!follow);
     setFollowed(null);
   };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteKey } from '../data/types';
 import type { ReadingRow } from './derive';
-import { nextFollow, stillListed, visitorOf, type Baseline } from './follow';
+import { FOLLOW_DWELL_MS, FOLLOW_QUEUE_MAX, enqueue, headListed, mayFly, nextFollow, stillListed, visitorOf, type Baseline } from './follow';
 
 const reader = (site: SiteKey, id: string): ReadingRow => ({ id: `r:${site}:${id}`, kind: 'reader', site, who: id, what: id, pick: id });
 const bot = (site: SiteKey, id: string): ReadingRow => ({ id: `b:${site}:${id}`, kind: 'bot', site, who: id, what: id, pick: id });
@@ -106,5 +106,55 @@ describe('visitor light follows the camera row (#107)', () => {
 
   it('on the first poll, lights for the row picked: the freshest bot', () => {
     expect(visitorOf(nextFollow(null, [reader('travelmemo', 'a')], [bot('travelmemo', 'x')], ['travelmemo']).row!)).toBe('agent');
+  });
+});
+
+describe('every new row gets its turn (#138)', () => {
+  const prev: Baseline = new Map([['travelmemo', new Set<string>()]]);
+  const ids = (rows: ReadingRow[]) => rows.map((r) => r.id);
+
+  it('returns all new rows of a poll, not just the first', () => {
+    const { rows } = nextFollow(prev, [reader('travelmemo', 'a'), reader('travelmemo', 'b')], [], ['travelmemo']);
+    expect(ids(rows)).toEqual(['r:travelmemo:a', 'r:travelmemo:b']);
+  });
+
+  it('mixed kinds take turns, led by the kind that differs from the light', () => {
+    const readers = [reader('travelmemo', 'a'), reader('travelmemo', 'b')];
+    const bots = [bot('travelmemo', 'x')];
+    expect(ids(nextFollow(prev, readers, bots, ['travelmemo'], 'reader').rows)).toEqual(['b:travelmemo:x', 'r:travelmemo:a', 'r:travelmemo:b']);
+    expect(ids(nextFollow(prev, readers, bots, ['travelmemo'], 'agent').rows)).toEqual(['r:travelmemo:a', 'b:travelmemo:x', 'r:travelmemo:b']);
+  });
+
+  it('the first poll still queues one row only: no burst on load', () => {
+    expect(nextFollow(null, [reader('travelmemo', 'a')], [bot('travelmemo', 'x'), bot('travelmemo', 'y')], ['travelmemo']).rows).toHaveLength(1);
+  });
+
+  it('enqueues in order without repeats, dropping the oldest past the cap', () => {
+    expect(enqueue(['a'], ['b', 'a', 'c'])).toEqual(['a', 'b', 'c']);
+    expect(enqueue(['a', 'b', 'c'], ['d', 'e'])).toEqual(['b', 'c', 'd', 'e']);
+    // A burst bigger than the cap keeps its own first rows: they lead (the kind that differs from the light).
+    expect(enqueue(['a'], ['b', 'c', 'd', 'e', 'f'])).toEqual(['b', 'c', 'd', 'e']);
+    expect(FOLLOW_QUEUE_MAX).toBe(4);
+  });
+
+  it('drops waiting rows that left the lists before the cap, wherever they wait (Codex on #144)', () => {
+    // [A, B, C, D] waiting; C and D left; E and F arrive: A and B keep their places.
+    const listed = (id: string) => ['A', 'B', 'E', 'F'].includes(id);
+    expect(enqueue(['A', 'B', 'C', 'D'], ['E', 'F'], listed)).toEqual(['A', 'B', 'E', 'F']);
+  });
+
+  it('skips queued rows that left the lists', () => {
+    const listed = [reader('travelmemo', 'b')];
+    const { row, queue } = headListed(['r:travelmemo:a', 'r:travelmemo:b', 'r:travelmemo:c'], listed, []);
+    expect(row?.id).toBe('r:travelmemo:b');
+    expect(queue).toEqual(['r:travelmemo:b', 'r:travelmemo:c']);
+    expect(headListed(['r:travelmemo:a'], listed, [])).toEqual({ row: null, queue: [] });
+  });
+
+  it('waits for the last shot to land and dwell before the next flies', () => {
+    expect(mayFly(-Infinity, 0)).toBe(true); // nothing followed yet
+    expect(mayFly(null, 1e9)).toBe(false); // a follow sequence still runs (a place's dive included)
+    expect(mayFly(1000, 1000 + FOLLOW_DWELL_MS - 1)).toBe(false);
+    expect(mayFly(1000, 1000 + FOLLOW_DWELL_MS)).toBe(true);
   });
 });

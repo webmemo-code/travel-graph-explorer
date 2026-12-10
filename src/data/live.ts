@@ -223,14 +223,32 @@ export function listedFetches(data: LiveBySite | null, mode: string, resolves: (
 
 const HOSTS: Record<Site, string> = { travelmemo: 'https://travelmemo.com', reisememo: 'https://reisememo.ch' };
 
-/** Both blogs' snapshots; a blog whose route is missing or down is simply absent. */
-export async function fetchLive(): Promise<LiveBySite> {
+/** How often the globe polls the live feed: 5 s above the feed's snapshot life (webmemo-schema 1.23.7, #138). */
+export const LIVE_POLL_MS = 20_000;
+
+/**
+ * A blog's request, body included, gives up after this: below the poll interval, so one stalled
+ * blog cannot hold back the other or the next poll (Codex on #144).
+ */
+export const LIVE_TIMEOUT_MS = 12_000;
+
+/**
+ * Both blogs' snapshots; a blog whose route is missing, down or too slow is simply absent.
+ * `signal` aborts both requests (Live switched off).
+ */
+export async function fetchLive(opts: { signal?: AbortSignal; timeoutMs?: number; fetcher?: typeof fetch } = {}): Promise<LiveBySite> {
+  const { signal, timeoutMs = LIVE_TIMEOUT_MS, fetcher = fetch } = opts;
   const out: LiveBySite = {};
   await Promise.all([
     citiesReady(),
     ...(Object.keys(HOSTS) as Site[]).map(async (site) => {
       try {
-        const r = await fetch(`${HOSTS[site]}/wp-json/webmemo-schema/v1/live`, { cache: 'no-store' });
+        const timeout = AbortSignal.timeout(timeoutMs);
+        // A new query each poll: Reisememo's nginx cache replays the whole response for up to 50 s,
+        // max-age included, but treats a new query as a new key (entity-map#597). PHP's own
+        // snapshot still limits GA4 builds to one per SNAPSHOT_TTL.
+        const url = `${HOSTS[site]}/wp-json/webmemo-schema/v1/live?t=${Date.now()}`;
+        const r = await fetcher(url, { cache: 'no-store', signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
         if (r.ok) out[site] = (await r.json()) as LiveSnapshot;
       } catch {
         // offline or not deployed yet: the layer just shows nothing for this blog

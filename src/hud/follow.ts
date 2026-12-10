@@ -31,18 +31,59 @@ export function nextFollow(
   bots: ReadingRow[],
   present: SiteKey[],
   light: Visitor = 'agent',
-): { row: ReadingRow | null; baseline: Baseline } {
+): { row: ReadingRow | null; rows: ReadingRow[]; baseline: Baseline } {
   const baseline: Baseline = new Map(prev ?? []);
   for (const site of present) baseline.set(site, new Set([...readers, ...bots].filter((r) => r.site === site).map((r) => r.id)));
   if (!prev) {
-    return { row: bots[0] ?? readers[0] ?? null, baseline };
+    const row = bots[0] ?? readers[0] ?? null;
+    return { row, rows: row ? [row] : [], baseline };
   }
   const isNew = (r: ReadingRow) => present.includes(r.site) && !!prev.get(r.site) && !prev.get(r.site)!.has(r.id);
-  const reader = readers.find(isNew);
-  const bot = bots.find(isNew);
-  if (reader && bot) return { row: light === 'reader' ? bot : reader, baseline };
-  return { row: reader ?? bot ?? null, baseline };
+  const newReaders = readers.filter(isNew);
+  const newBots = bots.filter(isNew);
+  // Both kinds new: the kind that differs from the light leads, then the kinds take turns (#138).
+  const [lead, other] = newReaders.length && newBots.length && light === 'reader' ? [newBots, newReaders] : newReaders.length ? [newReaders, newBots] : [newBots, newReaders];
+  const rows: ReadingRow[] = [];
+  for (let i = 0; i < Math.max(lead.length, other.length); i++) rows.push(...[lead[i], other[i]].filter((r): r is ReadingRow => !!r));
+  return { row: rows[0] ?? null, rows, baseline };
 }
+
+/** At most this many rows wait for their shot (#138): a burst cannot build a backlog. */
+export const FOLLOW_QUEUE_MAX = 4;
+/** How long a followed shot stays on screen after it lands before the next queued row flies (#138). */
+export const FOLLOW_DWELL_MS = 8000;
+
+/**
+ * The follow queue after a poll (#138): waiting rows no longer `listed` leave
+ * first, wherever they wait, so they cannot take a place under the cap (Codex
+ * on #144); then `ids` are appended in order, ones already waiting not
+ * repeated. Past `max`, rows already waiting drop first, oldest first; then
+ * the poll's own rows from the end, since `ids` come in the order they should fly.
+ */
+export function enqueue(queue: string[], ids: string[], listed: (id: string) => boolean = () => true, max = FOLLOW_QUEUE_MAX): string[] {
+  const waiting = queue.filter(listed);
+  const fresh = ids.filter((id, i) => !waiting.includes(id) && ids.indexOf(id) === i).slice(0, max);
+  return [...waiting.slice(Math.max(0, waiting.length + fresh.length - max)), ...fresh];
+}
+
+/**
+ * The first queued row still in the lists, and the queue without the rows
+ * ahead of it that have left them; null when none is left.
+ */
+export function headListed(queue: string[], readers: ReadingRow[], bots: ReadingRow[]): { row: ReadingRow | null; queue: string[] } {
+  for (let i = 0; i < queue.length; i++) {
+    const row = stillListed(queue[i], readers, bots);
+    if (row) return { row, queue: queue.slice(i) };
+  }
+  return { row: null, queue: [] };
+}
+
+/**
+ * Whether the next queued row may fly (#138): the last followed shot has
+ * landed (`settledAt` is when, null while it still flies) and been on screen
+ * for `dwell`.
+ */
+export const mayFly = (settledAt: number | null, now: number, dwell = FOLLOW_DWELL_MS) => settledAt !== null && now - settledAt >= dwell;
 
 /** The globe's light for a row (#107): orange for a reader, jade for an AI agent. */
 export const visitorOf = (row: Pick<ReadingRow, 'kind'>): Visitor => (row.kind === 'bot' ? 'agent' : 'reader');

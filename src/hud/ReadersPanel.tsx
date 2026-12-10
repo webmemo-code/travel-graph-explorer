@@ -1,8 +1,7 @@
 import type { Ref } from 'react';
 import { PanelHead } from './PanelHead';
-import { READING_MAX, breakdownLine, readingNote, type ReadingRow } from './derive';
+import { READING_MAX, SPARK_BARS as BARS, breakdownLine, readingNote, type ReadingRow } from './derive';
 
-const BARS = 26;
 
 function SplitBar({ split }: { split: [number, number] }) {
   return (
