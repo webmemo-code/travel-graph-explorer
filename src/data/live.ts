@@ -244,7 +244,11 @@ export async function fetchLive(opts: { signal?: AbortSignal; timeoutMs?: number
     ...(Object.keys(HOSTS) as Site[]).map(async (site) => {
       try {
         const timeout = AbortSignal.timeout(timeoutMs);
-        const r = await fetcher(`${HOSTS[site]}/wp-json/webmemo-schema/v1/live`, { cache: 'no-store', signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+        // A new query each poll: Reisememo's nginx cache replays the whole response for up to 50 s,
+        // max-age included, but treats a new query as a new key (entity-map#597). PHP's own
+        // snapshot still limits GA4 builds to one per SNAPSHOT_TTL.
+        const url = `${HOSTS[site]}/wp-json/webmemo-schema/v1/live?t=${Date.now()}`;
+        const r = await fetcher(url, { cache: 'no-store', signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
         if (r.ok) out[site] = (await r.json()) as LiveSnapshot;
       } catch {
         // offline or not deployed yet: the layer just shows nothing for this blog

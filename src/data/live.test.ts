@@ -131,6 +131,14 @@ describe('fetchLive: one stalled blog (Codex on #144)', () => {
     expect(Date.now() - t0).toBeLessThan(5000);
   });
 
+  it('asks each blog with a new query, past a cache that replays whole responses (entity-map#597)', async () => {
+    const urls: string[] = [];
+    const spy = ((url: string | URL | Request) => (urls.push(String(url)), ok({ generated: 'x', readers: [], bots: [] }))) as typeof fetch;
+    await fetchLive({ fetcher: spy });
+    expect(urls).toHaveLength(2);
+    for (const u of urls) expect(u).toMatch(/\/wp-json\/webmemo-schema\/v1\/live\?t=\d+$/);
+  });
+
   it('ends at once when Live is switched off', async () => {
     const abort = new AbortController();
     const done = fetchLive({ fetcher, timeoutMs: 60_000, signal: abort.signal });
