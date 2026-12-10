@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+// ?raw, not node:fs: the app's tsconfig has no Node types, and CI has none to fall back on.
+import graphText from '../../public/graph.json?raw';
 import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentTargets, demoLive, fetchLive, botIcon, brandColor, fetchResolver, listedFetches, type LiveBot, type LiveBySite } from './live';
 
 describe('listedFetches (#83)', () => {
@@ -96,7 +97,7 @@ describe('brandColor (#83)', () => {
 });
 
 describe('demoLive shots (#135)', () => {
-  const graph = JSON.parse(readFileSync('public/graph.json', 'utf8'));
+  const graph = JSON.parse(graphText);
   const run = () => demoLive(graph, 135, false, true);
 
   it('names entities that exist in the snapshot', () => {
