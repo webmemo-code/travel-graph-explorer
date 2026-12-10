@@ -1626,12 +1626,24 @@ export class GraphScene {
     const path = this.live.pathOf(row);
     if (!path) return 'none';
     const reduced = this.reduced.matches;
+    this.followSettled = null;
     void this.flyPair(path, row, 'follow', reduced ? 1 : 2400).then((r) => {
+      // Landed, or ended early: either way the next queued row may count its dwell from now (#138).
+      this.followSettled = performance.now();
       // Inside, circling would swing the eye into the wheel or the shells: the interior shot holds still.
       if (r === 'done' && !reduced && !this.interiorShot) this.drift = { kind: 'pair' };
     });
     return 'started';
   }
+
+  /**
+   * When the last live-follow sequence ended, a place's dive included
+   * (performance.now()); null while it still runs, -Infinity before the first (#138).
+   */
+  get followSettledAt(): number | null {
+    return this.followSettled;
+  }
+  private followSettled: number | null = -Infinity;
 
   /**
    * Fly to a live row's pair as `owner` and flash its target on landing.

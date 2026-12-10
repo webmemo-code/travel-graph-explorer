@@ -223,6 +223,9 @@ export function listedFetches(data: LiveBySite | null, mode: string, resolves: (
 
 const HOSTS: Record<Site, string> = { travelmemo: 'https://travelmemo.com', reisememo: 'https://reisememo.ch' };
 
+/** How often the globe polls the live feed: 5 s above the feed's snapshot life (webmemo-schema 1.23.7, #138). */
+export const LIVE_POLL_MS = 20_000;
+
 /** Both blogs' snapshots; a blog whose route is missing or down is simply absent. */
 export async function fetchLive(): Promise<LiveBySite> {
   const out: LiveBySite = {};

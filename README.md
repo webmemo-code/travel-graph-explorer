@@ -104,9 +104,11 @@ and article, five at a time.
   from inside the globe. Country borders and the dot over a topic's cylinder
   only show from outside.
 - **Follow** (in the Now reading header, on by default): the feed is checked
-  every 30 seconds, and the camera flies to each newly seen reader or agent so
+  every 20 seconds, and the camera flies to each newly seen reader or agent so
   their location and destination are both in view (just the destination when
   the arc runs behind the globe), then circles it slowly until the next one.
+  New visitors wait their turn, up to four at a time: each shot stays on
+  screen for 8 seconds after it lands before the next one flies.
   The globe glows orange after a reader and jade after an AI agent, and keeps
   that light until a different visitor arrives or you click a row of the other
   kind. When one check brings both, the kind that differs from the current

@@ -1,4 +1,4 @@
-import type { BotTier, LiveBySite, LiveSnapshot } from '../data/live';
+import { LIVE_POLL_MS, type BotTier, type LiveBySite, type LiveSnapshot } from '../data/live';
 import type { SiteKey, SiteMode } from '../data/types';
 
 export type ReadingRow = {
@@ -181,10 +181,13 @@ export function sampleOf(data: LiveBySite): Sample {
   return { both: n('both'), travelmemo: n('travelmemo'), reisememo: n('reisememo') };
 }
 
-/** 25 deterministic points around the first sample, so ?live=demo previews look alive. */
+/** Sparkline bars: one per poll, 13 minutes of them whatever the poll interval (39 at 20 s; 26 at 30 s before #138). */
+export const SPARK_BARS = Math.round((13 * 60_000) / LIVE_POLL_MS);
+
+/** A full sparkline's worth of deterministic points before the first sample, so ?live=demo previews look alive. */
 export function demoHistory(first: Sample): Sample[] {
   const wobble = (i: number) => 1 + 0.22 * Math.sin(i * 1.9 + 0.7) + 0.12 * Math.sin(i * 4.3 + 2.1);
-  return Array.from({ length: 25 }, (_, i) => ({
+  return Array.from({ length: SPARK_BARS - 1 }, (_, i) => ({
     both: Math.max(1, Math.round(first.both * wobble(i))),
     travelmemo: Math.max(1, Math.round(first.travelmemo * wobble(i + 3))),
     reisememo: Math.max(1, Math.round(first.reisememo * wobble(i + 7))),
