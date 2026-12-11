@@ -77,7 +77,9 @@ them. A page view is a distinct country, city and page title in GA4 Realtime
 over the last 30 minutes, not a person. Under the count, the views split into
 articles and other pages, such as the homepage, archives or titles the feed could
 not match to an article. Now reading lists the article views, one row per place
-and article, five at a time.
+and article, five at a time, newest first. GA4 gives no arrival time, so
+"newest" means first seen by the viewer: a new row joins the top, and the rest
+keep their places between polls.
 
 - **Readers** of the last 30 minutes glow at their city, with a flowing line to
   the article they read (GA4 Realtime): solid orange for Travelmemo, dashed
