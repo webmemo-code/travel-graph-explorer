@@ -13,7 +13,7 @@ import { ReadersPanel, ReadersStrip, ReadingPanel } from './hud/ReadersPanel';
 import { ServedStrip } from './hud/ServedStrip';
 import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
-import { SPARK_BARS, demoHistory, liveStats, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
+import { SPARK_BARS, byFirstSeen, demoHistory, liveStats, observeReaders, readerIds, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type FirstSeen, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
 import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
@@ -121,6 +121,8 @@ function Viewer({ graph }: { graph: Graph }) {
   const [liveState, setLiveState] = useState<LiveBySite | null>(null);
   // Reader count per poll this session, for the sparkline (last 26).
   const [history, setHistory] = useState<Sample[]>([]);
+  // When this viewer first saw each reader row, both blogs (#147): orders the reading list only.
+  const [firstSeen, setFirstSeen] = useState<FirstSeen>(() => new Map());
   useEffect(() => {
     fetch('atlas/articles.json')
       .then((r) => r.json())
@@ -165,10 +167,12 @@ function Viewer({ graph }: { graph: Graph }) {
     if (!live) {
       sceneRef.current?.setLive(null);
       setLiveState(null);
+      setFirstSeen(new Map());
       return;
     }
     let stop = false;
     const abort = new AbortController(); // Live off: drop the requests in flight
+    let polls = 0;
     let busy = false; // one poll at a time: a slow one is never overtaken, so older data never lands last (#138)
     const load = async () => {
       if (busy) return;
@@ -190,6 +194,9 @@ function Viewer({ graph }: { graph: Graph }) {
       }
       if (stop) return;
       setLiveState(data);
+      const ids = readerIds(data, (site, post) => posts.has(`post:${site}:${post}`));
+      const n = ++polls;
+      setFirstSeen((prev) => observeReaders(prev, ids, n));
       if (Object.keys(data).length) {
         const now = sampleOf(data);
         setHistory((h) => [...(h.length || !liveParam?.startsWith('demo') ? h : demoHistory(now)), now].slice(-SPARK_BARS));
@@ -204,7 +211,7 @@ function Viewer({ graph }: { graph: Graph }) {
       abort.abort();
       clearInterval(id);
     };
-  }, [live, graph, liveParam]);
+  }, [live, graph, posts, liveParam]);
   useEffect(() => {
     sceneRef.current?.setView(view);
   }, [view]);
@@ -239,7 +246,7 @@ function Viewer({ graph }: { graph: Graph }) {
       });
   }, [query, selected, posts, live]);
 
-  // Reader rows (as given) and AI agent rows (newest first); each row flies to what is
+  // Reader rows (feed order; the reading list re-sorts its copy, #147) and AI agent rows (newest first); each row flies to what is
   // being read. Only page views on an article the graph knows become rows; the
   // counter shows the rest as other pages (#119). A row is a place and page, not a person.
   const reading = useMemo(() => {
@@ -658,7 +665,9 @@ function Viewer({ graph }: { graph: Graph }) {
     setFollow(!follow);
     setFollowed(null);
   };
-  const readingPanel = <ReadingPanel rows={reading.readers} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} onFollow={toggleFollow} />;
+  // Newest observed first for display only; Follow keeps reading.readers as the feed gives it (#147).
+  const readingRows = useMemo(() => byFirstSeen(reading.readers, firstSeen), [reading.readers, firstSeen]);
+  const readingPanel = <ReadingPanel rows={readingRows} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} onFollow={toggleFollow} />;
   const retrievalShare = shareLine(graph.system);
   const agentsPanel = <AgentsPanel rows={reading.bots} count={stats.bots} onPick={pickHit} active={followed} />;
 

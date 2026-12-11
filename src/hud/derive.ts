@@ -154,6 +154,55 @@ export function agentsNote(rows: number, fetches: number): string | null {
 /** A Now reading row's id: one per blog, place and article. */
 export const readerRowId = (site: SiteKey, r: { country: string; city: string; post: number | null }) => `r:${site}:${r.country}:${r.city}:${r.post}`;
 
+/**
+ * When this viewer first observed each reader row (#147): the poll, and the row's
+ * place in that poll's response. The feed has no arrival time, so this is the
+ * only "newest" there is. `site` lets a blog without readers this poll keep its rows.
+ */
+export type FirstSeen = Map<string, { site: SiteKey; poll: number; pos: number }>;
+
+/**
+ * Each blog's resolvable reader row ids in feed order, for blogs whose readers
+ * came back usable (`readers_status` ok). A blog missing or in error is left
+ * out, so observeReaders keeps its rows. Both blogs count, whatever the filter.
+ */
+export function readerIds(data: LiveBySite, resolves: (site: SiteKey, post: number) => boolean): Partial<Record<SiteKey, string[]>> {
+  const out: Partial<Record<SiteKey, string[]>> = {};
+  for (const [site, snap] of Object.entries(data) as [SiteKey, LiveSnapshot | undefined][])
+    if (snap?.readers_status === 'ok') out[site] = snap.readers.filter((r) => r.post !== null && resolves(site, r.post)).map((r) => readerRowId(site, r));
+  return out;
+}
+
+/**
+ * First-seen state after a poll (#147). A blog in `ids` replaces its rows: rows
+ * already seen keep their entry, new ones get `poll` and their place in the whole
+ * batch (both blogs, in the order given), gone ones leave (so a row that returns later counts as new). A blog not
+ * in `ids` keeps its rows as they were.
+ */
+export function observeReaders(prev: FirstSeen, ids: Partial<Record<SiteKey, string[]>>, poll: number): FirstSeen {
+  const next: FirstSeen = new Map();
+  for (const [id, seen] of prev) if (!(seen.site in ids)) next.set(id, seen);
+  // One position across the whole batch (Codex on #148): rows of both blogs first seen in
+  // the same poll never tie, so the blogs answering in another order cannot swap them.
+  let pos = 0;
+  for (const [site, list] of Object.entries(ids) as [SiteKey, string[]][])
+    for (const id of list) {
+      if (!next.has(id)) next.set(id, prev.get(id) ?? { site, poll, pos });
+      pos++;
+    }
+  return next;
+}
+
+/**
+ * Reader rows newest observed first (#147): later poll first, then the place
+ * the row had in the poll it was first seen in, so a feed that only reorders
+ * rows leaves the list as it was. Rows without an entry lead, in given order.
+ */
+export function byFirstSeen(rows: ReadingRow[], seen: FirstSeen): ReadingRow[] {
+  const key = (r: ReadingRow) => seen.get(r.id) ?? { poll: Infinity, pos: 0 };
+  return [...rows].sort((a, b) => key(b).poll - key(a).poll || key(a).pos - key(b).pos);
+}
+
 /** Rows Now reading shows at most. */
 export const READING_MAX = 5;
 
