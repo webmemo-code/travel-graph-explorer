@@ -175,17 +175,21 @@ export function readerIds(data: LiveBySite, resolves: (site: SiteKey, post: numb
 
 /**
  * First-seen state after a poll (#147). A blog in `ids` replaces its rows: rows
- * already seen keep their entry, new ones get `poll` and their place in the
- * list, gone ones leave (so a row that returns later counts as new). A blog not
+ * already seen keep their entry, new ones get `poll` and their place in the whole
+ * batch (both blogs, in the order given), gone ones leave (so a row that returns later counts as new). A blog not
  * in `ids` keeps its rows as they were.
  */
 export function observeReaders(prev: FirstSeen, ids: Partial<Record<SiteKey, string[]>>, poll: number): FirstSeen {
   const next: FirstSeen = new Map();
   for (const [id, seen] of prev) if (!(seen.site in ids)) next.set(id, seen);
+  // One position across the whole batch (Codex on #148): rows of both blogs first seen in
+  // the same poll never tie, so the blogs answering in another order cannot swap them.
+  let pos = 0;
   for (const [site, list] of Object.entries(ids) as [SiteKey, string[]][])
-    list.forEach((id, pos) => {
+    for (const id of list) {
       if (!next.has(id)) next.set(id, prev.get(id) ?? { site, poll, pos });
-    });
+      pos++;
+    }
   return next;
 }
 

@@ -40,9 +40,18 @@ describe('reading list newest observed first (#147)', () => {
     expect(order([...rows(['t1', 't2']), ...rows(['r1'], 'reisememo')], seen)).toEqual(['t2', 't1', 'r1']);
   });
 
+  it('keeps the combined order when the blogs answer in the other order (Codex on #148)', () => {
+    const t = rows(['t1', 't2']);
+    const r = rows(['r1', 'r2'], 'reisememo');
+    const first = run({ travelmemo: ['t1', 't2'], reisememo: ['r1', 'r2'] });
+    expect(order([...t, ...r], first)).toEqual(['t1', 't2', 'r1', 'r2']);
+    const second = observeReaders(first, { reisememo: ['r1', 'r2'], travelmemo: ['t1', 't2'] }, 2);
+    expect(order([...r, ...t], second)).toEqual(['t1', 't2', 'r1', 'r2']);
+  });
+
   it('keeps a blog whose readers are missing this poll, and clears it on a good empty poll', () => {
     const kept = run({ travelmemo: ['t1'], reisememo: ['r1'] }, { travelmemo: ['t1'] });
-    expect(kept.get('r1')).toEqual({ site: 'reisememo', poll: 1, pos: 0 });
+    expect(kept.get('r1')).toEqual({ site: 'reisememo', poll: 1, pos: 1 });
     const cleared = observeReaders(kept, { travelmemo: ['t1'], reisememo: [] }, 3);
     expect(cleared.has('r1')).toBe(false);
   });
