@@ -136,6 +136,12 @@ night by `scripts/scheduled_viz_snapshot.ps1` in
 they change. `pnpm check:snapshot [graph.json] [headings.json]` runs the
 guide's validation on a snapshot before it is committed.
 
+`headings.json` holds each article's title and H2 outline and, from the
+entity-map export of #149 on, its excerpt, update date and OKF Markdown link.
+The article panel shows the excerpt under "In this article", the date as a
+badge and the link as "Read in Markdown"; a snapshot without them shows the
+panel as before.
+
 ## On a phone
 
 The panels become a strip and swipeable cards (held sideways: the panels in
