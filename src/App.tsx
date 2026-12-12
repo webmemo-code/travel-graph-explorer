@@ -18,6 +18,7 @@ import { useMedia } from './hud/useMedia';
 import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
 import { LEAVE_MS, SWISS_CLOSED, swissPhase } from './hud/swissPhase';
+import { articleView, type ArticleDetail } from './hud/articleDetail';
 import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
 import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor } from './data/model';
@@ -76,9 +77,9 @@ export default function App() {
   return <Viewer graph={graph} />;
 }
 
-// Article titles and H2 outlines (public/headings.json), loaded the first time
-// an article or a search needs them; until then titles come from the URL slug.
-type ArticleDetail = { title: string; h2?: string[] };
+// Article titles, H2 outlines and (#149) excerpt, update date and Markdown link
+// (public/headings.json), loaded the first time an article or a search needs them;
+// until then titles come from the URL slug.
 let DETAILS: Record<string, ArticleDetail> = {};
 let detailsRequested = false;
 const detailOf = (p: GraphPost): ArticleDetail | undefined => DETAILS[`${p.site}:${p.id}`];
@@ -958,6 +959,7 @@ function chipFor(n: GraphNode, label: string, onPick: (key: string) => void) {
 
 function Article({ post, byKey, onPick, photo }: { post: GraphPost; byKey: Map<string, GraphNode>; onPick: (key: string) => void; photo?: string }) {
   const entities = post.entities.map((k) => byKey.get(k)).filter(Boolean) as GraphNode[];
+  const view = articleView(detailOf(post), post.url);
   return (
     <aside className="hud details">
       {photo && <img className="hero" src={photo} alt="" loading="lazy" />}
@@ -966,24 +968,33 @@ function Article({ post, byKey, onPick, photo }: { post: GraphPost; byKey: Map<s
       <div className="badges">
         <span className={`perf ${post.perf}`}>{PERF_TEXT[post.perf]}</span>
         {post.cluster !== '_unclustered' && <span>need: {post.cluster}</span>}
+        {view.updated && <span>{view.updated}</span>}
       </div>
-      <p>
+      <p className="links">
         <a className="ext" href={post.url} target="_blank" rel="noreferrer">
           Read the article ↗
         </a>
+        {view.markdown && (
+          <a className="ext" href={view.markdown} target="_blank" rel="noreferrer" title="Open the article’s curated OKF document in Markdown">
+            Read in Markdown ↗
+          </a>
+        )}
       </p>
       <section>
         <h3>Tagged with ({entities.length})</h3>
         {entities.map((n) => chipFor(n, labelFor(n, post.site), onPick))}
       </section>
-      {detailOf(post)?.h2 && (
+      {view.inThisArticle && (
         <section>
           <h3>In this article</h3>
-          <ol className="outline">
-            {detailOf(post)!.h2!.map((h) => (
-              <li key={h}>{h}</li>
-            ))}
-          </ol>
+          {view.excerpt && <p className="excerpt">{view.excerpt}</p>}
+          {view.outline.length > 0 && (
+            <ol className="outline">
+              {view.outline.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ol>
+          )}
         </section>
       )}
     </aside>

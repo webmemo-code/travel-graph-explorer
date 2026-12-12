@@ -343,6 +343,8 @@ a.ext:hover { text-decoration: underline; }
 .live-legend i.line.dashed { border-top-style: dashed; }
 .live-legend i.diamond { width: 7px; height: 7px; border: 2px solid; border-radius: 1px; transform: rotate(45deg); background: none; box-shadow: none; }
 
+.excerpt { margin: 0 0 10px; line-height: 1.45; color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .outline { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; line-height: 1.35; }
 .outline li::marker { color: var(--muted); }
 
