@@ -42,6 +42,8 @@ describe('updatedLabel (#149)', () => {
     expect(updatedLabel('2026-12-03')).toBe('Updated 3 Dec 2026');
     expect(updatedLabel('2026-12-03T09:15:00')).toBeNull();
     expect(updatedLabel('2026-13-45')).toBeNull();
+    expect(updatedLabel('2026-02-30')).toBeNull();
+    expect(updatedLabel('2028-02-29')).toBe('Updated 29 Feb 2028');
     expect(updatedLabel(undefined)).toBeNull();
   });
 });

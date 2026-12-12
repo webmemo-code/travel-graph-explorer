@@ -975,7 +975,7 @@ function Article({ post, byKey, onPick, photo }: { post: GraphPost; byKey: Map<s
           Read the article ↗
         </a>
         {view.markdown && (
-          <a className="ext" href={view.markdown} target="_blank" rel="noreferrer" title="The same article as an OKF Markdown document, as AI agents read it">
+          <a className="ext" href={view.markdown} target="_blank" rel="noreferrer" title="Open the article’s curated OKF document in Markdown">
             Read in Markdown ↗
           </a>
         )}
