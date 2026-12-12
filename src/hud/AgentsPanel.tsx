@@ -8,7 +8,12 @@ export function AgentsPanel({ rows, count, onPick, active }: { rows: ReadingRow[
     <section className="hud panel agents" aria-label="AI agents">
       <PanelHead dot="jade" label="AI agents" right={<span key={count} className="flick">{count} {count === 1 ? 'fetch' : 'fetches'}</span>} />
       {/* A sample, not coverage (#122): article pages come from the page cache and never reach the live feed. */}
-      <p className="note sample">Live sample · cached article traffic excluded</p>
+      <p
+        className="note sample"
+        title="Agents reading an article get a cached copy, which never reaches the live feed. The Served line at the bottom gives the 30-day split, cached pages included."
+      >
+        Entity pages only · article reads are cached
+      </p>
       <ul className="rows">
         {rows.slice(0, AGENT_ROWS).map((r) => (
           <li key={r.id} className={r.id === active ? 'flick following' : 'flick'} aria-current={r.id === active || undefined}>
