@@ -89,9 +89,10 @@ keep their places between polls.
   user's behalf). Each hovers over the country its request came from
   (Cloudflare on Travelmemo, IPinfo Lite on Reisememo) and beams to the article
   or entity it fetched. When the country is unknown it hovers over the
-  operator's headquarters instead. Agents on article pages are not seen,
-  because the page cache serves those without PHP, so the panel calls its list
-  a live sample. Served counts entity pages and EntityMap files apart; under
+  operator's headquarters instead. Agents on HTML article pages are not seen,
+  because the page cache serves those without PHP, so the panel's note calls
+  its list a live sample of entity pages and OKF articles. Served counts
+  entity pages and EntityMap files apart; under
   it, a line from `system.json` gives the real 30-day split of AI-crawler
   requests across both blogs (cached pages included, images excluded), hidden
   when the file lacks it. Each satellite and each row
