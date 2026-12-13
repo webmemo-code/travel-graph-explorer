@@ -10,7 +10,9 @@
 // Automatic opening (#156): a closed inset opens by itself when the lens becomes
 // eligible, unless the reader dismissed it (✕, Escape on the inset or its button,
 // the button) this session. A system close (Live off, another view, the tour) is not
-// a dismissal. The button still opens a dismissed lens by hand.
+// a dismissal. The button still opens a dismissed lens by hand. An inset that opened
+// by itself yields to a panel the reader selects (the place Lens, the phone's details
+// sheet) and opens again once that is gone; one opened from the button stays.
 
 export type Phase = 'closed' | 'open' | 'leaving' | 'fading';
 
@@ -30,6 +32,8 @@ export type SwissEvent =
   | { type: 'open'; eligible: boolean }
   /** A close the app makes itself: Live off, another view, the tour. */
   | { type: 'close' }
+  /** The reader selected a panel the inset would cover: an inset that opened by itself closes; not a dismissal. */
+  | { type: 'yield' }
   /** A close by the reader: ✕, Escape, the button. Turns automatic opening off. */
   | { type: 'dismiss' }
   /**
@@ -56,6 +60,8 @@ export function swissPhase(s: SwissState, e: SwissEvent): SwissState {
       return e.eligible ? { ...s, phase: 'open', expired: false, auto: false } : s;
     case 'close':
       return closed(s);
+    case 'yield':
+      return s.phase !== 'closed' && s.auto ? closed(s) : s;
     case 'dismiss':
       return { ...SWISS_CLOSED, dismissed: true };
     case 'eligible':

@@ -306,11 +306,6 @@ function Viewer({ graph }: { graph: Graph }) {
   swissReasonRef.current = swissReason;
   const [swissState, swissDispatch] = useReducer(swissPhase, null, () => initialSwiss(sessionStore()));
   const [swissNote, setSwissNote] = useState('');
-  // Opens by itself (#156), but not over the place Lens: the inset replaces it, so a poll
-  // would pull away a control the reader is using (Codex on #156). Rechecked when it closes.
-  const placeLensOpen = selected !== null && byKey.get(selected)?.class === 'places';
-  const swissAutoOk = swissOk && !placeLensOpen;
-  useEffect(() => swissDispatch({ type: 'eligible', eligible: swissOk, autoOpen: swissAutoOk }), [swissOk, swissAutoOk]);
   // Announce an automatic opening only; focus and camera stay where they are.
   const swissWasClosed = useRef(true);
   useEffect(() => {
@@ -321,7 +316,11 @@ function Viewer({ graph }: { graph: Graph }) {
   // Live off, another view or the tour: the lens has nothing to show there, so it closes outright.
   const touring = tourStep !== null;
   useEffect(() => {
-    if (!live || view !== 'graph' || touring) swissDispatch({ type: 'close' });
+    if (!live || view !== 'graph' || touring) {
+      swissDispatch({ type: 'close' });
+      // Clear the opening announcement, so the next automatic opening is a new text to announce (Codex on #159).
+      setSwissNote('');
+    }
   }, [live, view, touring]);
   useEffect(() => {
     if (swissState.phase === 'leaving' && !swissState.expired) {
@@ -556,6 +555,17 @@ function Viewer({ graph }: { graph: Graph }) {
   const noTour = tourStep === null;
   const showLive = view === 'graph' && live;
   const sheetOpen = noTour && !!(node || post || info || need);
+  // Swiss lens auto-open (#156) never covers a panel the reader selected (Codex on #156, #159):
+  // the place Lens (the inset replaces it) or, on a phone, the details sheet. An inset that
+  // opened by itself yields to one, then opens again once it is gone, if still eligible.
+  const swissCovers = (node?.class === 'places' && view === 'graph') || (mobile && sheetOpen);
+  const swissAutoOk = swissOk && !swissCovers;
+  useEffect(() => swissDispatch({ type: 'eligible', eligible: swissOk, autoOpen: swissAutoOk }), [swissOk, swissAutoOk]);
+  useEffect(() => {
+    if (!swissCovers) return;
+    swissDispatch({ type: 'yield' });
+    setSwissNote('');
+  }, [swissCovers]);
   const cardsShown = mobile && noTour && !sheetOpen;
   // Panels in the phone's swipe row: the peek and page dots only when there is more than one.
   const cardCount = (showLive ? 3 : 0) + 1; // reading, agents, served when Live is on; the legend always

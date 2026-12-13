@@ -77,8 +77,25 @@ describe('swissPhase automatic opening (#156)', () => {
     expect(run(deferred, back).phase).toBe('open');
     // mixed by then: stays closed, and the button stays hidden with eligibility
     expect(run(deferred, lost).phase).toBe('closed');
-    // deferral never closes an inset that is already open
+    // deferral alone never closes an inset that is already open
     expect(run(back, deferred).phase).toBe('open');
+  });
+  it('an automatic inset yields to a panel the reader selects, then opens again (Codex on #159)', () => {
+    const yieldTo: SwissEvent = { type: 'yield' };
+    // selection after auto-open: closes, not a dismissal, opens again once the panel is gone
+    const yielded = run(back, deferred, yieldTo);
+    expect(yielded).toEqual(SWISS_CLOSED);
+    expect(swissPhase(yielded, back)).toMatchObject({ phase: 'open', auto: true });
+    // also while leaving or fading
+    expect(run(back, lost, yieldTo)).toEqual(SWISS_CLOSED);
+    expect(run(back, lost, { type: 'expire' }, yieldTo)).toEqual(SWISS_CLOSED);
+    // selection before the qualifying poll: nothing to yield, the opening waits
+    expect(run(yieldTo, deferred).phase).toBe('closed');
+    expect(run(yieldTo, deferred, back).phase).toBe('open');
+  });
+  it('an inset opened from the button does not yield', () => {
+    expect(run(open, { type: 'yield' })).toMatchObject({ phase: 'open', auto: false });
+    expect(run(back, { type: 'dismiss' }, open, { type: 'yield' }).phase).toBe('open');
   });
 });
 
