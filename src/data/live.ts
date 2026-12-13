@@ -307,10 +307,11 @@ const SWISS_DEMO: [string, string][] = [['CH', 'Zurich'], ['CH', 'Bern'], ['CH',
  * The fixed agent fetches of ?live=demo-shots (#135), one per camera case, newest
  * first so live follow takes the topic: a topic on the wheel, an interior entity
  * away from it, a country that starts on the far side of the globe from home,
- * and an entity whose interior shot falls back on a phone. #154 appends two,
- * after the #135 four so its recipe holds: an OKF article fetch (Travelmemo's
- * Sossusvlei post), and a place far below its agent's headquarters, so the
- * outside shot raises a stand-in (#82). `country` is sent as the blogs send it
+ * and an entity whose interior shot falls back on a phone. #154 appends three,
+ * after the #135 four so its recipe holds: an OKF article fetch too far from its
+ * agent to frame both (Travelmemo's Sossusvlei post), a place far below its
+ * agent's headquarters, so the outside shot raises a stand-in (#82), and an OKF
+ * article fetch whose two ends fit one shot (the San Francisco post). `country` is sent as the blogs send it
  * and ignored by the globe (#154).
  */
 export const DEMO_SHOTS: { bot: string; entity?: string; post?: number; country: string }[] = [
@@ -321,6 +322,8 @@ export const DEMO_SHOTS: { bot: string; entity?: string; post?: number; country:
   { bot: 'oai-searchbot', entity: 'organizations/wilderness-safaris', country: 'US' },
   { bot: 'claude-searchbot', post: 17101, country: 'US' },
   { bot: 'amazonbot', entity: 'places/namibia', country: 'US' },
+  // An OKF article whose agent and destination fit in one outside shot (Codex on #157).
+  { bot: 'chatgpt-user', post: 4448, country: 'US' },
 ];
 
 /**

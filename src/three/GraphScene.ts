@@ -208,6 +208,16 @@ interface InteriorShot {
   key?: CameraKeyframe;
 }
 
+/** What shotReport measures (dev only). */
+export interface ShotReport {
+  interior: boolean;
+  entity: string | null;
+  label: boolean;
+  satInFrame: boolean;
+  agentLabel: boolean;
+  pair: { row: string; satInFrame: boolean; endInFrame: boolean; agentLabel: boolean; proxyInFrame: boolean | null } | null;
+}
+
 export class GraphScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -357,6 +367,14 @@ export class GraphScene {
   private proxyShot: { eyeR: number; at: number } | null = null;
   /** The live shot that shows an agent's entity from inside (#135): its label is held on until the viewer moves on. */
   private interiorShot: InteriorShot | null = null;
+  /** The last live row flown to, for shotReport (dev only). */
+  private pairReport: { row: string } | null = null;
+  /**
+   * The caption of the agent a live row's flight shows, held like an interior shot's
+   * (Codex on #157): outside, agent captions are otherwise hidden (#88), so an article
+   * fetch framed from outside would show the satellite unnamed.
+   */
+  private pairCaption: { key: string; row: string; at: number } | null = null;
   /** Top edge (viewport px) of a pop-up over the globe's lower part, such as the Lens; interior shots stay above it. */
   private coverTop: number | null = null;
   /** Bumped by every flight, by Follow off and by a tour: a pending dive (#135) that sees it change gives up. */
@@ -1521,6 +1539,8 @@ export class GraphScene {
   select(key: string | null, fly = true, { pair, owner = 'select' }: { pair?: string; owner?: CameraOwner } = {}) {
     this.selected = key;
     if (key) this.drift = null;
+    this.pairCaption = null;
+    this.holdLabels();
     this.applyStyle();
     this.refreshFocus();
     if (!fly) return;
@@ -1528,6 +1548,7 @@ export class GraphScene {
     if (!key) return this.atHome && !this.flight ? undefined : this.flyHome(1600, owner);
     const path = pair && this.view === 'graph' && this.live.group.visible ? this.live.pathOf(pair) : null;
     if (path) return void this.flyPair(path, pair!, owner, 1900);
+    this.pairReport = null;
     this.live.setProxy(null);
     this.setInteriorShot(null);
     const shot = this.shotFor(key);
@@ -1660,6 +1681,9 @@ export class GraphScene {
    * a touch, Follow off, a tour or the row going away before the dive cancels it.
    */
   private flyPair(path: LivePath, row: string, owner: CameraOwner, ms: number): Promise<FlightResult> {
+    if (import.meta.env.DEV) this.pairReport = { row };
+    this.pairCaption = path.sat ? { key: path.sat, row, at: performance.now() } : null;
+    this.holdLabels();
     const flashed = (r: FlightResult) => (this.flashOnLanding(row, r), r);
     if (!this.isPlace(path)) return this.flyTo(this.pairShot(path, row), ms, owner).then(flashed);
     const plan = placePlan({ reduced: this.reduced.matches, eyeInside: this.camera.position.length() < DOME_R, owner });
@@ -1761,6 +1785,12 @@ export class GraphScene {
    */
   private checkProxy() {
     this.checkInteriorShot();
+    const c = this.pairCaption;
+    // Let go of the caption as the interior shot lets go of its own: touched, a tour, another view, or the row gone.
+    if (c && (this.touchedAt > c.at || this.touring || this.view !== 'graph' || !this.live.group.visible || !this.live.pathOf(c.row))) {
+      this.pairCaption = null;
+      this.holdLabels();
+    }
     if (!this.proxyShot || !this.live.proxyShown) return;
     const touched = this.touchedAt > this.proxyShot.at;
     // Zoomed out: judged only once the flight has landed, since it starts from wherever the camera was.
@@ -1804,9 +1834,15 @@ export class GraphScene {
     const changed = shot?.entity !== this.interiorShot?.entity;
     const held = !!shot !== !!this.interiorShot;
     this.interiorShot = shot;
-    this.labels.hold(shot?.satLabel ? [shot.satLabel] : []);
+    this.holdLabels();
     if (changed) this.applyStyle();
     if (held) this.dimFocus();
+  }
+
+  /** Captions shown first and whole: the interior shot's agent, and the agent of the live row flown to. */
+  private holdLabels() {
+    const keys = [this.interiorShot?.satLabel, this.pairCaption?.key].filter((k): k is string => !!k);
+    this.labels.hold([...new Set(keys)]);
   }
 
   /** The selection's focus and hotspot lines at full strength, or faded back behind an interior shot's beam. */
@@ -1840,22 +1876,40 @@ export class GraphScene {
    * Dev check for the interior shot (#135): whether one is held, whether its
    * entity's label rendered wholly inside the HUD's free rectangle, whether
    * the satellite is inside it, and whether the agent's caption rendered
-   * wholly inside it too (Codex on #142), from the current camera.
+   * wholly inside it too (Codex on #142), from the current camera. `pair`
+   * checks the last live row flown to from any shot, outside ones included
+   * (Codex on #157): whether both ends and the caption are in frame, and a
+   * stand-in when one is shown (null when none).
    */
-  shotReport(): { interior: boolean; entity: string | null; label: boolean; satInFrame: boolean; agentLabel: boolean } {
-    const s = this.interiorShot;
-    if (!s) return { interior: false, entity: null, label: false, satInFrame: false, agentLabel: false };
+  shotReport(): ShotReport {
     const { clientWidth: w, clientHeight: h } = this.container;
     const { top, right, bottom, left } = this.insets;
-    const n = s.sat.clone().project(this.camera);
-    const x = ((n.x + 1) / 2) * w;
-    const y = ((1 - n.y) / 2) * h;
     const floor = Math.min(h - bottom, this.coverTop ?? Infinity); // above an open pop-up too
-    const satInFrame = n.z < 1 && x >= left && x <= w - right && y >= top && y <= floor;
+    const inFrame = (p: THREE.Vector3) => {
+      const n = p.clone().project(this.camera);
+      const x = ((n.x + 1) / 2) * w;
+      const y = ((1 - n.y) / 2) * h;
+      return n.z < 1 && x >= left && x <= w - right && y >= top && y <= floor;
+    };
     const inFree = (r: [number, number, number, number] | null) => !!r && r[0] >= left && r[2] <= w - right && r[1] >= top && r[3] <= floor;
+    // The last live pair flown to, whatever shot it got (#154): both ends, the agent's caption, a stand-in.
+    const q = this.pairReport;
+    const path = q ? this.live.pathOf(q.row) : null;
+    const proxy = this.live.proxyAt;
+    const pair = path
+      ? {
+          row: q!.row,
+          satInFrame: inFrame(path.points[0]),
+          endInFrame: inFrame(path.points[path.points.length - 1]),
+          agentLabel: !!path.sat && inFree(this.labels.placed(path.sat)),
+          proxyInFrame: proxy ? inFrame(proxy) : null,
+        }
+      : null;
+    const s = this.interiorShot;
+    if (!s) return { interior: false, entity: null, label: false, satInFrame: false, agentLabel: false, pair };
     const label = inFree(this.labels.placed(s.entity));
     const agentLabel = !!s.satLabel && inFree(this.labels.placed(s.satLabel));
-    return { interior: true, entity: s.entity, label, satInFrame, agentLabel };
+    return { interior: true, entity: s.entity, label, satInFrame: inFrame(s.sat), agentLabel, pair };
   }
 
   /** Half-angle tangents of the HUD's free rectangle, for framing (one focal length for both axes). */

@@ -427,6 +427,11 @@ export class LiveLayer {
     this.proxy = { row, at: at.clone(), alpha: 0, show: true, mesh, icon, beam, link };
   }
 
+  /** Where the shown stand-in hovers, or null when none is shown. */
+  get proxyAt(): THREE.Vector3 | null {
+    return this.proxy?.show ? this.proxy.at : null;
+  }
+
   /** Whether a stand-in is shown or still fading in. */
   get proxyShown(): boolean {
     return !!this.proxy?.show;

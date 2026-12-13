@@ -1,5 +1,5 @@
 // Camera captures for #154: each ?live=demo-shots row from home, desktop and narrow.
-// Usage: node capture.mjs <baseUrl> <outDir> <tag> [port]
+// Usage: node capture.mjs <baseUrl> <outDir> <tag> [port]   (CHROME=<path> for another browser)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -14,7 +14,13 @@ const CASES = [
   ['4-fallback', /Wilderness/],
   ['5-okf-article', /Sossusvlei|Deadvlei/i],
   ['6-standin', /Namibia/],
+  ['7-okf-fits', /San Francisco/],
 ];
+// Rows past the panel's five (AGENT_ROWS) are selected through the scene, as their click would.
+const SCENE_ROWS = {
+  '6-standin': ['places/namibia', 'b:travelmemo:amazonbot:ontology:places/namibia'],
+  '7-okf-fits': ['post:travelmemo:4448', 'b:travelmemo:chatgpt-user:okf:4448'],
+};
 const VIEWS = {
   desktop: { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false },
   narrow: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true },
@@ -54,28 +60,38 @@ for (const [view, metrics] of Object.entries(VIEWS)) {
     await wait(300);
     const reset = await clickText(/^Reset view$/);
     await wait(2500);
-    // The panel lists AGENT_ROWS (5); the sixth demo row is selected through the scene, as its click would.
-    const row = name === '6-standin'
-      ? await ev(`(__scene.select('places/namibia', true, { pair: 'b:travelmemo:amazonbot:ontology:places/namibia' }), 'scene select')`)
+    // Places land outside, pause DIVE_PAUSE_MS (1 s) while the border flashes, then dive. Headless Chrome can
+    // stall longer than that between polls, so the page holds that one timer until the outside frame is
+    // taken (Codex on #157); every other timer runs as usual.
+    const place = /place|standin/.test(name);
+    if (place) await ev(`(() => { const st = window.setTimeout; window.__held = null; window.setTimeout = (fn, ms, ...a) => {
+      if (ms !== 1000 || window.__held) return st(fn, ms, ...a);
+      window.__held = fn; window.setTimeout = st; return 0; }; })()`);
+    const row = SCENE_ROWS[name]
+      ? await ev(`(__scene.select(${JSON.stringify(SCENE_ROWS[name][0])}, true, { pair: ${JSON.stringify(SCENE_ROWS[name][1])} }), 'scene select')`)
       : await ev(`(() => { const el = [...document.querySelectorAll('.agents li button')].find((b) => ${re}.test(b.innerText)); if (!el) return 'missing'; el.click(); return el.innerText.replace(/\\s+/g, ' '); })()`);
-    // Places land outside first (border flash, stand-in if any), then dive: note whether a stand-in ever
-    // showed, and keep a frame from the outside leg.
+    const measure = (extra) => ev(`JSON.stringify({ ...__scene.shotReport(), eyeR: +__scene.camera.position.length().toFixed(1)${extra} })`);
     let proxyEver = false;
+    let outside = null;
     const t0 = Date.now();
-    let mid = false;
-    while (Date.now() - t0 < (/place|standin/.test(name) ? 14000 : 7000)) {
-      await sleep(250);
+    let end = place ? 14000 : 7000;
+    while (Date.now() - t0 < end) {
+      await sleep(100);
       if ((await ev('__scene.live.proxyShown')) === true) proxyEver = true;
-      if (!mid && /place|standin/.test(name) && Date.now() - t0 > 3200) {
-        mid = true;
+      if (place && !outside && (await ev('!!window.__held')) === true) {
+        // Landed outside: let the border flash and the stand-in fade in for the pause's length, then release the dive.
+        await wait(1000);
         const m = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+        outside = await measure(`, at: ${Date.now() - t0}`);
         writeFileSync(`${outDir}/${tag}-${view}-${name}-outside.jpg`, Buffer.from(m.result.data, 'base64'));
+        await ev('(window.__held(), 1)');
+        end = Date.now() - t0 + 8000; // the dive, however long the outside leg took
       }
     }
-    const report = await ev(`JSON.stringify({ ...__scene.shotReport(), eyeR: +__scene.camera.position.length().toFixed(1), proxyEver: ${proxyEver} })`);
+    const report = await measure(`, proxyEver: ${proxyEver}`);
     const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
     writeFileSync(`${outDir}/${tag}-${view}-${name}.jpg`, Buffer.from(shot.result.data, 'base64'));
-    const line = `${tag} ${view} ${name} | follow:${follow} reset:${reset} row:${row} | ${report}`;
+    const line = `${tag} ${view} ${name} | follow:${follow} reset:${reset} row:${row} | ${report}${outside ? ` | outside ${outside}` : ''}`;
     console.log(line);
     results.push(line);
   }
