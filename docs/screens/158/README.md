@@ -1,4 +1,4 @@
-# Camera captures for #158, cases 7 and 6
+# Camera captures for #158, cases 7, 6 and 2
 
 Case 7 is ChatGPT-User fetching the San Francisco OKF article, framed from outside. On a
 phone its caption was cut. `before-*` is `main` (45f4855) and `after-*` is this branch.
@@ -84,3 +84,51 @@ slot it uses (0 above, 1 below, 2 right, 3 left).
   sample, if any, is logged with the boxes compared and the camera's pose.
 - **Still open:** the label sits a little low, because the badge's obstacle box is drawn
   conservatively around its hover.
+
+## Case 2: the Aman interior shot
+
+GPTBot fetching Aman's entity page is seen from inside. On a phone, a real tap landed on one of
+two shots: Aman's label whole (eye 48.2), or under the readers bar (eye 46.3,
+`before-narrow-2-interior.jpg`, from #154).
+
+**Cause:** the interior fit measured the agent's caption at its live position, which bobs with
+the satellite's hover. Near the top of the bob, the better shot failed the caption check and
+the weaker one won. The details sheet also always opens after the shot is fitted (bottom inset
+294 → 396 px), and interior shots were never fitted again. The diagnosis is in #158.
+
+**Change:**
+
+- The caption is measured at its fixed anchor, at both ends of the hover, and the whole badge
+  is fitted as well.
+- A HUD change refits an interior shot in flight, and after landing while the shot still owns
+  the camera (`refit.ts`). The refit is scored from the shot's own starting eye, and a flight
+  turns from the pose shown, with no jump.
+- An open Lens's edge is used unclamped for the label, the caption and the badge. When nothing
+  fits, `shotReport().interiorFit` says `none` and the outside shot stays.
+
+[`case2.mjs`](case2.mjs) takes eleven variants, each from a fresh load and reset view. After
+landing it samples every 100 ms for 1 s (`case2-report.txt`):
+
+| Variant (phone unless noted) | Shot | Label, caption, badge |
+|---|---|---|
+| Real tap at the top / bottom of the hover | same pose | 10/10 each |
+| Desktop, real tap at the top / bottom of the hover | same pose | 10/10; one top run 8/10, see below |
+| Sheet forced in before the flight / mid-flight / just after landing / reduced motion | same pose as the real tap | 10/10 each |
+| Lens open before the tap / opening mid-flight | same pose, all above the Lens | 10/10 each |
+| Tall Lens (top at 30 % of the height) | `fit: none`, outside shot kept | – |
+
+- **Full rerun (`after-report.txt`):** cases 3–7 unchanged on both screens, apart from
+  interior eye distances:
+  - phone case 1: 33.5 → 37.5, now fitted with the sheet open;
+  - phone case 2: 48.2 → 45.5, with label, caption and badge whole;
+  - the stand-in dive: 44.6 → 42.5.
+- **One measure in the full run** reported phone cases 1 and 2 with caption and badge out,
+  while their screenshots show both. Three retakes of both cases were clean, and those lines
+  are in the report.
+- **The satellite blip:** in the demo, the satellite is briefly drawn far off screen about 22 s
+  after load (in the 20 s feed update?), while the camera stays still. Its caption drops out for
+  those ~0.4 s. That explains the desktop 8/10 run and the false measure above. It is not part
+  of the camera fit, and is left for its own issue.
+- **Stand-in fade:** one full-run sample of phone `6-standin` had the Namibia label missing for
+  3 frames while the dive passed through the badge (badge box null, behind the near plane).
+  Three retakes had none.

@@ -13,8 +13,9 @@ import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels, screenRect, type Rect } from './label';
 import { LiveLayer, SAT_HOVER, SAT_RADIUS, TIER_COLORS, TOUCH_COLOR, captionAnchor, hash } from './live';
 import { VisitorLight, type Visitor } from './visitorLight';
+import { headsFor, mayRefitLanded, rebaseFlight, samePose, syncShot } from './refit';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, sectorTouchAt, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
-import { DIVE_MS, DIVE_PAUSE_MS, beamToSkin, frameAgent, frameAgentInterior, placePlan, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FrameOpts, type FlightResult, type PathPolicy } from './camera';
+import { DIVE_MS, DIVE_PAUSE_MS, beamToSkin, frameAgent, frameAgentInterior, placePlan, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FrameOpts, type FlightResult, type PairFrame, type PathPolicy } from './camera';
 import { agentTargets, brandColor, fetchResolver, listedFetches, tierOf, type LiveBySite } from '../data/live';
 import { CUBE_Y, GHOST_SHELL, MINI, buildSystem, miniGlobePositions } from './system';
 import { buildArticleLayer, type ArticleLayer } from './articles';
@@ -195,6 +196,8 @@ type LivePath = { points: THREE.Vector3[]; interior: boolean; entity?: string; s
 
 /** A live shot that shows an agent's entity from inside (#135): the row it frames, and when it was set. */
 /** The selection's lines behind an interior shot: faint enough that the agent's beam reads first (Codex on #142). */
+/** A landed interior shot refitted for a late HUD change (#158) moves there this fast. */
+const LATE_REFIT_MS = 600;
 const INTERIOR_FOCUS_DIM = 0.25;
 
 interface InteriorShot {
@@ -206,9 +209,13 @@ interface InteriorShot {
   at: number;
   // The shot itself: a flight to it is cancelled if the row goes away mid-flight (Codex on #141).
   key?: CameraKeyframe;
+  // The eye its candidates were scored from, kept for a refit so the result does not depend on when the HUD changed (Codex on #158).
+  eye: THREE.Vector3;
 }
 
 /** What shotReport measures (dev only). */
+type HudGeom = { top: number; right: number; bottom: number; left: number; cover: number | null };
+
 export interface ShotReport {
   interior: boolean;
   entity: string | null;
@@ -216,6 +223,10 @@ export interface ShotReport {
   satInFrame: boolean;
   agentLabel: boolean;
   pair: { row: string; satInFrame: boolean; badgeInFrame: boolean | null; endInFrame: boolean; agentLabel: boolean; proxyInFrame: boolean | null } | null;
+  /** The HUD geometry the last interior shot was fitted to, and now (#158 case 2): insets and the Lens' top. */
+  geom: { fit: HudGeom | null; now: HudGeom };
+  /** The last interior fit: 'fit', or 'none' when no interior shot fits and the caller fell back (Codex on #158). */
+  interiorFit: 'fit' | 'none' | null;
   /**
    * A drawn stand-in and its destination's label (#158), null when none: the whole badge and icon in
    * the free area, the label placed in it clear of the badge, the slot it took (label.ts SLOTS), and
@@ -384,10 +395,14 @@ export class GraphScene {
   private standInKey: string | null = null;
   /** The live shot that shows an agent's entity from inside (#135): its label is held on until the viewer moves on. */
   private interiorShot: InteriorShot | null = null;
+  private fitGeom: HudGeom | null = null;
+  private interiorFitResult: 'fit' | 'none' | null = null;
+  private followStoppedAt = -Infinity;
   /** The last live row flown to, for shotReport (dev only). */
   private pairReport: { row: string } | null = null;
   /** An outside agent article shot being flown to (#158): refitted if the HUD's free area changes mid-flight. */
-  private agentShot: { row: string; key: CameraKeyframe; standIn?: THREE.Vector3 } | null = null;
+  /** The live agent shot a HUD change may refit (#158): its row, target, owner, flight sequence and start; a stand-in or an interior shot. */
+  private agentShot: { row: string; key: CameraKeyframe; owner: CameraOwner; seq: number; at: number; standIn?: THREE.Vector3; interior?: boolean } | null = null;
   /**
    * The caption of the agent a live row's flight shows, held like an interior shot's
    * (Codex on #157): outside, agent captions are otherwise hidden (#88), so an article
@@ -1708,7 +1723,8 @@ export class GraphScene {
     if (!this.isPlace(path)) {
       const shot = this.pairShot(path, row);
       const flight = this.flyTo(shot, ms, owner);
-      this.agentShot = !path.interior && path.sat ? { row, key: shot } : null;
+      const interior = this.interiorShot?.key === shot;
+      this.trackShot((!path.interior && path.sat) || interior ? { row, key: shot, owner, interior } : null);
       return flight.then(flashed);
     }
     const plan = placePlan({ reduced: this.reduced.matches, eyeInside: this.camera.position.length() < DOME_R, owner });
@@ -1718,14 +1734,18 @@ export class GraphScene {
       this.live.setProxy(null);
       this.proxyShot = null;
       const inside = this.insideShot(path, row);
-      if (inside) return this.flyTo(inside, plan === 'cut' ? 1 : ms, owner);
+      if (inside) {
+        const flight = this.flyTo(inside, plan === 'cut' ? 1 : ms, owner);
+        this.trackShot({ row, key: inside, owner, interior: true });
+        return flight;
+      }
     }
     const outside = this.pairShot(path, row);
     if (plan === 'cut') return this.flyTo(outside, 1, owner).then(flashed);
     const flight = this.flyTo(outside, ms, owner);
     // A stand-in's outside shot is refitted too if the free area changes on the way (#158).
     const standIn = this.live.proxyAt;
-    this.agentShot = standIn ? { row, key: outside, standIn: standIn.clone() } : null;
+    this.trackShot(standIn ? { row, key: outside, owner, standIn: standIn.clone() } : null);
     const seq = this.shotSeq;
     return flight.then(async (r) => {
       flashed(r);
@@ -1737,7 +1757,10 @@ export class GraphScene {
       this.live.setProxy(null);
       this.proxyShot = null;
       const inside = this.insideShot(path, row);
-      return inside ? this.flyTo(inside, DIVE_MS, owner) : 'done';
+      if (!inside) return 'done';
+      const dive = this.flyTo(inside, DIVE_MS, owner);
+      this.trackShot({ row, key: inside, owner, interior: true });
+      return dive;
     });
   }
 
@@ -1754,17 +1777,39 @@ export class GraphScene {
   private insideShot(path: LivePath, row: string): CameraKeyframe | null {
     if (!path.entity) return null;
     const sat = path.points[0];
-    const entity = path.points[path.points.length - 1];
-    this.setInteriorShot({ entity: path.entity, row, sat: sat.clone(), satLabel: path.sat, at: performance.now() });
-    const agentLabel = path.sat ? this.labelShare(path.sat) : undefined;
-    const shot = frameAgentInterior(sat, entity, { ...this.frameTans(), eye: this.camera.position, label: this.labelShare(path.entity), agentLabel, floor: this.coverFloor() });
+    const eye = this.camera.position.clone();
+    this.setInteriorShot({ entity: path.entity, row, sat: sat.clone(), satLabel: path.sat, at: performance.now(), eye });
+    const shot = this.interiorFit(path, eye);
     if (!shot) this.setInteriorShot(null);
     else if (this.interiorShot) this.interiorShot.key = shot.key;
     return shot?.key ?? null;
   }
 
+  /**
+   * An interior shot of `path` for the current free area, scored from `eye` (#135, #158): the
+   * entity's label as it will render, the agent's caption at its fixed anchor through the whole
+   * hover, the whole badge, and all of them above an open pop-up. Changes no shot state.
+   */
+  private interiorFit(path: LivePath, eye: THREE.Vector3): PairFrame | null {
+    if (!path.entity) return null;
+    const sat = path.points[0];
+    const entity = path.points[path.points.length - 1];
+    const box = path.sat ? this.labelShare(path.sat) : undefined;
+    const agentLabel = box && { w: box.w, h: box.h, at: captionAnchor(sat) };
+    if (import.meta.env.DEV) this.fitGeom = { ...this.insets, cover: this.coverTop };
+    const shot = frameAgentInterior(sat, entity, { ...this.frameTans(), eye, label: this.labelShare(path.entity), agentLabel, badge: { r: SAT_RADIUS, hover: SAT_HOVER }, floor: this.coverFloor() });
+    this.interiorFitResult = shot ? 'fit' : 'none';
+    return shot;
+  }
+
+  /** Record the live agent shot just flown to, for a HUD change to refit (#158); null for none. */
+  private trackShot(a: { row: string; key: CameraKeyframe; owner: CameraOwner; standIn?: THREE.Vector3; interior?: boolean } | null) {
+    this.agentShot = a && { ...a, seq: this.shotSeq, at: performance.now() };
+  }
+
   /** Follow switched off: end a follow flight and the drift where they are; other flights carry on. */
   stopFollow() {
+    this.followStoppedAt = performance.now();
     this.shotSeq++;
     if (this.flight?.owner === 'follow' || this.flight?.owner === 'drift') this.cancelFlight();
     if (this.drift?.kind === 'pair') this.drift = null;
@@ -1833,7 +1878,9 @@ export class GraphScene {
 
   /** A pop-up over the globe's lower part (the Lens) opened at `top` viewport px, or (null) closed. */
   setCover(top: number | null) {
+    if (top === this.coverTop) return;
     this.coverTop = top;
+    this.refitAgentShot();
   }
 
   /** FrameOpts.floor for an open pop-up: its top edge in free-rectangle y, with a little room; undefined when none. */
@@ -1842,7 +1889,8 @@ export class GraphScene {
     const { top, bottom } = this.insets;
     const fh = Math.max(this.container.clientHeight - top - bottom, 1);
     const y = 1 - (2 * (this.coverTop - top)) / fh;
-    return y > -1 ? Math.min(y + 0.05, 0.5) : undefined;
+    // Unclamped (Codex on #158): a tall pop-up's true edge, so nothing passes behind it; no fit is a fallback.
+    return y > -1 ? y + 0.05 : undefined;
   }
 
   /**
@@ -1907,7 +1955,7 @@ export class GraphScene {
     const s = this.interiorShot;
     if (!s) return;
     const gone = !this.live.group.visible || !this.live.pathOf(s.row);
-    if (gone && s.key && this.flight?.to === s.key) this.cancelFlight();
+    if (gone && headsFor(this.flight, s)) this.cancelFlight();
     const outside = !this.flight && this.camera.position.length() > DOME_R;
     if (this.touchedAt > s.at || this.touring || this.view !== 'graph' || outside || gone) this.setInteriorShot(null);
   }
@@ -1969,10 +2017,12 @@ export class GraphScene {
       };
     }
     const s = this.interiorShot;
-    if (!s) return { interior: false, entity: null, label: false, satInFrame: false, agentLabel: false, pair, standIn };
+    const geom = { fit: this.fitGeom, now: { ...this.insets, cover: this.coverTop } };
+    const interiorFit = this.interiorFitResult;
+    if (!s) return { interior: false, entity: null, label: false, satInFrame: false, agentLabel: false, pair, standIn, geom, interiorFit };
     const label = inFree(this.labels.placed(s.entity));
     const agentLabel = !!s.satLabel && inFree(this.labels.placed(s.satLabel));
-    return { interior: true, entity: s.entity, label, satInFrame: inFrame(s.sat), agentLabel, pair, standIn };
+    return { interior: true, entity: s.entity, label, satInFrame: inFrame(s.sat), agentLabel, pair, standIn, geom, interiorFit };
   }
 
   /** The HUD's free rectangle in pixels, above an open pop-up too: where shotReport checks, and where a relocated label may go (#158). */
@@ -2053,14 +2103,33 @@ export class GraphScene {
 
   /**
    * A tap on an agent row opens the details sheet as the flight starts, which changes the free
-   * area the shot was fitted to (Codex on #158): an outside agent article shot still in flight is
-   * fitted again and the flight heads for that instead.
+   * area the shot was fitted to (Codex on #158). A shot still in flight is fitted again and the
+   * flight turns toward it from where the camera is, keeping its time and owner. An interior shot
+   * is refitted after landing too, while it still owns the camera: the sheet can settle just
+   * after a short or reduced-motion flight.
    */
   private refitAgentShot() {
     const a = this.agentShot;
-    if (!a || this.flight?.to !== a.key) return;
+    if (!a) return;
+    const flying = !!this.flight && this.flight.to === a.key;
     const path = this.live.pathOf(a.row);
-    if (!path || !path.sat) return;
+    if (!path) return;
+    if (a.interior) {
+      const s = this.interiorShot;
+      if (!s || s.key !== a.key) return;
+      if (!flying && (this.flight || !mayRefitLanded(a, { seq: this.shotSeq, touchedAt: this.touchedAt, following: this.followStoppedAt <= a.at }))) return;
+      // Scored from the shot's own starting eye: the same final free area gives the same shot, whenever it arrived.
+      const shot = this.interiorFit(path, s.eye);
+      if (!shot || samePose(shot.key, a.key)) return;
+      if (flying) this.retarget(shot.key, s);
+      else {
+        void this.flyTo(shot.key, this.reduced.matches ? 1 : LATE_REFIT_MS, a.owner);
+        a.seq = this.shotSeq;
+        syncShot(null, s, a, shot.key);
+      }
+      return;
+    }
+    if (!flying || !path.sat) return;
     let next: CameraKeyframe;
     if (a.standIn) {
       // The same stand-in, framed again whole for the new free area; it is not raised anew, so it does not flicker.
@@ -2069,8 +2138,15 @@ export class GraphScene {
       next = shot.key;
     } else if (!path.interior) next = this.pairShot(path, a.row);
     else return;
-    this.flight.to = next;
-    a.key = next;
+    this.retarget(next, null);
+  }
+
+  /** Turn the flight in progress toward `next` from the pose shown now, and move every record of the shot with it. */
+  private retarget(next: CameraKeyframe, held: InteriorShot | null) {
+    const f = this.flight!;
+    const pose = kf(this.camera.position.toArray(), this.controls.target.toArray());
+    Object.assign(f, rebaseFlight(f, pose, next, performance.now(), this.view === 'graph'));
+    syncShot(null, held, this.agentShot!, next);
   }
 
   /** Shift the projection centre to the middle of the free rectangle. */
