@@ -230,7 +230,8 @@ function Viewer({ graph }: { graph: Graph }) {
     window.history.replaceState(window.history.state, '', withSelect(location.href, selected));
   }, [selected, tourStep]);
   useEffect(() => {
-    if (detailsRequested || (!query && !live && !(selected && posts.has(selected)))) return;
+    // A need lists articles too (#152): a ?select=need: deeplink opens with real titles, not slugs.
+    if (detailsRequested || (!query && !live && !(selected && (posts.has(selected) || needOf(selected))))) return;
     detailsRequested = true;
     fetch('headings.json')
       .then((r) => r.json())
@@ -1109,14 +1110,22 @@ function Details({
   );
 }
 
-/** Articles best-performing first, newest next: the first 30, with the cluster as a need link. */
-function ArticleList({ posts, onPick, needs = true }: { posts: GraphPost[]; onPick: (key: string) => void; needs?: boolean }) {
+const LIST_PAGE = 30;
+
+/**
+ * Articles best-performing first, newest next, with the cluster as a need link.
+ * Entity panels show the first 30; `expandable` (the need panel, #152) pages on
+ * so every article is reachable.
+ */
+function ArticleList({ posts, onPick, needs = true, expandable = false }: { posts: GraphPost[]; onPick: (key: string) => void; needs?: boolean; expandable?: boolean }) {
+  const [shown, setShown] = useState(LIST_PAGE);
   const sorted = [...posts].sort((a, b) => PERF_RANK[b.perf] - PERF_RANK[a.perf] || b.id - a.id);
+  const rest = sorted.length - shown;
   return (
     <section>
       <h3>Articles ({sorted.length})</h3>
       <ul className="posts">
-        {sorted.slice(0, 30).map((p) => (
+        {sorted.slice(0, shown).map((p) => (
           <li key={`${p.site}-${p.id}`}>
             <button className="linkish" onClick={() => onPick(postKey(p))}>
               {titleOf(p)}
@@ -1130,7 +1139,14 @@ function ArticleList({ posts, onPick, needs = true }: { posts: GraphPost[]; onPi
           </li>
         ))}
       </ul>
-      {sorted.length > 30 && <p className="more">+ {sorted.length - 30} more</p>}
+      {rest > 0 &&
+        (expandable ? (
+          <button className="more" onClick={() => setShown((n) => n + LIST_PAGE)}>
+            Show {Math.min(rest, LIST_PAGE)} more of {rest}
+          </button>
+        ) : (
+          <p className="more">+ {rest} more</p>
+        ))}
     </section>
   );
 }
@@ -1142,7 +1158,7 @@ function Need({ cluster, graph, mode, onPick }: { cluster: string; graph: Graph;
     <aside className="hud details">
       <small>Reader need</small>
       <h2>{cluster}</h2>
-      <p className="lead">The search intent that brings most readers to these articles, measured from their Search Console queries.</p>
+      <p className="lead">Articles grouped by their primary search topic, inferred from Search Console queries or the article URL.</p>
       <table>
         <tbody>
           {graph.sites.map((s) => (
@@ -1153,7 +1169,7 @@ function Need({ cluster, graph, mode, onPick }: { cluster: string; graph: Graph;
           ))}
         </tbody>
       </table>
-      <ArticleList posts={scoped} onPick={onPick} needs={false} />
+      <ArticleList key={`${cluster}-${mode}`} posts={scoped} onPick={onPick} needs={false} expandable />
     </aside>
   );
 }
