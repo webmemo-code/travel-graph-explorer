@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DOME_R } from '../data/globe';
 import { readerArc } from './arc';
-import { INTERIOR_BEAM_DEG, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
+import { CAPTION_LIFT, SAT_HOVER, SAT_RADIUS, captionAnchor } from './live';
+import { INTERIOR_BEAM_DEG, ballInFrame, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
 
 const FOV = 55;
 const ASPECTS = { desktop: 16 / 10, phone: 9 / 19.5 };
@@ -461,5 +462,119 @@ describe('a place fetch: outside reveal, then the dive (#135)', () => {
   });
   it('cuts once under reduced motion', () => {
     for (const eyeInside of [false, true]) for (const owner of ['follow', 'select'] as const) expect(placePlan({ reduced: true, eyeInside, owner })).toBe('cut');
+  });
+});
+
+describe("framePair with an agent's badge and caption (#158)", () => {
+  const BADGE = { r: 2.4, hover: 0.012 };
+  const M = 0.85; // the default margin, in NDC of a full-screen frame
+  /** An agent's straight beam from its satellite at `orbit` R to an article `deg` degrees away, as the live layer draws it. */
+  function beam(deg: number, orbit: number, az: number) {
+    const a = new THREE.Vector3(0.12, 0.72, -0.68).normalize();
+    const axis = new THREE.Vector3().crossVectors(a, new THREE.Vector3(Math.sin(az), 0, Math.cos(az))).normalize();
+    const sat = a.clone().multiplyScalar(DOME_R * orbit);
+    const dot = a.clone().applyAxisAngle(axis, THREE.MathUtils.degToRad(deg)).multiplyScalar(DOME_R);
+    return Array.from({ length: 17 }, (_, i) => sat.clone().lerp(dot, i / 16));
+  }
+  /** Projects with a real camera, independent of camera.ts: the caption box, the badge ball (sampled), the curve. */
+  function look(key: CameraKeyframe, aspect: number) {
+    const cam = new THREE.PerspectiveCamera(FOV, aspect, 0.1, 5000);
+    cam.position.set(key.position.x, key.position.y, key.position.z);
+    cam.lookAt(key.target.x, key.target.y, key.target.z);
+    cam.updateMatrixWorld();
+    const ndc = (p: THREE.Vector3) => p.clone().project(cam);
+    const inside = (p: THREE.Vector3) => { const n = ndc(p); return Math.abs(n.x) <= M + 1e-6 && Math.abs(n.y) <= M + 1e-6 && n.z < 1; };
+    const ball = (c: THREE.Vector3, r: number) => {
+      const dirs: THREE.Vector3[] = [];
+      for (let i = 0; i < 400; i++) {
+        const y = 1 - (2 * (i + 0.5)) / 400;
+        const t = i * 2.39996;
+        dirs.push(new THREE.Vector3(Math.cos(t) * Math.sqrt(1 - y * y), y, Math.sin(t) * Math.sqrt(1 - y * y)));
+      }
+      return dirs.every((d) => inside(c.clone().addScaledVector(d, r)));
+    };
+    const caption = (g: { w: number; h: number; at: THREE.Vector3 }) => {
+      const n = ndc(g.at);
+      return n.x - g.w >= -M - 1e-6 && n.x + g.w <= M + 1e-6 && n.y + g.h <= M + 1e-6 && n.y >= -M - 1e-6;
+    };
+    return { inside, ball, caption, eye: cam.position.clone() };
+  }
+  const phone = ASPECTS.phone;
+  const eye = new THREE.Vector3(0, 0, DOME_R * 3);
+  // Cases where the plain shot cuts the caption on a phone: the satellite near a side edge.
+  const CUT: [number, number, number][] = [[15, 1.42, 0.3], [5, 1.55, 0.3], [15, 1.3, 1.2], [30, 1.55, 2.2]];
+
+  for (const [deg, orbit, az] of CUT)
+    it(`fits the caption and the whole badge on a phone (${deg} deg, orbit ${orbit}, az ${az})`, () => {
+      const points = beam(deg, orbit, az);
+      const g = { w: 0.45, h: 0.06, at: points[0].clone().multiplyScalar(1.06) };
+      const plain = framePair(points, { ...tans(phone), eye });
+      expect(look(plain.key, phone).caption(g)).toBe(false); // the gap #158 is about
+      const { key, full } = framePair(points, { ...tans(phone), eye, agentLabel: g, badge: BADGE });
+      expect(full).toBe(true);
+      const at = look(key, phone);
+      expect(at.caption(g)).toBe(true);
+      expect(at.ball(points[0], 2.4 + 0.012 * points[0].length())).toBe(true);
+      for (const p of points) expect([at.inside(p), visibleFrom(at.eye, p)]).toEqual([true, true]);
+    });
+
+  it('fits the caption at both ends of the hover, whatever the phase the shot starts at (Codex on #160)', () => {
+    const points = beam(15, 1.42, 0.3); // the caption lands near the left edge here
+    const anchor = points[0];
+    // Where the renderer draws the caption at hover phase sin = s: the hovering mesh, lifted.
+    const drawn = (s: number) => anchor.clone().multiplyScalar(1 + SAT_HOVER * s).multiplyScalar(CAPTION_LIFT);
+    expect(drawn(0).distanceTo(captionAnchor(anchor))).toBeLessThan(1e-9);
+    const shot = (g: { w: number; h: number; at: THREE.Vector3 }) => framePair(points, { ...tans(phone), eye, agentLabel: g, badge: { r: SAT_RADIUS, hover: SAT_HOVER } });
+    // The scene passes the fixed caption anchor, so a shot started at either extreme of the hover is the same one ...
+    const g = { w: 0.45, h: 0.06, at: captionAnchor(anchor) };
+    const { key } = shot(g);
+    // ... and it keeps the caption whole wherever the hover takes it.
+    const at = look(key, phone);
+    for (const s of [-1, -0.5, 0, 0.5, 1]) expect(at.caption({ ...g, at: drawn(s) })).toBe(true);
+  });
+
+  it('keeps the plain shot where the caption and badge already fit (desktop)', () => {
+    const desk = ASPECTS.desktop;
+    const points = beam(10, 1.3, 0.3);
+    const g = { w: 0.15, h: 0.04, at: points[0].clone().multiplyScalar(1.06) };
+    const plain = framePair(points, { ...tans(desk), eye });
+    expect(look(plain.key, desk).caption(g)).toBe(true);
+    expect(framePair(points, { ...tans(desk), eye, agentLabel: g, badge: BADGE })).toEqual(plain);
+  });
+
+  it('keeps the destination-only fallback for a beam hidden behind the globe', () => {
+    const points = beam(50, 1.3, 1.2);
+    const plain = framePair(points, { ...tans(phone), eye });
+    expect(plain.full).toBe(false);
+    const g = { w: 0.45, h: 0.06, at: points[0].clone().multiplyScalar(1.06) };
+    expect(framePair(points, { ...tans(phone), eye, agentLabel: g, badge: BADGE })).toEqual(plain);
+  });
+
+  it('keeps the plain shot, target and beam, when no candidate fits the caption', () => {
+    const points = beam(15, 1.42, 0.3);
+    const g = { w: 0.95, h: 0.06, at: points[0].clone().multiplyScalar(1.06) }; // wider than the frame
+    expect(framePair(points, { ...tans(phone), eye, agentLabel: g, badge: BADGE })).toEqual(framePair(points, { ...tans(phone), eye }));
+  });
+
+  it('ballInFrame counts depth: anchor and same-depth offsets fit, the ball does not (Codex on #158)', () => {
+    const { tanV, tanH } = tans(ASPECTS.desktop);
+    const o = { tanV, tanH };
+    const camEye = new THREE.Vector3(0, 0, 50);
+    const target = new THREE.Vector3(0, 0, 0);
+    const r = 3;
+    const z = 30; // depth in front of the eye
+    const tv = tanV * M;
+    const c = new THREE.Vector3(0, tv * z - r * 1.05, 50 - z); // near the top edge
+    const right = new THREE.Vector3(1, 0, 0);
+    const up = new THREE.Vector3(0, 1, 0);
+    const at = look({ position: { x: 0, y: 0, z: 50 }, target: { x: 0, y: 0, z: 0 } } as CameraKeyframe, ASPECTS.desktop);
+    // The anchor and four offsets at its depth all fit ...
+    for (const p of [c, c.clone().addScaledVector(right, r), c.clone().addScaledVector(right, -r), c.clone().addScaledVector(up, r), c.clone().addScaledVector(up, -r)])
+      expect(at.inside(p)).toBe(true);
+    // ... but the ball's nearer side bulges past the top edge, and ballInFrame says so.
+    expect(at.ball(c, r)).toBe(false);
+    expect(ballInFrame(camEye, target, c, r, o)).toBe(false);
+    expect(ballInFrame(camEye, target, c.clone().setY(tv * z - r * 1.2), r, o)).toBe(true);
+    expect(at.ball(c.clone().setY(tv * z - r * 1.2), r)).toBe(true);
   });
 });

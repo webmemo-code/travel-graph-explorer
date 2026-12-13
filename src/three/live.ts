@@ -39,6 +39,14 @@ export const READER_COLOR = '#FF9000';
 const READER_DIM = new THREE.Color(READER_COLOR).multiplyScalar(0.78);
 /** Satellite icons: dimmed below the bloom threshold, hue kept. */
 const ICON_DIM = new THREE.Color(0.58, 0.58, 0.58);
+/** A satellite's octahedron radius in world units; its icon sits inside it. */
+export const SAT_RADIUS = 2.4;
+/** A satellite's hover: how far it bobs off its anchor, as a share of the anchor's distance from the centre. */
+export const SAT_HOVER = 0.012;
+/** A satellite's caption sits this far out from its satellite, as a factor on the distance from the centre. */
+export const CAPTION_LIFT = 1.06;
+/** Where a satellite's caption is anchored before the hover: its anchor lifted by CAPTION_LIFT. The hover scales it by 1 ± SAT_HOVER. */
+export const captionAnchor = (anchor: THREE.Vector3) => anchor.clone().multiplyScalar(CAPTION_LIFT);
 /** Seconds a followed agent's stand-in takes to fade in or out (#82). */
 const PROXY_FADE_S = 1;
 /** Both blogs read orange; the line style tells them apart (READER_LINE_STYLE). */
@@ -359,7 +367,7 @@ export class LiveLayer {
     const have = this.sats.get(id);
     if (have) return have;
     const color = TIER_COLORS[tierOf(bot)];
-    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(2.4), new THREE.MeshBasicMaterial({ color, wireframe: true }));
+    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(SAT_RADIUS), new THREE.MeshBasicMaterial({ color, wireframe: true }));
     const { mat: beamMat, shift } = flowingDash({ color, dashSize: 0.8, gapSize: 0.8, transparent: true, depthWrite: false });
     const beams = new THREE.LineSegments(new THREE.BufferGeometry(), beamMat);
     beams.userData.shift = shift;
@@ -400,7 +408,7 @@ export class LiveLayer {
       const { at, operator } = agentSpot(s.bot);
       const suffix = !operator ? ' · location unknown' : operator !== botName(s.bot) ? ` · ${operator}` : '';
       s.anchor.set(...domeDirection(at[0], at[1])).multiplyScalar(DOME_R * TIER_ORBIT[tier]);
-      this.labels.set(s.key, botName(s.bot) + suffix, toPlain(s.anchor), 6000, { px: 13, color: TIER_COLORS[tier], views: ['graph'] });
+      this.labels.set(s.key, botName(s.bot) + suffix, toPlain(captionAnchor(s.anchor)), 6000, { px: 13, color: TIER_COLORS[tier], views: ['graph'] });
     }
   }
 
@@ -414,7 +422,7 @@ export class LiveLayer {
     if (!b) return;
     this.dropProxy();
     const color = TIER_COLORS[tierOf(b.sat.bot)];
-    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(2.4), new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: 0 }));
+    const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(SAT_RADIUS), new THREE.MeshBasicMaterial({ color, wireframe: true, transparent: true, opacity: 0 }));
     const url = botIcon(b.sat.bot);
     const icon = url ? new THREE.Sprite(new THREE.SpriteMaterial({ map: this.iconTexture(url), color: ICON_DIM, transparent: true, opacity: 0, depthWrite: false, fog: false })) : null;
     icon?.scale.setScalar(2.2);
@@ -425,6 +433,18 @@ export class LiveLayer {
     this.group.add(mesh, beam, link);
     if (icon) this.group.add(icon);
     this.proxy = { row, at: at.clone(), alpha: 0, show: true, mesh, icon, beam, link };
+  }
+
+  /**
+   * The rendered badge of a satellite, by its caption key: its octahedron's vertices in world
+   * space as drawn now (hover and spin included). Null when there is no such satellite.
+   */
+  satCorners(key: string): THREE.Vector3[] | null {
+    const s = [...this.sats.values()].find((x) => x.key === key);
+    if (!s) return null;
+    s.mesh.updateMatrixWorld();
+    const pos = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    return Array.from({ length: pos.count }, (_, i) => s.mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(pos, i)));
   }
 
   /** Where the shown stand-in hovers, or null when none is shown. */
@@ -513,10 +533,10 @@ export class LiveLayer {
     for (const arc of this.arcs) (arc.userData.shift as { value: number }).value = -t * 3;
     for (const h of this.halos) h.material.uniforms.uTime.value = grain;
     for (const s of this.sats.values()) {
-      s.mesh.position.copy(s.anchor).multiplyScalar(1 + 0.012 * Math.sin(t * 1.3 + s.phase)); // a gentle hover
+      s.mesh.position.copy(s.anchor).multiplyScalar(1 + SAT_HOVER * Math.sin(t * 1.3 + s.phase)); // a gentle hover
       s.mesh.rotation.set(t * 0.7, t * 1.1, 0);
       s.icon?.position.copy(s.mesh.position);
-      this.labels.move(s.key, toPlain(s.mesh.position.clone().multiplyScalar(1.06)));
+      this.labels.move(s.key, toPlain(s.mesh.position.clone().multiplyScalar(CAPTION_LIFT)));
       const pos = s.beams.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
       if (!pos) continue;
       s.targets.forEach((g, i) => {

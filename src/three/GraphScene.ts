@@ -11,10 +11,10 @@ import { withDetailFade } from './detailFade';
 import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels, type Rect } from './label';
-import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
+import { LiveLayer, SAT_HOVER, SAT_RADIUS, TIER_COLORS, TOUCH_COLOR, captionAnchor, hash } from './live';
 import { VisitorLight, type Visitor } from './visitorLight';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, sectorTouchAt, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
-import { DIVE_MS, DIVE_PAUSE_MS, beamToSkin, frameAgent, frameAgentInterior, placePlan, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FlightResult, type PathPolicy } from './camera';
+import { DIVE_MS, DIVE_PAUSE_MS, beamToSkin, frameAgent, frameAgentInterior, placePlan, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FrameOpts, type FlightResult, type PathPolicy } from './camera';
 import { agentTargets, brandColor, fetchResolver, listedFetches, tierOf, type LiveBySite } from '../data/live';
 import { CUBE_Y, GHOST_SHELL, MINI, buildSystem, miniGlobePositions } from './system';
 import { buildArticleLayer, type ArticleLayer } from './articles';
@@ -215,7 +215,7 @@ export interface ShotReport {
   label: boolean;
   satInFrame: boolean;
   agentLabel: boolean;
-  pair: { row: string; satInFrame: boolean; endInFrame: boolean; agentLabel: boolean; proxyInFrame: boolean | null } | null;
+  pair: { row: string; satInFrame: boolean; badgeInFrame: boolean | null; endInFrame: boolean; agentLabel: boolean; proxyInFrame: boolean | null } | null;
 }
 
 export class GraphScene {
@@ -369,6 +369,8 @@ export class GraphScene {
   private interiorShot: InteriorShot | null = null;
   /** The last live row flown to, for shotReport (dev only). */
   private pairReport: { row: string } | null = null;
+  /** An outside agent article shot being flown to (#158): refitted if the HUD's free area changes mid-flight. */
+  private agentShot: { row: string; key: CameraKeyframe } | null = null;
   /**
    * The caption of the agent a live row's flight shows, held like an interior shot's
    * (Codex on #157): outside, agent captions are otherwise hidden (#88), so an article
@@ -1685,7 +1687,12 @@ export class GraphScene {
     this.pairCaption = path.sat ? { key: path.sat, row, at: performance.now() } : null;
     this.holdLabels();
     const flashed = (r: FlightResult) => (this.flashOnLanding(row, r), r);
-    if (!this.isPlace(path)) return this.flyTo(this.pairShot(path, row), ms, owner).then(flashed);
+    if (!this.isPlace(path)) {
+      const shot = this.pairShot(path, row);
+      const flight = this.flyTo(shot, ms, owner);
+      this.agentShot = !path.interior && path.sat ? { row, key: shot } : null;
+      return flight.then(flashed);
+    }
     const plan = placePlan({ reduced: this.reduced.matches, eyeInside: this.camera.position.length() < DOME_R, owner });
     // Direct to the interior shot: the outside shot is built only if that fails, since
     // building it can raise a stand-in satellite the interior shot does not use (Codex on #141).
@@ -1757,7 +1764,8 @@ export class GraphScene {
     this.proxyShot = null;
     this.setInteriorShot(null);
     const o = { ...this.frameTans(), eye: this.camera.position };
-    if (!path.interior) return framePair(path.points, o).key;
+    // An agent's article fetch keeps its whole badge and caption in frame too (#158); reader arcs as before.
+    if (!path.interior) return framePair(path.points, path.sat ? { ...o, ...this.agentFit(path.sat, path.points[0]) } : o).key;
     const sat = path.points[0];
     const entity = path.points[path.points.length - 1];
     // A place is shown outside first, where its country flashes on the skin (#85); flyPair dives in after.
@@ -1813,6 +1821,16 @@ export class GraphScene {
     const fh = Math.max(this.container.clientHeight - top - bottom, 1);
     const y = 1 - (2 * (this.coverTop - top)) / fh;
     return y > -1 ? Math.min(y + 0.05, 0.5) : undefined;
+  }
+
+  /**
+   * The badge and caption an outside agent shot fits (#158). The caption's size is measured as
+   * rendered; its anchor is the satellite's fixed anchor lifted as the renderer lifts it, not the
+   * label's current, hovering position, so the shot does not depend on the hover's phase (Codex on #160).
+   */
+  private agentFit(key: string, anchor: THREE.Vector3): Pick<FrameOpts, 'agentLabel' | 'badge'> {
+    const box = this.labelShare(key);
+    return { agentLabel: box && { w: box.w, h: box.h, at: captionAnchor(anchor) }, badge: { r: SAT_RADIUS, hover: SAT_HOVER } };
   }
 
   /** An entity's label for FrameOpts.label: its anchor, and its box as shares of the free rectangle's half-sizes. */
@@ -1900,6 +1918,8 @@ export class GraphScene {
       ? {
           row: q!.row,
           satInFrame: inFrame(path.points[0]),
+          // The badge as rendered now (hover and spin included), every vertex in the free rectangle (#158); null for a reader.
+          badgeInFrame: path.sat ? (this.live.satCorners(path.sat)?.every(inFrame) ?? false) : null,
           endInFrame: inFrame(path.points[path.points.length - 1]),
           agentLabel: !!path.sat && inFree(this.labels.placed(path.sat)),
           proxyInFrame: proxy ? inFrame(proxy) : null,
@@ -1967,6 +1987,22 @@ export class GraphScene {
     this.insets = { ...insets };
     this.applyProjection();
     this.refit();
+    this.refitAgentShot();
+  }
+
+  /**
+   * A tap on an agent row opens the details sheet as the flight starts, which changes the free
+   * area the shot was fitted to (Codex on #158): an outside agent article shot still in flight is
+   * fitted again and the flight heads for that instead.
+   */
+  private refitAgentShot() {
+    const a = this.agentShot;
+    if (!a || this.flight?.to !== a.key) return;
+    const path = this.live.pathOf(a.row);
+    if (!path || path.interior || !path.sat) return;
+    const next = this.pairShot(path, a.row);
+    this.flight.to = next;
+    a.key = next;
   }
 
   /** Shift the projection centre to the middle of the free rectangle. */
