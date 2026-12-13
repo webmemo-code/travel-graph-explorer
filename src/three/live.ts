@@ -194,6 +194,8 @@ export class LiveLayer {
    */
   private proxy: {
     row: string;
+    /** The entity the stand-in's row fetches, kept for the fade-out after the row may have gone (#158). */
+    entity: string | null;
     at: THREE.Vector3;
     alpha: number;
     show: boolean;
@@ -432,7 +434,7 @@ export class LiveLayer {
     const link = new THREE.Line(new THREE.BufferGeometry().setFromPoints([b.sat.anchor, at]), new THREE.LineDashedMaterial({ color, dashSize: 0.4, gapSize: 1.6, transparent: true, opacity: 0, depthWrite: false }));
     this.group.add(mesh, beam, link);
     if (icon) this.group.add(icon);
-    this.proxy = { row, at: at.clone(), alpha: 0, show: true, mesh, icon, beam, link };
+    this.proxy = { row, entity: b.entity ?? null, at: at.clone(), alpha: 0, show: true, mesh, icon, beam, link };
   }
 
   /**
@@ -445,6 +447,37 @@ export class LiveLayer {
     s.mesh.updateMatrixWorld();
     const pos = s.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
     return Array.from({ length: pos.count }, (_, i) => s.mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(pos, i)));
+  }
+
+  /**
+   * The stand-in while it is drawn at all, fading in, shown or fading out (#158): the entity its
+   * row fetches, and a ball that holds its badge and icon wherever the hover takes them. Null once
+   * it is invisible.
+   */
+  get standIn(): { entity: string | null; c: THREE.Vector3; r: number } | null {
+    const p = this.proxy;
+    if (!p || (!p.show && p.alpha === 0)) return null;
+    return { entity: p.entity, c: p.at, r: SAT_RADIUS + SAT_HOVER * p.at.length() };
+  }
+
+  /**
+   * The stand-in's badge as drawn now (#158): its octahedron's vertices and its icon's corners
+   * (the icon faces `camera`), in world space. Null when no stand-in is drawn.
+   */
+  proxyCorners(camera: THREE.Camera): THREE.Vector3[] | null {
+    const p = this.proxy;
+    if (!p || (!p.show && p.alpha === 0)) return null;
+    p.mesh.updateMatrixWorld();
+    const pos = p.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const out = Array.from({ length: pos.count }, (_, i) => p.mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(pos, i)));
+    if (p.icon) {
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+      const half = p.icon.scale.x / 2;
+      for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]])
+        out.push(p.icon.position.clone().addScaledVector(right, a * half).addScaledVector(up, b * half));
+    }
+    return out;
   }
 
   /** Where the shown stand-in hovers, or null when none is shown. */
@@ -484,7 +517,7 @@ export class LiveLayer {
     p.alpha = Math.min(1, Math.max(0, p.alpha + (p.show ? 1 : -1) * (dt / PROXY_FADE_S)));
     if (!p.show && p.alpha === 0) return this.dropProxy();
     const a = p.alpha * p.alpha * (3 - 2 * p.alpha); // smoothstep
-    p.mesh.position.copy(p.at).multiplyScalar(1 + 0.012 * Math.sin(t * 1.3));
+    p.mesh.position.copy(p.at).multiplyScalar(1 + SAT_HOVER * Math.sin(t * 1.3));
     p.mesh.rotation.set(t * 0.7, t * 1.1, 0);
     p.mesh.material.opacity = a;
     if (p.icon) {
