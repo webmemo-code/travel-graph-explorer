@@ -17,7 +17,7 @@ import { SPARK_BARS, byFirstSeen, demoHistory, liveStats, observeReaders, reader
 import { useMedia } from './hud/useMedia';
 import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
-import { LEAVE_MS, SWISS_CLOSED, swissPhase } from './hud/swissPhase';
+import { LEAVE_MS, initialSwiss, rememberDismissed, swissPhase } from './hud/swissPhase';
 import { articleView, type ArticleDetail } from './hud/articleDetail';
 import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
@@ -84,6 +84,14 @@ let DETAILS: Record<string, ArticleDetail> = {};
 let detailsRequested = false;
 const detailOf = (p: GraphPost): ArticleDetail | undefined => DETAILS[`${p.site}:${p.id}`];
 const titleOf = (p: GraphPost) => detailOf(p)?.title || slugTitle(p.url);
+/** The tab's sessionStorage; null where reading it throws (blocked storage). */
+const sessionStore = (): Storage | null => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
 
 function Viewer({ graph }: { graph: Graph }) {
   const host = useRef<HTMLDivElement>(null);
@@ -296,9 +304,20 @@ function Viewer({ graph }: { graph: Graph }) {
   const swissReason = swissWhy === 'swiss' ? 'Swiss-only activity can no longer be confirmed' : SWISS_LEAVING[swissWhy];
   const swissReasonRef = useRef(swissReason);
   swissReasonRef.current = swissReason;
-  const [swissState, swissDispatch] = useReducer(swissPhase, SWISS_CLOSED);
+  const [swissState, swissDispatch] = useReducer(swissPhase, null, () => initialSwiss(sessionStore()));
   const [swissNote, setSwissNote] = useState('');
-  useEffect(() => swissDispatch({ type: 'eligible', eligible: swissOk }), [swissOk]);
+  // Opens by itself (#156), but not over the place Lens: the inset replaces it, so a poll
+  // would pull away a control the reader is using (Codex on #156). Rechecked when it closes.
+  const placeLensOpen = selected !== null && byKey.get(selected)?.class === 'places';
+  const swissAutoOk = swissOk && !placeLensOpen;
+  useEffect(() => swissDispatch({ type: 'eligible', eligible: swissOk, autoOpen: swissAutoOk }), [swissOk, swissAutoOk]);
+  // Announce an automatic opening only; focus and camera stay where they are.
+  const swissWasClosed = useRef(true);
+  useEffect(() => {
+    if (swissState.phase === 'open' && swissWasClosed.current && swissState.auto)
+      setSwissNote('Swiss lens opened. All reported reader activity in the current view is from Switzerland.');
+    swissWasClosed.current = swissState.phase === 'closed';
+  }, [swissState.phase, swissState.auto]);
   // Live off, another view or the tour: the lens has nothing to show there, so it closes outright.
   const touring = tourStep !== null;
   useEffect(() => {
@@ -332,8 +351,10 @@ function Viewer({ graph }: { graph: Graph }) {
       (btn ?? document.querySelector<HTMLElement>('.live-pill'))?.focus();
     });
   }, []);
+  /** Closed by the reader (✕, Escape on the inset or its button, the button): no automatic opening this session. */
   const closeSwiss = useCallback(() => {
-    swissDispatch({ type: 'close' });
+    swissDispatch({ type: 'dismiss' });
+    rememberDismissed(sessionStore());
     focusAfterSwiss(false);
   }, [focusAfterSwiss]);
   const swissFaded = useCallback(() => {

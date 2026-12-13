@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useId, useMemo, useRef } from 'react';
 import { geoMercator, geoPath } from 'd3-geo';
 import type { Atlas } from '../data/atlas';
 import type { SiteKey } from '../data/types';
@@ -49,12 +49,6 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
     onHold?.(inside.current.pointer || inside.current.focus);
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const localReads = lens.local.reduce((s, r) => s + r.n, 0);
   const abroadReads = lens.abroad.reduce((s, g) => s + g.n, 0);
   const summary =
@@ -70,6 +64,12 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
       onFocus={() => hold('focus', true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && hold('focus', false)}
       onAnimationEnd={(e) => e.animationName === 'swiss-fade' && onFaded?.()}
+      // Escape closes the inset only when aimed at it: Search and the rest keep their own Escape (Codex on #156).
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        onClose();
+      }}
     >
       <div className="lens-head">
         <b className="swiss-title">Switzerland</b>

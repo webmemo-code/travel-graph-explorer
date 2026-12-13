@@ -80,6 +80,13 @@ function SwissButton({ open, compact, onClick }: { open: boolean; compact: boole
       id="swiss-lens-btn"
       className={`swiss-btn${open ? ' on' : ''}`}
       onClick={onClick}
+      // Escape on the button closes an open inset, as a press would (Codex on #156).
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.stopPropagation();
+          onClick();
+        }
+      }}
       aria-pressed={open}
       aria-label="Swiss lens"
       title="All readers are in Switzerland: see where they read from and what"
