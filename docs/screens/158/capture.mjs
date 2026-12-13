@@ -52,10 +52,11 @@ await new Promise((r) => ws.addEventListener('open', r));
 let id = 0;
 const pending = new Map();
 ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
+let timeouts = 0;
 // A reply headless Chrome drops would hang the run for good: give up on it after 30 s and carry on.
 const send = (method, params = {}) => new Promise((r) => {
   const i = ++id;
-  const t = setTimeout(() => { pending.delete(i); console.error(`no reply to ${method} after 30 s`); r({}); }, 30000);
+  const t = setTimeout(() => { pending.delete(i); timeouts++; console.error(`no reply to ${method} after 30 s`); r({}); }, 30000);
   pending.set(i, (m) => { clearTimeout(t); r(m); });
   ws.send(JSON.stringify({ id: i, method, params }));
 });
@@ -66,7 +67,8 @@ const clickText = (re) => ev(`(() => { const el = [...document.querySelectorAll(
 
 await send('Page.enable');
 const results = [];
-for (const [view, metrics] of Object.entries(VIEWS)) {
+// VIEW=desktop or VIEW=narrow runs just that screen.
+for (const [view, metrics] of Object.entries(VIEWS).filter(([v]) => !process.env.VIEW || process.env.VIEW === v)) {
   await send('Emulation.setDeviceMetricsOverride', metrics);
   await send('Emulation.setTouchEmulationEnabled', { enabled: metrics.mobile });
   for (const [name, re] of CASES.filter(([n]) => !ONLY || ONLY.includes(n))) {
@@ -113,6 +115,7 @@ for (const [view, metrics] of Object.entries(VIEWS)) {
     // The stand-in, sampled through the outside pause and its fade-out (#158).
     const st = { pause: 0, pauseBad: 0, fade: 0, fadeBad: 0, switches: 0, slots: [], badges: 0 };
     let lastSlot;
+    const timeouts0 = timeouts;
     const sample = async (phase) => {
       const r = JSON.parse(await ev('JSON.stringify(__scene.shotReport().standIn ?? null)'));
       if (!r) return false;
@@ -121,6 +124,8 @@ for (const [view, metrics] of Object.entries(VIEWS)) {
       for (const k of why) st[k] = (st[k] ?? 0) + 1;
       st[phase]++;
       if (bad) st[phase + 'Bad']++;
+      // The first bad sample, with the boxes compared and the camera's pose: badge clash or caption clash (Codex on #165).
+      if (bad && !st.firstBad) st.firstBad = { phase, why, rects: r.rects, cam: JSON.parse(await ev(`JSON.stringify({ p: __scene.camera.position.toArray().map((v) => +v.toFixed(2)), q: __scene.camera.quaternion.toArray().map((v) => +v.toFixed(3)) })`)) };
       if (!r.badgeInFrame) st.badges++;
       if (lastSlot !== undefined && r.slot !== lastSlot) st.switches++;
       if (!st.slots.includes(r.slot)) st.slots.push(r.slot);
@@ -149,7 +154,10 @@ for (const [view, metrics] of Object.entries(VIEWS)) {
     writeFileSync(`${outDir}/${tag}-${view}-${name}.jpg`, Buffer.from(shot.result.data, 'base64'));
     const sheet = await ev(`!!document.querySelector('.app > .details')`);
     const stand = /standin/.test(name) ? ` | standIn ${JSON.stringify(st)}` : '';
-    const line = `${tag} ${view} ${name} | follow:${follow} reset:${reset} row:${row} sheet:${sheet} | ${report}${outside ? ` | outside ${outside}` : ''}${stand}`;
+    // Missing evidence is not a pass: a place that never held outside, a stand-in never sampled there, a dropped reply.
+    const missing = [place && !outside && 'no hold', /standin/.test(name) && st.pause === 0 && 'no pause samples', timeouts > timeouts0 && `${timeouts - timeouts0} DevTools timeouts`].filter(Boolean);
+    const incomplete = missing.length ? ` | INCOMPLETE: ${missing.join(', ')}` : '';
+    const line = `${tag} ${view} ${name} | follow:${follow} reset:${reset} row:${row} sheet:${sheet} | ${report}${outside ? ` | outside ${outside}` : ''}${stand}${incomplete}`;
     console.log(line);
     results.push(line);
   }

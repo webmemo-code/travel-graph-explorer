@@ -10,7 +10,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { withDetailFade } from './detailFade';
 import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
-import { Labels, type Rect } from './label';
+import { Labels, screenRect, type Rect } from './label';
 import { LiveLayer, SAT_HOVER, SAT_RADIUS, TIER_COLORS, TOUCH_COLOR, captionAnchor, hash } from './live';
 import { VisitorLight, type Visitor } from './visitorLight';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, sectorTouchAt, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
@@ -221,7 +221,16 @@ export interface ShotReport {
    * the free area, the label placed in it clear of the badge, the slot it took (label.ts SLOTS), and
    * the held agent caption, which skips collisions, clear of both.
    */
-  standIn: { entity: string | null; badgeInFrame: boolean; label: boolean; labelClear: boolean; slot: number | null; captionClear: boolean } | null;
+  standIn: {
+    entity: string | null;
+    badgeInFrame: boolean;
+    label: boolean;
+    labelClear: boolean;
+    slot: number | null;
+    captionClear: boolean;
+    /** The boxes compared, in pixels: to tell a badge clash from a caption clash. */
+    rects: { badge: Rect | null; label: Rect | null; caption: Rect | null };
+  } | null;
 }
 
 export class GraphScene {
@@ -1942,10 +1951,9 @@ export class GraphScene {
     const corners = this.live.proxyCorners(this.camera);
     let standIn: ShotReport['standIn'] = null;
     if (corners) {
-      // Only what lies in front of the camera is drawn: a point behind it projects mirrored (the dive passes the stand-in).
-      const view = this.camera.matrixWorldInverse;
-      const pts = corners.filter((c) => c.clone().applyMatrix4(view).z < -this.camera.near).map((c) => c.clone().project(this.camera));
-      const badge: Rect | null = pts.length ? [Math.min(...pts.map((n) => ((n.x + 1) / 2) * w)), Math.min(...pts.map((n) => ((1 - n.y) / 2) * h)), Math.max(...pts.map((n) => ((n.x + 1) / 2) * w)), Math.max(...pts.map((n) => ((1 - n.y) / 2) * h))] : null;
+      // Only what lies in front of the near plane is drawn, cut there as the dive passes the stand-in (Codex on #165).
+      this.camera.updateMatrixWorld();
+      const badge = screenRect(corners, this.camera, w, h);
       const over = (a: Rect | null, b: Rect | null) => !!a && !!b && a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
       const key = this.standInKey;
       const lab = key ? this.labels.placed(key) : null;
@@ -1957,6 +1965,7 @@ export class GraphScene {
         labelClear: inFree(lab) && !over(lab, badge),
         slot: key ? this.labels.slot(key) : null,
         captionClear: !over(cap, badge) && !over(cap, lab),
+        rects: { badge, label: lab, caption: cap },
       };
     }
     const s = this.interiorShot;
@@ -1973,24 +1982,15 @@ export class GraphScene {
   }
 
   /**
-   * A screen box that holds a ball of radius `r` around `c` (#158): the bounds of the cube around
-   * it, projected, plus a little room; corners behind the camera are left out. Null when all are.
+   * A screen box that holds a ball of radius `r` around `c` (#158): the cube around it as drawn,
+   * cut at the near plane, plus a little room. Null when it all lies behind the camera.
    */
   private ballRect(c: THREE.Vector3, r: number, w: number, h: number): Rect | null {
-    const xs: number[] = [];
-    const ys: number[] = [];
-    const view = this.camera.matrixWorldInverse;
-    for (const a of [-1, 1]) for (const b of [-1, 1]) for (const d of [-1, 1]) {
-      const p = new THREE.Vector3(c.x + a * r, c.y + b * r, c.z + d * r);
-      // Corners behind the camera project mirrored: leave them out; the ball's part in front still counts.
-      if (p.clone().applyMatrix4(view).z >= -this.camera.near) continue;
-      const n = p.project(this.camera);
-      xs.push(((n.x + 1) / 2) * w);
-      ys.push(((1 - n.y) / 2) * h);
-    }
-    if (!xs.length) return null;
+    const cube: THREE.Vector3[] = [];
+    for (const a of [-1, 1]) for (const b of [-1, 1]) for (const d of [-1, 1]) cube.push(new THREE.Vector3(c.x + a * r, c.y + b * r, c.z + d * r));
+    const box = screenRect(cube, this.camera, w, h);
     const pad = 4;
-    return [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+    return box && [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad];
   }
 
   /** Half-angle tangents of the HUD's free rectangle, for framing (one focal length for both axes). */
@@ -2342,6 +2342,9 @@ export class GraphScene {
       this.applyStyle(); // topic labels gain or drop their counts
     }
     this.lod = lod;
+    // controls.update() can leave the view matrix from before its lookAt(); the labels refresh it, so
+    // refresh it here too, for every screen box below to share one camera (Codex on #165).
+    this.camera.updateMatrixWorld();
     const faces = this.faceRects(w, h);
     // A drawn stand-in (#158): its destination's label shows and moves clear of its badge, a box
     // that holds the badge through the whole hover and stays reserved until the fade-out ends.

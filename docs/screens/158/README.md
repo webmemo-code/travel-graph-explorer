@@ -74,7 +74,13 @@ slot it uses (0 above, 1 below, 2 right, 3 left).
   everything still in frame: desktop case 2 (eye 40 → 39.2, within run-to-run spread) and
   phone case 3 (49.6 → 43.6).
 - **A flaky run:** one earlier full run had 7 overlapping frames in desktop
-  `6-standin` while the shot was held; this rerun and three targeted runs had none. That
-  run also hung on a DevTools reply, so each call now gives up after 30 s.
+  `6-standin` while the shot was held. After Codex's review of PR #165 the badge's box is cut
+  at the near plane instead of dropping corners behind it, and every screen box shares one
+  refreshed camera. Since then, every desktop case, phone tap and follow, and two more
+  retakes of desktop `6-standin` had no bad frame. `after-report.txt` takes those lines from
+  that rerun and the other phone lines from the full run before it.
+- **Missing evidence:** a line ends in `INCOMPLETE` when a place never held outside, a
+  stand-in was never sampled there, or a DevTools call got no reply in 30 s. The first bad
+  sample, if any, is logged with the boxes compared and the camera's pose.
 - **Still open:** the label sits a little low, because the badge's obstacle box is drawn
   conservatively around its hover.

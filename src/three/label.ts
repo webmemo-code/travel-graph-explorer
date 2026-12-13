@@ -248,6 +248,30 @@ export class Labels {
 
 export type Rect = [number, number, number, number];
 
+/**
+ * The screen box of what is drawn of the convex hull of `points` (#158): the part in front of the
+ * near plane, cut there. Dropping the points behind it instead would under-count a shape the
+ * camera is passing through, since its edges cross the plane between them. Null when all of it
+ * lies behind. The camera's matrices must be current.
+ */
+export function screenRect(points: THREE.Vector3[], camera: THREE.PerspectiveCamera, w: number, h: number): Rect | null {
+  const near = -camera.near;
+  const view = points.map((p) => p.clone().applyMatrix4(camera.matrixWorldInverse));
+  const front = view.filter((v) => v.z <= near);
+  if (!front.length) return null;
+  const drawn = [...front];
+  // Every segment between two points lies in the hull, and every hull edge is one: their crossings bound the cut.
+  for (const a of front) for (const b of view) if (b.z > near) drawn.push(a.clone().lerp(b, (near - a.z) / (b.z - a.z)));
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const v of drawn) {
+    const n = v.applyMatrix4(camera.projectionMatrix);
+    xs.push(((n.x + 1) / 2) * w);
+    ys.push(((1 - n.y) / 2) * h);
+  }
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
 const hits = (r: Rect, placed: Rect[]) => placed.some((o) => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
 
 /**
