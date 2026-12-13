@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nudgeDown } from './label';
+import { around, nudgeDown, pickSlot, SLOTS, type Rect } from './label';
 
 describe('nudgeDown (#88)', () => {
   it('keeps a free box where it is', () => {
@@ -29,5 +29,64 @@ describe('nudgeDown (#88)', () => {
 describe('label obstacles (#88)', () => {
   it('treats a portrait box as taken, so a nudged label steps below it', () => {
     expect(nudgeDown([10, 10, 60, 26], [[0, 0, 100, 100]], 400, 300)).toEqual([10, 101, 60, 117]);
+  });
+});
+
+describe('relocated labels around a stand-in (#158)', () => {
+  // A 60 x 16 label whose point sits at (200, 200) on a 400 x 400 canvas.
+  const boxes = around(200, 200, 60, 16);
+  const all: Rect = [0, 0, 400, 400];
+  const slot = (name: (typeof SLOTS)[number]) => SLOTS.indexOf(name);
+
+  it('lays the slots out above, below, right and left of the point', () => {
+    expect(boxes).toEqual([
+      [170, 178, 230, 194],
+      [170, 206, 230, 222],
+      [207, 192, 267, 208],
+      [133, 192, 193, 208],
+    ]);
+  });
+
+  it('stays above its point when that is clear', () => {
+    expect(pickSlot(boxes, [], all)).toBe(slot('above'));
+  });
+
+  it('tries below, then right, then left when the badge covers the usual place', () => {
+    const badge: Rect = [180, 150, 220, 190];
+    expect(pickSlot(boxes, [badge], all)).toBe(slot('below'));
+    expect(pickSlot(boxes, [badge, [160, 210, 235, 240]], all)).toBe(slot('right'));
+    expect(pickSlot(boxes, [badge, [160, 210, 235, 240], [240, 195, 300, 215]], all)).toBe(slot('left'));
+  });
+
+  it('only takes a slot inside the free area: below clears the badge but sits under the sheet (Codex on #158)', () => {
+    const badge: Rect = [180, 150, 220, 190];
+    const free: Rect = [0, 60, 400, 215]; // the details sheet starts at y 215
+    expect(pickSlot(boxes, [badge], free)).toBe(slot('right'));
+  });
+
+  it('counts the free area for the usual place too: above, under the readers bar, moves below', () => {
+    expect(pickSlot(boxes, [], [0, 190, 400, 400])).toBe(slot('below'));
+  });
+
+  it('keeps the slot it took while it still qualifies, even when an earlier one frees up', () => {
+    expect(pickSlot(boxes, [], all, slot('right'))).toBe(slot('right'));
+    // ... and leaves it once it stops qualifying, for the first that does.
+    expect(pickSlot(boxes, [[240, 195, 300, 215]], all, slot('right'))).toBe(slot('above'));
+  });
+
+  it('is hidden when no slot qualifies', () => {
+    expect(pickSlot(boxes, [[100, 150, 300, 250]], all)).toBeNull();
+  });
+});
+
+describe('slots around a point behind the badge (#158)', () => {
+  it('pushes below, right and left clear of the badge, so one qualifies', () => {
+    const badge: Rect = [150, 160, 250, 240]; // the point (200, 200) sits inside it
+    const boxes = around(200, 200, 60, 16, badge);
+    expect(boxes[1]).toEqual([170, 244, 230, 260]);
+    expect(boxes[2]).toEqual([254, 192, 314, 208]);
+    expect(boxes[3]).toEqual([86, 192, 146, 208]);
+    expect(pickSlot(around(200, 200, 60, 16), [badge], [0, 0, 400, 400])).toBeNull(); // without: all on the badge
+    expect(pickSlot(boxes, [badge], [0, 0, 400, 400])).toBe(1);
   });
 });

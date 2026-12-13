@@ -173,7 +173,10 @@ export class Labels {
     budget?: { counts: (key: string) => boolean; max: number },
     // Screen boxes no label may cover, such as the authors' portraits (#88).
     obstacles: Rect[] = [],
+    // Labels that move around a clash instead of hiding (#158), placed only inside `bounds` (the HUD's free area).
+    relocate?: { keys: (key: string) => boolean; bounds: Rect; avoid?: Rect },
   ) {
+    const moved = new Set<string>();
     let spent = 0;
     const k = 2 / (camera.projectionMatrix.elements[5] * h); // sprite scale per pixel, sizeAttenuation off
     const placed: Rect[] = [...obstacles];
@@ -201,7 +204,19 @@ export class Labels {
       const side = it.pivot ? this.sideOf(ax, it.pivot, camera, w) : 0;
       const x = side > 0 ? ax + SIDE_GAP : side < 0 ? ax - SIDE_GAP - wPx : ax - wPx / 2;
       const y = ((1 - this.ndc.y) / 2) * h - (side ? hPx / 2 : hPx + 6);
-      const rect = it.nudge && !always ? nudgeDown([x, y, x + wPx, y + hPx], placed, w, h) : ([x, y, x + wPx, y + hPx] as Rect);
+      const anchorY = ((1 - this.ndc.y) / 2) * h;
+      const movable = !always && !side && !it.nudge && !!relocate?.keys(key);
+      let rect: Rect | null;
+      if (movable) {
+        // Above its point if that is clear and inside the free area, else below, right, left (#158);
+        // a slot already taken is kept while it still qualifies, so the label does not flip back and forth.
+        const boxes = around(ax, anchorY, wPx, hPx, relocate!.avoid);
+        const slot = pickSlot(boxes, placed, relocate!.bounds, this.slots.get(key));
+        rect = slot === null ? null : boxes[slot];
+        if (slot === null) this.slots.delete(key);
+        else this.slots.set(key, slot);
+        moved.add(key);
+      } else rect = it.nudge && !always ? nudgeDown([x, y, x + wPx, y + hPx], placed, w, h) : ([x, y, x + wPx, y + hPx] as Rect);
       const clash = !always && !!rect && hits(rect, placed);
       const counted = !always && !!budget?.counts(key);
       const over = counted && spent >= budget!.max;
@@ -212,10 +227,17 @@ export class Labels {
       placed.push(rect);
       s.scale.set(hPx * s.userData.aspect * k, hPx * k, 1);
       // The sprite's anchor point sits at `center` (0..1 of its box); shift it so the box lands on `rect`.
-      const anchorY = ((1 - this.ndc.y) / 2) * h;
       s.center.set((ax - rect[0]) / wPx, (rect[3] - anchorY) / hPx);
     }
+    // A label that stops relocating starts over from above its point next time.
+    for (const k of [...this.slots.keys()]) if (!moved.has(k)) this.slots.delete(k);
   }
+
+  /** Which slot (SLOTS) a relocated label took in the last update; null when it was not relocated or hidden. */
+  slot(key: string): number | null {
+    return this.slots.get(key) ?? null;
+  }
+  private slots = new Map<string, number>();
 
   /** +1 when the point lies right of the pivot on screen, -1 left, 0 near straight above or below it. */
   private sideOf(ax: number, pivot: Vec3, camera: THREE.PerspectiveCamera, w: number): number {
@@ -243,4 +265,36 @@ export function nudgeDown(r: Rect, placed: Rect[], w = Infinity, h = Infinity): 
     box = [box[0], box[1] + dy, box[2], box[3] + dy];
   }
   return null;
+}
+
+/** The slots a relocated label tries (#158), in order: above its point (the usual place), below, right, left. */
+export const SLOTS = ['above', 'below', 'right', 'left'] as const;
+
+/**
+ * A label box of w x h pixels in each of SLOTS around the point (ax, ay), in pixels. With `avoid`
+ * (the stand-in's badge, #158), below, right and left start clear of that box: a point behind the
+ * badge would otherwise leave every slot on it. Above stays the usual place.
+ */
+export function around(ax: number, ay: number, w: number, h: number, avoid?: Rect): Rect[] {
+  const below = Math.max(ay + 6, avoid ? avoid[3] + 4 : -Infinity);
+  const right = Math.max(ax + SIDE_GAP, avoid ? avoid[2] + 4 : -Infinity);
+  const left = Math.min(ax - SIDE_GAP, avoid ? avoid[0] - 4 : Infinity);
+  return [
+    [ax - w / 2, ay - h - 6, ax + w / 2, ay - 6],
+    [ax - w / 2, below, ax + w / 2, below + h],
+    [right, ay - h / 2, right + w, ay + h / 2],
+    [left - w, ay - h / 2, left, ay + h / 2],
+  ];
+}
+
+/**
+ * The slot a relocated label takes (#158): the one it held last frame while that still
+ * qualifies, else the first in order that does. A slot qualifies when its box lies inside
+ * `bounds` (the HUD's free area) and clear of every placed box. Null when none does.
+ */
+export function pickSlot(boxes: Rect[], placed: Rect[], bounds: Rect, prev?: number): number | null {
+  const ok = (r: Rect) => r[0] >= bounds[0] && r[1] >= bounds[1] && r[2] <= bounds[2] && r[3] <= bounds[3] && !hits(r, placed);
+  if (prev !== undefined && boxes[prev] && ok(boxes[prev])) return prev;
+  const i = boxes.findIndex(ok);
+  return i < 0 ? null : i;
 }

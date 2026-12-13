@@ -216,6 +216,12 @@ export interface ShotReport {
   satInFrame: boolean;
   agentLabel: boolean;
   pair: { row: string; satInFrame: boolean; badgeInFrame: boolean | null; endInFrame: boolean; agentLabel: boolean; proxyInFrame: boolean | null } | null;
+  /**
+   * A drawn stand-in and its destination's label (#158), null when none: the whole badge and icon in
+   * the free area, the label placed in it clear of the badge, the slot it took (label.ts SLOTS), and
+   * the held agent caption, which skips collisions, clear of both.
+   */
+  standIn: { entity: string | null; badgeInFrame: boolean; label: boolean; labelClear: boolean; slot: number | null; captionClear: boolean } | null;
 }
 
 export class GraphScene {
@@ -365,12 +371,14 @@ export class GraphScene {
   private touchedAt = 0;
   /** The follow shot that shows an agent's stand-in: its eye distance and when it was set (#82). */
   private proxyShot: { eyeR: number; at: number } | null = null;
+  /** The entity a drawn stand-in fetches (#158): its label shows, and moves clear of the badge, until the stand-in is gone. */
+  private standInKey: string | null = null;
   /** The live shot that shows an agent's entity from inside (#135): its label is held on until the viewer moves on. */
   private interiorShot: InteriorShot | null = null;
   /** The last live row flown to, for shotReport (dev only). */
   private pairReport: { row: string } | null = null;
   /** An outside agent article shot being flown to (#158): refitted if the HUD's free area changes mid-flight. */
-  private agentShot: { row: string; key: CameraKeyframe } | null = null;
+  private agentShot: { row: string; key: CameraKeyframe; standIn?: THREE.Vector3 } | null = null;
   /**
    * The caption of the agent a live row's flight shows, held like an interior shot's
    * (Codex on #157): outside, agent captions are otherwise hidden (#88), so an article
@@ -1183,7 +1191,8 @@ export class GraphScene {
       let priority = 1000 - (rank.get(node.key) ?? 999) + bonus + (topCountries.has(node.key) ? 300 : 0) - (orphan ? 800 : 0);
       if (this.filter?.has(node.key)) priority += 4000;
       if (hl?.entities.has(node.key)) priority += 5000;
-      const focus = node.key === this.interiorShot?.entity;
+      // The interior shot's entity, or the destination of a drawn stand-in (#158): shown, tier 0, the selection's priority.
+      const focus = node.key === this.interiorShot?.entity || node.key === this.standInKey;
       if (node.key === this.selected || focus) priority += 20000;
       const showMain = this.view !== 'system' && (focus || (!(dim && !this.filter?.has(node.key)) && (present || this.filter?.has(node.key))));
       const onWheel = node.class === 'topics' && this.view === 'graph';
@@ -1329,14 +1338,14 @@ export class GraphScene {
   }
 
   /** Labels.update budget: spotlight labels count towards the cap; overrides (hold) and non-entity labels never do. */
-  private budgeted = (key: string) => this.view === 'graph' && (this.views.get(key)?.hold ?? 1) <= 0;
+  private budgeted = (key: string) => this.view === 'graph' && key !== this.standInKey && (this.views.get(key)?.hold ?? 1) <= 0;
 
   /** Labels.update hook outside the globe: the wheel's family names, and the selected entity's name (Codex on #105). */
-  private outsideHide = (key: string) => !key.startsWith('wheel:') && key !== this.selected;
+  private outsideHide = (key: string) => !key.startsWith('wheel:') && key !== this.selected && key !== this.standInKey;
 
   /** Labels.update hook: in the globe view an entity label shows only while it is in labelOn. */
   private hideLabel = (key: string) =>
-    (this.view === 'graph' && this.views.has(key) && !this.labelOn.has(key)) || (key.startsWith('hub:') && this.hub.faded());
+    (this.view === 'graph' && this.views.has(key) && !this.labelOn.has(key) && key !== this.standInKey) || (key.startsWith('hub:') && this.hub.faded());
 
   /** Globe view: entities behind the photo band dim like the dome tiles, so the near side reads first. */
   private depthFade(range: { from: number; far: number } | null) {
@@ -1705,6 +1714,9 @@ export class GraphScene {
     const outside = this.pairShot(path, row);
     if (plan === 'cut') return this.flyTo(outside, 1, owner).then(flashed);
     const flight = this.flyTo(outside, ms, owner);
+    // A stand-in's outside shot is refitted too if the free area changes on the way (#158).
+    const standIn = this.live.proxyAt;
+    this.agentShot = standIn ? { row, key: outside, standIn: standIn.clone() } : null;
     const seq = this.shotSeq;
     return flight.then(async (r) => {
       flashed(r);
@@ -1778,7 +1790,8 @@ export class GraphScene {
     if (entity.length() <= DOME_R * 0.5 || onWheel(entity)) return framePair(beamToSkin(path.points), o).key;
     // Real marker below the target's horizon: frame a stand-in instead, shown for this shot only.
     const proxy = row ? proxyAnchor(sat, entity) : null;
-    const shot = frameAgent(proxy ?? sat, entity, o);
+    // A stand-in is framed whole, badge and icon, not just its anchor (Codex on #158).
+    const shot = frameAgent(proxy ?? sat, entity, proxy ? { ...o, badge: { r: SAT_RADIUS, hover: SAT_HOVER } } : o);
     if (proxy && shot.full) {
       this.live.setProxy(row!, proxy);
       const p = shot.key.position;
@@ -1925,11 +1938,59 @@ export class GraphScene {
           proxyInFrame: proxy ? inFrame(proxy) : null,
         }
       : null;
+    // The stand-in as drawn (#158): every vertex and icon corner, against its destination's placed label.
+    const corners = this.live.proxyCorners(this.camera);
+    let standIn: ShotReport['standIn'] = null;
+    if (corners) {
+      // Only what lies in front of the camera is drawn: a point behind it projects mirrored (the dive passes the stand-in).
+      const view = this.camera.matrixWorldInverse;
+      const pts = corners.filter((c) => c.clone().applyMatrix4(view).z < -this.camera.near).map((c) => c.clone().project(this.camera));
+      const badge: Rect | null = pts.length ? [Math.min(...pts.map((n) => ((n.x + 1) / 2) * w)), Math.min(...pts.map((n) => ((1 - n.y) / 2) * h)), Math.max(...pts.map((n) => ((n.x + 1) / 2) * w)), Math.max(...pts.map((n) => ((1 - n.y) / 2) * h))] : null;
+      const over = (a: Rect | null, b: Rect | null) => !!a && !!b && a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+      const key = this.standInKey;
+      const lab = key ? this.labels.placed(key) : null;
+      const cap = path?.sat ? this.labels.placed(path.sat) : null;
+      standIn = {
+        entity: key,
+        badgeInFrame: corners.every(inFrame),
+        label: inFree(lab),
+        labelClear: inFree(lab) && !over(lab, badge),
+        slot: key ? this.labels.slot(key) : null,
+        captionClear: !over(cap, badge) && !over(cap, lab),
+      };
+    }
     const s = this.interiorShot;
-    if (!s) return { interior: false, entity: null, label: false, satInFrame: false, agentLabel: false, pair };
+    if (!s) return { interior: false, entity: null, label: false, satInFrame: false, agentLabel: false, pair, standIn };
     const label = inFree(this.labels.placed(s.entity));
     const agentLabel = !!s.satLabel && inFree(this.labels.placed(s.satLabel));
-    return { interior: true, entity: s.entity, label, satInFrame: inFrame(s.sat), agentLabel, pair };
+    return { interior: true, entity: s.entity, label, satInFrame: inFrame(s.sat), agentLabel, pair, standIn };
+  }
+
+  /** The HUD's free rectangle in pixels, above an open pop-up too: where shotReport checks, and where a relocated label may go (#158). */
+  private freeRect(w: number, h: number): Rect {
+    const { top, right, bottom, left } = this.insets;
+    return [left, top, w - right, Math.min(h - bottom, this.coverTop ?? Infinity)];
+  }
+
+  /**
+   * A screen box that holds a ball of radius `r` around `c` (#158): the bounds of the cube around
+   * it, projected, plus a little room; corners behind the camera are left out. Null when all are.
+   */
+  private ballRect(c: THREE.Vector3, r: number, w: number, h: number): Rect | null {
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const view = this.camera.matrixWorldInverse;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) for (const d of [-1, 1]) {
+      const p = new THREE.Vector3(c.x + a * r, c.y + b * r, c.z + d * r);
+      // Corners behind the camera project mirrored: leave them out; the ball's part in front still counts.
+      if (p.clone().applyMatrix4(view).z >= -this.camera.near) continue;
+      const n = p.project(this.camera);
+      xs.push(((n.x + 1) / 2) * w);
+      ys.push(((1 - n.y) / 2) * h);
+    }
+    if (!xs.length) return null;
+    const pad = 4;
+    return [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
   }
 
   /** Half-angle tangents of the HUD's free rectangle, for framing (one focal length for both axes). */
@@ -1999,8 +2060,15 @@ export class GraphScene {
     const a = this.agentShot;
     if (!a || this.flight?.to !== a.key) return;
     const path = this.live.pathOf(a.row);
-    if (!path || path.interior || !path.sat) return;
-    const next = this.pairShot(path, a.row);
+    if (!path || !path.sat) return;
+    let next: CameraKeyframe;
+    if (a.standIn) {
+      // The same stand-in, framed again whole for the new free area; it is not raised anew, so it does not flicker.
+      const shot = frameAgent(a.standIn, path.points[path.points.length - 1], { ...this.frameTans(), eye: this.camera.position, badge: { r: SAT_RADIUS, hover: SAT_HOVER } });
+      if (!shot.full) return;
+      next = shot.key;
+    } else if (!path.interior) next = this.pairShot(path, a.row);
+    else return;
     this.flight.to = next;
     a.key = next;
   }
@@ -2275,13 +2343,23 @@ export class GraphScene {
     }
     this.lod = lod;
     const faces = this.faceRects(w, h);
+    // A drawn stand-in (#158): its destination's label shows and moves clear of its badge, a box
+    // that holds the badge through the whole hover and stays reserved until the fade-out ends.
+    const si = this.live.group.visible ? this.live.standIn : null;
+    if ((si?.entity ?? null) !== this.standInKey) {
+      this.standInKey = si?.entity ?? null;
+      this.applyStyle();
+    }
+    const siBox = si ? this.ballRect(si.c, si.r, w, h) : null;
+    if (siBox) faces.push(siBox);
+    const relocate = this.standInKey ? { keys: (k: string) => k === this.standInKey, bounds: this.freeRect(w, h), avoid: siBox ?? undefined } : undefined;
     if (lod === 'middle' || lod === 'far') {
       const px = familyPx(wheelFar(this.camera.position.length(), DOME_R));
       for (const k of this.familyKeys) this.labels.resize(k, px);
-      this.labels.update(this.camera, w, h, this.view, this.outsideHide, fade, 1, undefined, faces);
+      this.labels.update(this.camera, w, h, this.view, this.outsideHide, fade, 1, undefined, faces, relocate);
     } else {
       for (const k of this.familyKeys) this.labels.resize(k, FAMILY_PX[0]);
-      this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 }, faces);
+      this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 }, faces, relocate);
     }
     this.sky.position.copy(this.camera.position);
     this.bloom.composer.render();

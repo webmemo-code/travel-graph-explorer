@@ -312,7 +312,8 @@ export function frameAgent(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOp
     const dir = sides[0].dot(out) >= sides[1].dot(out) ? sides[0] : sides[1];
     const target = dest.clone().lerp(sat, 0.3);
     const points = [sat, dest];
-    const dist = Math.max(fitDistance(points, target, dir, o), sat.distanceTo(target) * 1.25);
+    // With a badge (a stand-in, #158), the whole badge fits too, not only its anchor.
+    const dist = Math.max(fitDistance(points, target, dir, o, o.badge ? badgeRadius(sat, o.badge) : 0), sat.distanceTo(target) * 1.25);
     const eye = target.clone().addScaledVector(dir, dist);
     if (eye.length() > DOME_R * 1.2 && visibleFrom(eye, dest) && eye.distanceTo(sat) < eye.distanceTo(dest))
       return { key: key(eye, target), full: true };

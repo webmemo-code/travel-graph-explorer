@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DOME_R } from '../data/globe';
 import { readerArc } from './arc';
 import { CAPTION_LIFT, SAT_HOVER, SAT_RADIUS, captionAnchor } from './live';
-import { INTERIOR_BEAM_DEG, ballInFrame, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
+import { INTERIOR_BEAM_DEG, ballInFrame, badgeRadius, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
 
 const FOV = 55;
 const ASPECTS = { desktop: 16 / 10, phone: 9 / 19.5 };
@@ -554,6 +554,20 @@ describe("framePair with an agent's badge and caption (#158)", () => {
     const points = beam(15, 1.42, 0.3);
     const g = { w: 0.95, h: 0.06, at: points[0].clone().multiplyScalar(1.06) }; // wider than the frame
     expect(framePair(points, { ...tans(phone), eye, agentLabel: g, badge: BADGE })).toEqual(framePair(points, { ...tans(phone), eye }));
+  });
+
+  it('frames a stand-in whole, badge and icon, over the agent\'s shoulder (#158)', () => {
+    // An entity inside the dome and an agent whose satellite is below its horizon: the stand-in hovers above it.
+    const entity = new THREE.Vector3(0.3, 0.5, 0.81).normalize().multiplyScalar(DOME_R * 0.7);
+    const sat = entity.clone().normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 2.2).multiplyScalar(DOME_R * 1.42);
+    const proxy = proxyAnchor(sat, entity)!;
+    expect(proxy).not.toBeNull();
+    const r = badgeRadius(proxy, BADGE);
+    for (const aspect of [phone, ASPECTS.desktop]) {
+      const { key, full } = frameAgent(proxy, entity, { ...tans(aspect), eye, badge: BADGE });
+      expect(full).toBe(true);
+      expect(look(key, aspect).ball(proxy, r)).toBe(true);
+    }
   });
 
   it('ballInFrame counts depth: anchor and same-depth offsets fit, the ball does not (Codex on #158)', () => {
