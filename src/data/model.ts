@@ -68,6 +68,24 @@ export function postsFor(graph: Graph, mode: SiteMode): GraphPost[] {
   return mode === 'both' ? graph.posts : graph.posts.filter((p) => p.site === mode);
 }
 
+// A post's need is its dominant search-query cluster (#152). `need:<cluster>`
+// selects every article with that need, like a node key selects an entity.
+const NEED_PREFIX = 'need:';
+
+export function needKey(cluster: string): string {
+  return NEED_PREFIX + cluster;
+}
+
+/** The cluster a `need:` key names, or null for any other key. */
+export function needOf(key: string | null): string | null {
+  return key?.startsWith(NEED_PREFIX) ? key.slice(NEED_PREFIX.length) || null : null;
+}
+
+/** Articles in scope whose need is `cluster`; unclustered posts carry no need. */
+export function postsForNeed(graph: Graph, mode: SiteMode, cluster: string): GraphPost[] {
+  return cluster === '_unclustered' ? [] : postsFor(graph, mode).filter((p) => p.cluster === cluster);
+}
+
 export interface Vec3 {
   x: number;
   y: number;

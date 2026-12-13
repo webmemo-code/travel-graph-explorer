@@ -29,7 +29,7 @@ import { COUPLING_RADIUS, buildCouplingRing, couplingKind, couplingPoint, type C
 import { SERVED_KEYS, type Served } from '../hud/derive';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
 import type { Atlas } from '../data/atlas';
-import { CLASS_COLORS, GHOST_COLOR, ancestorOfType, entityColor, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor, type PlaceTree, type Vec3 } from '../data/model';
+import { CLASS_COLORS, GHOST_COLOR, ancestorOfType, entityColor, cooccurring, descendants, labelFor, needOf, placeTree, postsFor, postsForNeed, slugTitle, statsFor, type PlaceTree, type Vec3 } from '../data/model';
 import type { Graph, GraphNode, GraphPost, Perf, SiteMode, SiteStats } from '../data/types';
 import type { Geometry } from 'geojson';
 import { articleSpot } from '../data/atlas';
@@ -1038,6 +1038,9 @@ export class GraphScene {
     if (!sel) return null;
     const post = this.postsByKey.get(sel);
     if (post) return { entities: new Set(post.entities), posts: new Set([sel]) };
+    // A need lights its articles only: it is a search intent, not a place on the globe (#152).
+    const need = needOf(sel);
+    if (need) return { entities: new Set(), posts: new Set(postsForNeed(this.graph, this.mode, need).map(postKey)) };
     if (!this.views.has(sel)) return null;
     const entities = new Set([sel]);
     for (const e of this.graph.edges) {
