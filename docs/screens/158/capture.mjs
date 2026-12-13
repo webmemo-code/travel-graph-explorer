@@ -73,13 +73,19 @@ for (const [view, metrics] of Object.entries(VIEWS)) {
     if (place) await ev(`(() => { const st = window.setTimeout; window.__held = null; window.setTimeout = (fn, ms, ...a) => {
       if (ms !== 1000 || window.__held) return st(fn, ms, ...a);
       window.__held = fn; window.setTimeout = st; return 0; }; })()`);
-    if (LIST_ONLY[name]) {
-      await ev(`(setLiveState((d) => ({ ...d, travelmemo: { ...d.travelmemo, bots: d.travelmemo.bots.filter((b) => b.bot === ${JSON.stringify(LIST_ONLY[name])}) } })), 1)`);
-      await wait(800);
-    }
-    const row = SCENE_ROWS[name]
+    // A demo poll (every 20 s) restores the full list: keep the row and tap it in one go, retrying if a poll
+    // landed in between, so the tap never misses ('missing' would leave the home view).
+    const listOnly = LIST_ONLY[name]
+      ? await ev(`(async () => { for (let i = 0; i < 5; i++) {
+          setLiveState((d) => ({ ...d, travelmemo: { ...d.travelmemo, bots: d.travelmemo.bots.filter((b) => b.bot === ${JSON.stringify(LIST_ONLY[name])}) } }));
+          await new Promise((r) => setTimeout(r, 300));
+          const el = [...document.querySelectorAll('.agents li button')].find((b) => ${re}.test(b.innerText));
+          if (el) { el.click(); return el.innerText.replace(/\\s+/g, ' '); }
+        } return 'missing'; })()`)
+      : null;
+    const row = listOnly ?? (SCENE_ROWS[name]
       ? await ev(`(__scene.select(${JSON.stringify(SCENE_ROWS[name][0])}, true, { pair: ${JSON.stringify(SCENE_ROWS[name][1])} }), 'scene select')`)
-      : await ev(`(() => { const el = [...document.querySelectorAll('.agents li button')].find((b) => ${re}.test(b.innerText)); if (!el) return 'missing'; el.click(); return el.innerText.replace(/\\s+/g, ' '); })()`);
+      : await ev(`(() => { const el = [...document.querySelectorAll('.agents li button')].find((b) => ${re}.test(b.innerText)); if (!el) return 'missing'; el.click(); return el.innerText.replace(/\\s+/g, ' '); })()`));
     const measure = (extra) => ev(`JSON.stringify({ ...__scene.shotReport(), eyeR: +__scene.camera.position.length().toFixed(1)${extra} })`);
     let proxyEver = false;
     let outside = null;

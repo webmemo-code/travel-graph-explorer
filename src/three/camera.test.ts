@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DOME_R } from '../data/globe';
 import { readerArc } from './arc';
+import { CAPTION_LIFT, SAT_HOVER, SAT_RADIUS, captionAnchor } from './live';
 import { INTERIOR_BEAM_DEG, ballInFrame, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
 
 const FOV = 55;
@@ -516,6 +517,21 @@ describe("framePair with an agent's badge and caption (#158)", () => {
       expect(at.ball(points[0], 2.4 + 0.012 * points[0].length())).toBe(true);
       for (const p of points) expect([at.inside(p), visibleFrom(at.eye, p)]).toEqual([true, true]);
     });
+
+  it('fits the caption at both ends of the hover, whatever the phase the shot starts at (Codex on #160)', () => {
+    const points = beam(15, 1.42, 0.3); // the caption lands near the left edge here
+    const anchor = points[0];
+    // Where the renderer draws the caption at hover phase sin = s: the hovering mesh, lifted.
+    const drawn = (s: number) => anchor.clone().multiplyScalar(1 + SAT_HOVER * s).multiplyScalar(CAPTION_LIFT);
+    expect(drawn(0).distanceTo(captionAnchor(anchor))).toBeLessThan(1e-9);
+    const shot = (g: { w: number; h: number; at: THREE.Vector3 }) => framePair(points, { ...tans(phone), eye, agentLabel: g, badge: { r: SAT_RADIUS, hover: SAT_HOVER } });
+    // The scene passes the fixed caption anchor, so a shot started at either extreme of the hover is the same one ...
+    const g = { w: 0.45, h: 0.06, at: captionAnchor(anchor) };
+    const { key } = shot(g);
+    // ... and it keeps the caption whole wherever the hover takes it.
+    const at = look(key, phone);
+    for (const s of [-1, -0.5, 0, 0.5, 1]) expect(at.caption({ ...g, at: drawn(s) })).toBe(true);
+  });
 
   it('keeps the plain shot where the caption and badge already fit (desktop)', () => {
     const desk = ASPECTS.desktop;

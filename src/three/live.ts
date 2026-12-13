@@ -43,6 +43,10 @@ const ICON_DIM = new THREE.Color(0.58, 0.58, 0.58);
 export const SAT_RADIUS = 2.4;
 /** A satellite's hover: how far it bobs off its anchor, as a share of the anchor's distance from the centre. */
 export const SAT_HOVER = 0.012;
+/** A satellite's caption sits this far out from its satellite, as a factor on the distance from the centre. */
+export const CAPTION_LIFT = 1.06;
+/** Where a satellite's caption is anchored before the hover: its anchor lifted by CAPTION_LIFT. The hover scales it by 1 ± SAT_HOVER. */
+export const captionAnchor = (anchor: THREE.Vector3) => anchor.clone().multiplyScalar(CAPTION_LIFT);
 /** Seconds a followed agent's stand-in takes to fade in or out (#82). */
 const PROXY_FADE_S = 1;
 /** Both blogs read orange; the line style tells them apart (READER_LINE_STYLE). */
@@ -404,7 +408,7 @@ export class LiveLayer {
       const { at, operator } = agentSpot(s.bot);
       const suffix = !operator ? ' · location unknown' : operator !== botName(s.bot) ? ` · ${operator}` : '';
       s.anchor.set(...domeDirection(at[0], at[1])).multiplyScalar(DOME_R * TIER_ORBIT[tier]);
-      this.labels.set(s.key, botName(s.bot) + suffix, toPlain(s.anchor), 6000, { px: 13, color: TIER_COLORS[tier], views: ['graph'] });
+      this.labels.set(s.key, botName(s.bot) + suffix, toPlain(captionAnchor(s.anchor)), 6000, { px: 13, color: TIER_COLORS[tier], views: ['graph'] });
     }
   }
 
@@ -532,7 +536,7 @@ export class LiveLayer {
       s.mesh.position.copy(s.anchor).multiplyScalar(1 + SAT_HOVER * Math.sin(t * 1.3 + s.phase)); // a gentle hover
       s.mesh.rotation.set(t * 0.7, t * 1.1, 0);
       s.icon?.position.copy(s.mesh.position);
-      this.labels.move(s.key, toPlain(s.mesh.position.clone().multiplyScalar(1.06)));
+      this.labels.move(s.key, toPlain(s.mesh.position.clone().multiplyScalar(CAPTION_LIFT)));
       const pos = s.beams.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
       if (!pos) continue;
       s.targets.forEach((g, i) => {
