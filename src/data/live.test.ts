@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // ?raw, not node:fs: the app's tsconfig has no Node types, and CI has none to fall back on.
 import graphText from '../../public/graph.json?raw';
-import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentTargets, demoLive, fetchLive, botIcon, brandColor, fetchResolver, listedFetches, type LiveBot, type LiveBySite } from './live';
+import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentSpot, agentTargets, demoLive, fetchLive, botIcon, brandColor, fetchResolver, listedFetches, type LiveBot, type LiveBySite } from './live';
 
 describe('listedFetches (#83)', () => {
   const bot = (entity: string, seconds_ago: number, route = 'ontology'): LiveBot =>
@@ -100,14 +100,16 @@ describe('demoLive shots (#135)', () => {
   const graph = JSON.parse(graphText);
   const run = () => demoLive(graph, 135, false, true);
 
-  it('names entities that exist in the snapshot', () => {
+  it('names entities and Travelmemo posts that exist in the snapshot', () => {
     const keys = new Set(graph.nodes.map((n: { key: string }) => n.key));
-    for (const s of DEMO_SHOTS) expect(keys.has(s.entity), s.entity).toBe(true);
+    const posts = new Set(graph.posts.filter((p: { site: string }) => p.site === 'travelmemo').map((p: { id: number }) => p.id));
+    for (const s of DEMO_SHOTS) expect(s.post ? posts.has(s.post) : keys.has(s.entity!), s.entity ?? String(s.post)).toBe(true);
   });
 
   it('serves the fixed agent fetches, newest first, and the same traffic on every call', () => {
     const a = run();
-    expect(a.travelmemo!.bots.map((b) => b.entity)).toEqual(DEMO_SHOTS.map((s) => s.entity));
+    expect(a.travelmemo!.bots.map((b) => b.entity ?? b.post)).toEqual(DEMO_SHOTS.map((s) => s.entity ?? s.post));
+    expect(a.travelmemo!.bots.find((b) => b.post)).toMatchObject({ kind: 'post', route: 'okf' });
     expect(a.reisememo!.bots).toEqual([]);
     const ages = a.travelmemo!.bots.map((b) => b.seconds_ago);
     expect([...ages].sort((x, y) => x - y)).toEqual(ages);
@@ -145,5 +147,37 @@ describe('fetchLive: one stalled blog (Codex on #144)', () => {
     const done = fetchLive({ fetcher, timeoutMs: 60_000, signal: abort.signal });
     abort.abort();
     expect(Object.keys(await done)).toEqual(['reisememo']);
+  });
+});
+
+describe('agentSpot: one place per bot (#154)', () => {
+  const near = (a: [number, number], b: [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  it('puts a known bot near its operator, named', () => {
+    const { at, operator } = agentSpot('amazonbot');
+    expect(operator).toBe('Amazon');
+    expect(near(at, [47.62, -122.34])).toBeLessThan(0.01); // its only bot: exactly at headquarters
+    expect(agentSpot('mistralai-user').operator).toBe('Mistral AI');
+  });
+
+  it("spreads an operator's bots apart, the same on every call", () => {
+    const openai = ['gptbot', 'chatgpt-user', 'oai-searchbot'].map((b) => agentSpot(b).at);
+    for (let i = 0; i < openai.length; i++) for (let j = i + 1; j < openai.length; j++) expect(near(openai[i], openai[j])).toBeGreaterThan(1);
+    expect(agentSpot('gptbot')).toEqual(agentSpot('gptbot'));
+  });
+
+  it('keeps every known bot at its own spot', () => {
+    const spots = KNOWN_BOTS.map((b) => agentSpot(b).at);
+    for (let i = 0; i < spots.length; i++)
+      for (let j = i + 1; j < spots.length; j++) expect(near(spots[i], spots[j]), `${KNOWN_BOTS[i]} / ${KNOWN_BOTS[j]}`).toBeGreaterThan(0.5);
+  });
+
+  it('parks a bot with no operator, listed or not, near the north pole at a repeatable spot', () => {
+    for (const bot of ['ccbot', 'diffbot', 'newbot-x']) {
+      const { at, operator } = agentSpot(bot);
+      expect(operator, bot).toBeNull();
+      expect(at[0], bot).toBeGreaterThan(80);
+      expect(agentSpot(bot).at, bot).toEqual(at);
+    }
   });
 });

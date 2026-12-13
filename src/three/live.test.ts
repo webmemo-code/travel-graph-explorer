@@ -1,0 +1,86 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { LiveLayer, type LiveContext } from './live';
+import type { Labels } from './label';
+import type { LiveBot, LiveBySite } from '../data/live';
+
+// The layer draws its dot and ring textures on a canvas and loads bot icons as images:
+// a no-op 2D context and an image that never loads are enough here.
+const ctx2d: unknown = new Proxy({}, { get: () => () => ({ addColorStop() {} }) });
+const realDocument = (globalThis as { document?: unknown }).document;
+beforeAll(() => {
+  (globalThis as { document?: unknown }).document = {
+    createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }),
+    createElementNS: () => ({ style: {}, addEventListener() {}, removeEventListener() {} }),
+  };
+});
+afterAll(() => {
+  (globalThis as { document?: unknown }).document = realDocument;
+});
+
+/** Records what the layer labels, keyed like Labels. */
+function stubLabels() {
+  const set = new Map<string, string>();
+  const labels = {
+    set: (key: string, text: string | null) => void (text === null ? set.delete(key) : set.set(key, text)),
+    move: () => {},
+  } as unknown as Labels;
+  return { labels, set };
+}
+
+const entities: Record<string, [number, number, number]> = {
+  'places/zermatt': [10, 5, 20],
+  'topics/architecture': [0, 2, 0],
+  'organizations/aman': [-12, -8, 15],
+};
+const ctx: LiveContext = {
+  atlas: null,
+  tile: () => null,
+  destination: (_site, id) => (id === 7 ? new THREE.Vector3(0, 0, 60) : null),
+  entity: (key) => (entities[key] ? { x: entities[key][0], y: entities[key][1], z: entities[key][2] } : null),
+  name: () => null,
+};
+const fetch = (bot: string, target: Partial<LiveBot>, seconds_ago: number, country?: string): LiveBot =>
+  ({ bot, route: target.kind === 'post' ? 'okf' : 'ontology', seconds_ago, country, ...target }) as LiveBot;
+const snap = (bots: LiveBot[]) => ({ generated: '', window_minutes: 30, readers_status: 'ok', readers: [], readers_unmatched: 0, bots });
+
+describe('LiveLayer: one satellite per bot (#154)', () => {
+  // One bot fetching on both blogs, from three request countries (one missing), plus a second bot.
+  const data = {
+    travelmemo: snap([
+      fetch('gptbot', { kind: 'entity', entity: 'places/zermatt' }, 10, 'US'),
+      fetch('gptbot', { kind: 'post', post: 7 }, 20, 'IE'),
+      fetch('claudebot', { kind: 'entity', entity: 'organizations/aman' }, 40, 'US'),
+    ]),
+    reisememo: snap([fetch('gptbot', { kind: 'entity', entity: 'topics/architecture' }, 30)]),
+  } as unknown as LiveBySite;
+  const rows = [
+    'b:travelmemo:gptbot:ontology:places/zermatt',
+    'b:travelmemo:gptbot:okf:7',
+    'b:reisememo:gptbot:ontology:topics/architecture',
+  ];
+
+  it('draws one marker for the bot, whatever the country, and keeps every fetch reachable from it', () => {
+    const { labels, set } = stubLabels();
+    const layer = new LiveLayer(labels);
+    layer.set(data, ctx);
+    expect([...set.keys()].filter((k) => k.startsWith('live-bot:')).sort()).toEqual(['live-bot:claudebot', 'live-bot:gptbot']);
+    expect(set.get('live-bot:gptbot')).toBe('GPTBot · OpenAI');
+    const paths = rows.map((r) => layer.pathOf(r));
+    for (const [i, p] of paths.entries()) expect(p, rows[i]).not.toBeNull();
+    const origin = paths[0]!.points[0];
+    for (const p of paths) {
+      expect(p!.sat).toBe('live-bot:gptbot');
+      expect(p!.points[0].distanceTo(origin)).toBeLessThan(1e-9);
+    }
+    // Each fetch ends at its own target.
+    expect(paths[0]!.points[paths[0]!.points.length - 1].toArray()).toEqual(entities['places/zermatt']);
+    expect(paths[2]!.points[paths[2]!.points.length - 1].toArray()).toEqual(entities['topics/architecture']);
+  });
+
+  it('labels a bot with no known operator as such', () => {
+    const { labels, set } = stubLabels();
+    new LiveLayer(labels).set({ travelmemo: snap([fetch('newbot-x', { kind: 'entity', entity: 'places/zermatt' }, 5, 'US')]) } as unknown as LiveBySite, ctx);
+    expect(set.get('live-bot:newbot-x')).toBe('newbot-x · location unknown');
+  });
+});

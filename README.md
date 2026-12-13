@@ -86,10 +86,11 @@ keep their places between polls.
   orange for Reisememo. The Now reading panel names their country in full
   ("Hamburg · Germany"); Swiss readers keep the short code ("Bern · CH").
 - **AI agents** are satellites coloured by purpose (training, search, on a
-  user's behalf). Each hovers over the country its request came from
-  (Cloudflare on Travelmemo, IPinfo Lite on Reisememo) and beams to the article
-  or entity it fetched. When the country is unknown it hovers over the
-  operator's headquarters instead. Agents on HTML article pages are not seen,
+  user's behalf). Each bot is one satellite over its operator's headquarters,
+  an approximate location, not where the request came from, and beams to
+  every article or entity it fetched. Bots of one operator sit side by side;
+  a bot with no known operator waits near the north pole, labelled "location
+  unknown". Agents on HTML article pages are not seen,
   because the page cache serves those without PHP, so the panel's note calls
   its list a live sample of entity pages and OKF articles. Served counts
   entity pages and EntityMap files apart; under
@@ -123,7 +124,7 @@ keep their places between polls.
   inside shot fits (some places on a phone), the camera stays
   outside and frames the agent over its shoulder, the agent in front and the
   spot above its target behind. When the agent's marker sits below the
-  target's horizon (it hovers over its company's headquarters), a stand-in
+  target's horizon, a stand-in
   marker, linked to it by a faint dashed line, takes its place for that shot
   and fades once you drag or zoom out. Dragging, selecting or the tour takes
   over; clicking any row frames its pair the same way.

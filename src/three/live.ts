@@ -2,11 +2,11 @@
 // jittered, never a precise location) with a flowing arc to the article
 // they read (ending where the article's photos were taken, else at its country's
 // centre); AI agents as satellites coloured by what they fetch for (training,
-// search, a user's question). One satellite per bot and request country: it
-// hovers over that country's centre on a thin tether, markers sharing a country
-// spread on a small ring, and it beams to what that bot fetched from there. A bot
-// with no known country falls back to its operator's headquarters, else parks
-// above the north pole; nothing orbits, since no data justifies a trajectory.
+// search, a user's question). One satellite per bot (#154): it hovers over its
+// operator's headquarters (agentSpot), whatever it fetched and wherever the
+// request came from, and beams to everything that bot fetched. A bot with no
+// known operator parks near the north pole; nothing orbits, since no data
+// justifies a trajectory.
 // What is being read glows. An article gets a ring closing in where it is set (its
 // photos' location, else its country) in its blog's colour when a person reads it (orange Travelmemo, grey Reisememo), else the bot's tier colour, with its
 // title as a label; a ring grows a little with more readers, never shows a
@@ -22,7 +22,7 @@
 // draws a low hop and a small ring instead of a full arc and ping.
 import * as THREE from 'three';
 import { DOME_R, domeDirection } from '../data/globe';
-import { botIcon, botName, cityCentre, foldCity, countryCentre, operatorOf, tierOf, type BotTier, type LiveBySite } from '../data/live';
+import { agentSpot, botIcon, botName, cityCentre, foldCity, countryCentre, hash, tierOf, type BotTier, type LiveBySite } from '../data/live';
 import type { Atlas } from '../data/atlas';
 import type { SiteKey } from '../data/types';
 import type { Vec3 } from '../data/model';
@@ -56,22 +56,8 @@ export const TIER_COLORS: Record<BotTier, string> = { training: '#12D6A8', searc
 export const TOUCH_COLOR = '#FFC04A';
 const TIER_ORBIT: Record<BotTier, number> = { training: 1.55, search: 1.42, user: 1.3, other: 1.65 };
 const WINDOW_S = 1800;
-// Six operators sit within 60 km of each other in the Bay Area; at globe scale
-// they would stack into one point, so their satellites spread on a small ring.
-const BAY = ['openai', 'anthropic', 'perplexity', 'google', 'apple', 'meta'];
-function hover(op: string, hq: [number, number]): [number, number] {
-  const i = BAY.indexOf(op);
-  if (i < 0) return hq;
-  const a = (i / BAY.length) * Math.PI * 2;
-  return [37.6 + 6 * Math.sin(a), -122.2 + 7.5 * Math.cos(a)];
-}
 
-/** Small stable hash, so a city keeps its jitter across polls. */
-export function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return (h >>> 0) / 4294967296;
-}
+export { hash };
 
 export interface LiveContext {
   atlas: Atlas | null;
@@ -152,10 +138,6 @@ function ringTexture(): THREE.CanvasTexture {
 interface Satellite {
   key: string;
   bot: string;
-  /** Request country (alpha-2) it hovers over, or '' for the headquarters / parked fallback. */
-  country: string;
-  /** That country's centre as [lat, lon]; null in the fallback. */
-  centre: [number, number] | null;
   mesh: THREE.Mesh<THREE.OctahedronGeometry, THREE.MeshBasicMaterial>;
   /** The crawler's site icon at the centre of the spinning wireframe (#56); null when there is none. */
   icon: THREE.Sprite | null;
@@ -163,9 +145,6 @@ interface Satellite {
   phase: number;
   targets: { at: THREE.Vector3; fresh: number }[];
   beams: THREE.LineSegments<THREE.BufferGeometry, THREE.LineDashedMaterial>;
-  /** The one tether: straight down to the country centre on the skin. */
-  origin: THREE.Vector3 | null;
-  tethers: THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>;
   /** A soft halo under each beam (#88), one per target. */
   glows: THREE.Mesh<THREE.CylinderGeometry, THREE.ShaderMaterial>[];
 }
@@ -234,8 +213,8 @@ export class LiveLayer {
             : b.kind === 'entity' && b.entity
               ? toVec(ctx.entity(b.entity))
               : null;
-        const centre = b.country && ctx.atlas ? countryCentre(ctx.atlas, b.country) : null;
-        const sat = this.satellite(b.bot, centre ? b.country!.toUpperCase() : '', centre);
+        // One satellite per bot, wherever the request came from: the feed's country is not read (#154).
+        const sat = this.satellite(b.bot);
         const color = TIER_COLORS[tierOf(b.bot)];
         if (at) sat.targets.push({ at, fresh: 1 - (0.7 * Math.min(b.seconds_ago, WINDOW_S)) / WINDOW_S });
         const row = `b:${site}:${b.bot}:${b.route}:${b.post ?? b.entity}`;
@@ -253,8 +232,6 @@ export class LiveLayer {
     this.placeSatellites();
     for (const s of this.sats.values()) {
       s.beams.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.max(1, s.targets.length) * 6), 3));
-      s.tethers.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
-      s.tethers.visible = !!s.origin;
       const color = TIER_COLORS[tierOf(s.bot)];
       s.glows = s.targets.map(() => softBeam(color));
       if (s.glows.length) this.group.add(...s.glows);
@@ -377,8 +354,8 @@ export class LiveLayer {
     }
   }
 
-  private satellite(bot: string, country: string, centre: [number, number] | null): Satellite {
-    const id = `${bot}|${country}`;
+  private satellite(bot: string): Satellite {
+    const id = bot;
     const have = this.sats.get(id);
     if (have) return have;
     const color = TIER_COLORS[tierOf(bot)];
@@ -386,10 +363,7 @@ export class LiveLayer {
     const { mat: beamMat, shift } = flowingDash({ color, dashSize: 0.8, gapSize: 0.8, transparent: true, depthWrite: false });
     const beams = new THREE.LineSegments(new THREE.BufferGeometry(), beamMat);
     beams.userData.shift = shift;
-    const tetherMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.4, depthWrite: false });
-    withDepthFade(tetherMat, 0.6, 0.6);
-    const tethers = new THREE.LineSegments(new THREE.BufferGeometry(), tetherMat);
-    this.group.add(mesh, beams, tethers);
+    this.group.add(mesh, beams);
     const iconUrl = botIcon(bot);
     let icon: THREE.Sprite | null = null;
     if (iconUrl) {
@@ -400,8 +374,8 @@ export class LiveLayer {
       this.group.add(icon);
     }
     const sat: Satellite = {
-      key: `live-bot:${id}`, bot, country, centre, mesh, icon, anchor: new THREE.Vector3(), phase: hash(id) * 6.28,
-      targets: [], beams, origin: null, tethers, glows: [],
+      key: `live-bot:${id}`, bot, mesh, icon, anchor: new THREE.Vector3(), phase: hash(id) * 6.28,
+      targets: [], beams, glows: [],
     };
     this.sats.set(id, sat);
     return sat;
@@ -419,31 +393,12 @@ export class LiveLayer {
     return t;
   }
 
-  /** Position and label every marker; markers sharing a country spread evenly on a ring round its centre. */
+  /** Position and label every marker: over its operator's headquarters at its tier's height (agentSpot, #154). */
   private placeSatellites() {
-    const byCountry = new Map<string, Satellite[]>();
-    for (const s of this.sats.values()) if (s.centre) byCountry.set(s.country, [...(byCountry.get(s.country) ?? []), s]);
-    const spot = new Map<Satellite, [number, number]>();
-    for (const group of byCountry.values()) {
-      group.sort((a, b) => (a.bot < b.bot ? -1 : a.bot > b.bot ? 1 : 0));
-      const [lat, lon] = group[0].centre!;
-      const r = group.length < 2 ? 0 : 5 + 1.5 * Math.max(0, group.length - 4);
-      group.forEach((s, i) => {
-        const a = (i / group.length) * Math.PI * 2;
-        const la = Math.max(-89, Math.min(89, lat + r * Math.sin(a)));
-        spot.set(s, [la, lon + (r * Math.cos(a)) / Math.max(0.3, Math.cos((la * Math.PI) / 180))]);
-      });
-    }
     for (const s of this.sats.values()) {
       const tier = tierOf(s.bot);
-      const op = operatorOf(s.bot);
-      let at = spot.get(s) ?? [89, 0];
-      let suffix = s.country ? ` · ${s.country}` : '';
-      if (s.centre) s.origin = new THREE.Vector3(...domeDirection(s.centre[0], s.centre[1])).multiplyScalar(DOME_R * 1.01);
-      else if (op) {
-        at = hover(op[0], op[1].hq);
-        suffix = op[1].name !== botName(s.bot) ? ` · ${op[1].name}` : '';
-      }
+      const { at, operator } = agentSpot(s.bot);
+      const suffix = !operator ? ' · location unknown' : operator !== botName(s.bot) ? ` · ${operator}` : '';
       s.anchor.set(...domeDirection(at[0], at[1])).multiplyScalar(DOME_R * TIER_ORBIT[tier]);
       this.labels.set(s.key, botName(s.bot) + suffix, toPlain(s.anchor), 6000, { px: 13, color: TIER_COLORS[tier], views: ['graph'] });
     }
@@ -557,12 +512,6 @@ export class LiveLayer {
       s.mesh.rotation.set(t * 0.7, t * 1.1, 0);
       s.icon?.position.copy(s.mesh.position);
       this.labels.move(s.key, toPlain(s.mesh.position.clone().multiplyScalar(1.06)));
-      const tie = s.tethers.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
-      if (tie && s.origin) {
-        tie.setXYZ(0, s.mesh.position.x, s.mesh.position.y, s.mesh.position.z);
-        tie.setXYZ(1, s.origin.x, s.origin.y, s.origin.z);
-        tie.needsUpdate = true;
-      }
       const pos = s.beams.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
       if (!pos) continue;
       s.targets.forEach((g, i) => {
@@ -619,13 +568,11 @@ export class LiveLayer {
     this.dots = [];
     this.seats.clear();
     for (const s of this.sats.values()) {
-      this.group.remove(s.mesh, s.beams, s.tethers);
+      this.group.remove(s.mesh, s.beams);
       if (s.icon) {
         this.group.remove(s.icon);
         s.icon.material.dispose(); // the texture stays in iconTextures for the next poll
       }
-      s.tethers.geometry.dispose();
-      s.tethers.material.dispose();
       s.mesh.geometry.dispose();
       s.mesh.material.dispose();
       s.beams.geometry.dispose();
