@@ -21,7 +21,7 @@ import { LEAVE_MS, SWISS_CLOSED, swissPhase } from './hud/swissPhase';
 import { articleView, type ArticleDetail } from './hud/articleDetail';
 import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
-import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, placeTree, postsFor, slugTitle, statsFor } from './data/model';
+import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, needKey, needOf, placeTree, postsFor, postsForNeed, slugTitle, statsFor } from './data/model';
 import type { Graph, GraphNode, GraphPost, Perf, SiteKey, SiteMode, SystemNumbers } from './data/types';
 
 const PERF_TEXT: Record<Perf, string> = {
@@ -91,7 +91,7 @@ function Viewer({ graph }: { graph: Graph }) {
   const [mode, setMode] = useState<SiteMode>('both');
   // ?select=<key> opens with that node or article selected (an unknown key is ignored).
   const [selected, setSelected] = useState<string | null>(() =>
-    readSelect(location.search, (k) => Object.prototype.hasOwnProperty.call(SYSTEM_INFO, k) || graph.nodes.some((n) => n.key === k) || graph.posts.some((p) => postKey(p) === k)),
+    readSelect(location.search, (k) => Object.prototype.hasOwnProperty.call(SYSTEM_INFO, k) || graph.nodes.some((n) => n.key === k) || graph.posts.some((p) => postKey(p) === k || (p.cluster !== '_unclustered' && needKey(p.cluster) === k))),
   );
   const [hover, setHover] = useState<{ key: string; x: number; y: number } | null>(null);
   const [query, setQuery] = useState('');
@@ -526,13 +526,14 @@ function Viewer({ graph }: { graph: Graph }) {
   const node = selected ? byKey.get(selected) ?? null : null;
   const post = selected ? posts.get(selected) ?? null : null;
   const info = selected ? SYSTEM_INFO[selected] : undefined;
+  const need = needOf(selected);
   const hoverNode = hover ? byKey.get(hover.key) : undefined;
   const hoverPost = hover ? posts.get(hover.key) : undefined;
   const hoverInfo = hover ? SYSTEM_INFO[hover.key] : undefined;
 
   const noTour = tourStep === null;
   const showLive = view === 'graph' && live;
-  const sheetOpen = noTour && !!(node || post || info);
+  const sheetOpen = noTour && !!(node || post || info || need);
   const cardsShown = mobile && noTour && !sheetOpen;
   // Panels in the phone's swipe row: the peek and page dots only when there is more than one.
   const cardCount = (showLive ? 3 : 0) + 1; // reading, agents, served when Live is on; the legend always
@@ -641,6 +642,7 @@ function Viewer({ graph }: { graph: Graph }) {
     <>
       {node && <Details node={node} graph={graph} mode={mode} byKey={byKey} onPick={setSelected} atlas={atlas} />}
       {post && <Article post={post} byKey={byKey} onPick={setSelected} photo={photoSrc[selected!]} />}
+      {need && <Need cluster={need} graph={graph} mode={mode} onPick={setSelected} />}
       {info && (
         <aside className="hud details">
           <small style={{ color: '#FF8F00' }}>System layer</small>
@@ -967,7 +969,11 @@ function Article({ post, byKey, onPick, photo }: { post: GraphPost; byKey: Map<s
       <h2>{titleOf(post)}</h2>
       <div className="badges">
         <span className={`perf ${post.perf}`}>{PERF_TEXT[post.perf]}</span>
-        {post.cluster !== '_unclustered' && <span>need: {post.cluster}</span>}
+        {post.cluster !== '_unclustered' && (
+          <button className="need" onClick={() => onPick(needKey(post.cluster))} title="All articles with this need">
+            need: {post.cluster}
+          </button>
+        )}
         {view.updated && <span>{view.updated}</span>}
       </div>
       <p className="links">
@@ -1023,8 +1029,6 @@ function Details({
   const share = all.length ? all.filter((p) => p.entities.some((e) => under.has(e))).length / all.length : 0;
   const pct = (x: number) => (x >= 0.1 ? `${Math.round(x * 100)}%` : x >= 0.001 ? `${(x * 100).toFixed(1)}%` : `${(x * 100).toFixed(2)}%`);
   const scoped = postsFor(graph, mode).filter((p) => p.entities.includes(node.key));
-  const rank = { top10: 0, top25: 1, active: 2, seen: 3, none: 4 };
-  scoped.sort((a, b) => rank[a.perf] - rank[b.perf] || b.id - a.id);
   const parents = graph.edges.filter((e) => e.from === node.key && e.rel === 'parent').map((e) => byKey.get(e.to)!);
   const route = (node.route ?? []).map((k) => byKey.get(k)!).filter(Boolean);
   const children = graph.edges.filter((e) => e.to === node.key && e.rel === 'parent').map((e) => byKey.get(e.from)!);
@@ -1100,21 +1104,56 @@ function Details({
           {co.map(([k]) => chip(byKey.get(k)!))}
         </section>
       )}
-      <section>
-        <h3>Articles ({scoped.length})</h3>
-        <ul className="posts">
-          {scoped.slice(0, 30).map((p) => (
-            <li key={`${p.site}-${p.id}`}>
-              <button className="linkish" onClick={() => onPick(postKey(p))}>
-                {titleOf(p)}
+      <ArticleList posts={scoped} onPick={onPick} />
+    </aside>
+  );
+}
+
+/** Articles best-performing first, newest next: the first 30, with the cluster as a need link. */
+function ArticleList({ posts, onPick, needs = true }: { posts: GraphPost[]; onPick: (key: string) => void; needs?: boolean }) {
+  const sorted = [...posts].sort((a, b) => PERF_RANK[b.perf] - PERF_RANK[a.perf] || b.id - a.id);
+  return (
+    <section>
+      <h3>Articles ({sorted.length})</h3>
+      <ul className="posts">
+        {sorted.slice(0, 30).map((p) => (
+          <li key={`${p.site}-${p.id}`}>
+            <button className="linkish" onClick={() => onPick(postKey(p))}>
+              {titleOf(p)}
+            </button>
+            <span className={`perf ${p.perf}`}>{p.site === 'reisememo' ? 'DE' : 'EN'}</span>
+            {needs && p.cluster !== '_unclustered' && (
+              <button className="cluster" onClick={() => onPick(needKey(p.cluster))} title="All articles with this need">
+                {p.cluster}
               </button>
-              <span className={`perf ${p.perf}`}>{p.site === 'reisememo' ? 'DE' : 'EN'}</span>
-              {p.cluster !== '_unclustered' && <span className="cluster">{p.cluster}</span>}
-            </li>
+            )}
+          </li>
+        ))}
+      </ul>
+      {sorted.length > 30 && <p className="more">+ {sorted.length - 30} more</p>}
+    </section>
+  );
+}
+
+/** Every article in scope whose dominant search-query cluster is `cluster` (#152). */
+function Need({ cluster, graph, mode, onPick }: { cluster: string; graph: Graph; mode: SiteMode; onPick: (key: string) => void }) {
+  const scoped = postsForNeed(graph, mode, cluster);
+  return (
+    <aside className="hud details">
+      <small>Reader need</small>
+      <h2>{cluster}</h2>
+      <p className="lead">The search intent that brings most readers to these articles, measured from their Search Console queries.</p>
+      <table>
+        <tbody>
+          {graph.sites.map((s) => (
+            <tr key={s.key}>
+              <th>{s.name}</th>
+              <td>{postsForNeed(graph, s.key, cluster).length} articles</td>
+            </tr>
           ))}
-        </ul>
-        {scoped.length > 30 && <p className="more">+ {scoped.length - 30} more</p>}
-      </section>
+        </tbody>
+      </table>
+      <ArticleList posts={scoped} onPick={onPick} needs={false} />
     </aside>
   );
 }

@@ -203,6 +203,9 @@ button:disabled { opacity: 0.35; cursor: default; }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; font-size: var(--fs-meta); }
 .badges > * { border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--muted); text-decoration: none; }
 .badges a { color: var(--orange-ink); border-color: rgba(255, 144, 0, 0.4); }
+.badges button.need { background: none; font: inherit; cursor: pointer; }
+.badges button.need:hover, button.cluster:hover { color: var(--orange); }
+button.cluster { border: 0; font-family: inherit; cursor: pointer; }
 table { width: 100%; border-collapse: collapse; font-size: var(--fs-meta); margin-bottom: 6px; }
 th, td { text-align: left; padding: 5px 4px; border-top: 1px solid var(--line); vertical-align: top; }
 td { color: var(--muted); font-family: var(--mono); font-variant-numeric: tabular-nums; }
