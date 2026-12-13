@@ -1,0 +1,113 @@
+// Camera captures for #158 (from #154's script): each ?live=demo-shots row from home, desktop and narrow.
+// Case 7 twice: selected through the scene (geometry baseline) and clicked in the agents list (Codex on #158).
+// Usage: node capture.mjs <baseUrl> <outDir> <tag> [port]   (CHROME=<path> for another browser)
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const [base, outDir, tag, portArg = '9334'] = process.argv.slice(2);
+const port = Number(portArg);
+mkdirSync(outDir, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const CASES = [
+  ['1-topic', /Architecture/],
+  ['2-interior', /Aman/],
+  ['3-place', /New Zealand/],
+  ['4-fallback', /Wilderness/],
+  ['5-okf-article', /Sossusvlei|Deadvlei/i],
+  ['6-standin', /Namibia/],
+  ['7-okf-fits', /San Francisco/],
+  ['7-okf-click', /San Francisco/],
+];
+// Brought into the list by keeping only its row in the panel's feed (?debug), so a real click opens the details sheet.
+// ONLY=<name,name> runs just those cases, e.g. to retake one.
+const ONLY = process.env.ONLY?.split(',');
+const LIST_ONLY = { '7-okf-click': 'chatgpt-user' };
+// Rows past the panel's five (AGENT_ROWS) are selected through the scene, as their click would.
+const SCENE_ROWS = {
+  '6-standin': ['places/namibia', 'b:travelmemo:amazonbot:ontology:places/namibia'],
+  '7-okf-fits': ['post:travelmemo:4448', 'b:travelmemo:chatgpt-user:okf:4448'],
+};
+const VIEWS = {
+  desktop: { width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false },
+  narrow: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true },
+};
+
+const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
+  '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${outDir}/../prof-${tag}-${Date.now()}`,
+  '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--window-size=1600,1000', '--hide-scrollbars', 'about:blank',
+]);
+let target;
+for (let i = 0; i < 40 && !target; i++) {
+  await sleep(250);
+  try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'); } catch {}
+}
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r));
+let id = 0;
+const pending = new Map();
+ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result?.result?.value ?? r.result?.exceptionDetails?.exception?.description; };
+// Headless Chrome only advances animation frames while something asks: poll during every wait.
+const wait = async (ms) => { const end = Date.now() + ms; while (Date.now() < end) { await sleep(250); await ev('0'); } };
+const clickText = (re) => ev(`(() => { const el = [...document.querySelectorAll('button')].find((b) => ${re}.test(b.innerText || '') || ${re}.test(b.getAttribute('aria-label') || '')); if (!el) return 'missing'; el.click(); return 'ok'; })()`);
+
+await send('Page.enable');
+const results = [];
+for (const [view, metrics] of Object.entries(VIEWS)) {
+  await send('Emulation.setDeviceMetricsOverride', metrics);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: metrics.mobile });
+  for (const [name, re] of CASES.filter(([n]) => !ONLY || ONLY.includes(n))) {
+    await send('Page.navigate', { url: `${base}?live=demo-shots&debug` });
+    // Loaded: the scene exists and the panel lists the demo rows.
+    for (let i = 0; i < 80 && (await ev(`!!(window.__scene && document.querySelectorAll('.agents li button').length >= 5)`)) !== true; i++) await wait(250);
+    await wait(3000);
+    const follow = await clickText(/Camera follows/);
+    await wait(300);
+    const reset = await clickText(/^Reset view$/);
+    await wait(2500);
+    // Places land outside, pause DIVE_PAUSE_MS (1 s) while the border flashes, then dive. Headless Chrome can
+    // stall longer than that between polls, so the page holds that one timer until the outside frame is
+    // taken (Codex on #157); every other timer runs as usual.
+    const place = /place|standin/.test(name);
+    if (place) await ev(`(() => { const st = window.setTimeout; window.__held = null; window.setTimeout = (fn, ms, ...a) => {
+      if (ms !== 1000 || window.__held) return st(fn, ms, ...a);
+      window.__held = fn; window.setTimeout = st; return 0; }; })()`);
+    if (LIST_ONLY[name]) {
+      await ev(`(setLiveState((d) => ({ ...d, travelmemo: { ...d.travelmemo, bots: d.travelmemo.bots.filter((b) => b.bot === ${JSON.stringify(LIST_ONLY[name])}) } })), 1)`);
+      await wait(800);
+    }
+    const row = SCENE_ROWS[name]
+      ? await ev(`(__scene.select(${JSON.stringify(SCENE_ROWS[name][0])}, true, { pair: ${JSON.stringify(SCENE_ROWS[name][1])} }), 'scene select')`)
+      : await ev(`(() => { const el = [...document.querySelectorAll('.agents li button')].find((b) => ${re}.test(b.innerText)); if (!el) return 'missing'; el.click(); return el.innerText.replace(/\\s+/g, ' '); })()`);
+    const measure = (extra) => ev(`JSON.stringify({ ...__scene.shotReport(), eyeR: +__scene.camera.position.length().toFixed(1)${extra} })`);
+    let proxyEver = false;
+    let outside = null;
+    const t0 = Date.now();
+    let end = place ? 14000 : 7000;
+    while (Date.now() - t0 < end) {
+      await sleep(100);
+      if ((await ev('__scene.live.proxyShown')) === true) proxyEver = true;
+      if (place && !outside && (await ev('!!window.__held')) === true) {
+        // Landed outside: let the border flash and the stand-in fade in for the pause's length, then release the dive.
+        await wait(1000);
+        const m = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+        outside = await measure(`, at: ${Date.now() - t0}`);
+        writeFileSync(`${outDir}/${tag}-${view}-${name}-outside.jpg`, Buffer.from(m.result.data, 'base64'));
+        await ev('(window.__held(), 1)');
+        end = Date.now() - t0 + 8000; // the dive, however long the outside leg took
+      }
+    }
+    const report = await measure(`, proxyEver: ${proxyEver}`);
+    const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+    writeFileSync(`${outDir}/${tag}-${view}-${name}.jpg`, Buffer.from(shot.result.data, 'base64'));
+    const sheet = await ev(`!!document.querySelector('.app > .details')`);
+    const line = `${tag} ${view} ${name} | follow:${follow} reset:${reset} row:${row} sheet:${sheet} | ${report}${outside ? ` | outside ${outside}` : ''}`;
+    console.log(line);
+    results.push(line);
+  }
+}
+writeFileSync(`${outDir}/${tag}-report.txt`, results.join('\n') + '\n');
+ws.close();
+chrome.kill();
+process.exit(0);

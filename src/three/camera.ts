@@ -114,6 +114,12 @@ export interface FrameOpts {
   agentLabel?: { w: number; h: number; at?: THREE.Vector3 };
   /** Lowest y (-1..1, bottom to top of the free rectangle) the subject, its label and the satellite may take: a pop-up below. */
   floor?: number;
+  /**
+   * The agent's badge around the curve's first point (framePair, #158): its mesh's world
+   * radius and its hover, a share of the anchor's distance from the centre. The badge is
+   * fitted as a sphere of radius `r + hover * |anchor|`, so depth and hover are covered.
+   */
+  badge?: { r: number; hover: number };
 }
 
 export interface PairFrame {
@@ -122,20 +128,60 @@ export interface PairFrame {
   full: boolean;
 }
 
-/** Distance from `target` along `dir` at which every point fits inside the free rectangle. */
-function fitDistance(points: THREE.Vector3[], target: THREE.Vector3, dir: THREE.Vector3, o: FrameOpts): number {
+/**
+ * Distance from `target` along `dir` at which every point fits inside the free rectangle;
+ * with `sphere`, a ball of that radius around the first point fits wholly too.
+ */
+function fitDistance(points: THREE.Vector3[], target: THREE.Vector3, dir: THREE.Vector3, o: FrameOpts, sphere = 0): number {
   const m = 1 - (o.margin ?? 0.15);
   const right = new THREE.Vector3().crossVectors(UP, dir);
   if (right.lengthSq() < 1e-6) right.copy(perpendicular(dir));
   right.normalize();
   const up = new THREE.Vector3().crossVectors(dir, right).normalize();
+  const th = o.tanH * m;
+  const tv = o.tanV * m;
   let dist = 0;
-  for (const p of points) {
+  points.forEach((p, i) => {
     const q = p.clone().sub(target);
     const z = q.dot(dir);
-    dist = Math.max(dist, z + Math.abs(q.dot(right)) / (o.tanH * m), z + Math.abs(q.dot(up)) / (o.tanV * m));
-  }
+    // A ball stays inside a side plane of the frustum when its centre is r * sqrt(1 + tan^2) / tan deeper.
+    const r = i === 0 ? sphere : 0;
+    dist = Math.max(dist, z + (Math.abs(q.dot(right)) + r * Math.hypot(1, th)) / th, z + (Math.abs(q.dot(up)) + r * Math.hypot(1, tv)) / tv);
+  });
   return dist;
+}
+
+/** The badge's bounding ball radius for a satellite anchored at `anchor` (FrameOpts.badge). */
+export const badgeRadius = (anchor: THREE.Vector3, b: { r: number; hover: number }) => b.r + b.hover * anchor.length();
+
+/**
+ * Whether a ball lies wholly inside the free rectangle's margin from `eye` looking at `target`:
+ * its distance to each side plane of the frustum is at least its radius (exact, perspective included).
+ */
+export function ballInFrame(eye: THREE.Vector3, target: THREE.Vector3, c: THREE.Vector3, r: number, o: FrameOpts): boolean {
+  const m = 1 - (o.margin ?? 0.15);
+  const fwd = target.clone().sub(eye).normalize();
+  const right = new THREE.Vector3().crossVectors(fwd, UP);
+  if (right.lengthSq() < 1e-6) right.copy(perpendicular(fwd));
+  right.normalize();
+  const up = new THREE.Vector3().crossVectors(right, fwd);
+  const q = c.clone().sub(eye);
+  const z = q.dot(fwd);
+  const th = o.tanH * m;
+  const tv = o.tanV * m;
+  return z > r && Math.abs(q.dot(right)) <= th * z - r * Math.hypot(1, th) && Math.abs(q.dot(up)) <= tv * z - r * Math.hypot(1, tv);
+}
+
+/**
+ * Whether a caption (FrameOpts.agentLabel) lies wholly inside the margin: centred above its
+ * anchor, checked at both ends of the satellite's hover, which carries the caption with it.
+ */
+function captionInFrame(eye: THREE.Vector3, target: THREE.Vector3, g: NonNullable<FrameOpts['agentLabel']>, at: THREE.Vector3, hover: number, o: FrameOpts): boolean {
+  const m = 1 - (o.margin ?? 0.15);
+  return [1 - hover, 1 + hover].every((k) => {
+    const a = frameXY(eye, target, at.clone().multiplyScalar(k), o);
+    return !!a && Math.abs(a.x) + g.w <= m && a.y + g.h <= m && a.y >= -m;
+  });
 }
 
 /**
@@ -145,8 +191,46 @@ function fitDistance(points: THREE.Vector3[], target: THREE.Vector3, dir: THREE.
  * fits. If any point would hide behind the globe (long arcs dip below the
  * skin), frame the destination instead, from the side away from the origin, so
  * the arc rises over the horizon.
+ *
+ * An agent's article fetch (#158) passes its badge and caption: the shot then also keeps
+ * the whole badge and the caption inside the margin. Tried in order (Codex on #158): the
+ * plain shot, the other side, backing off on either side, then the target nudged toward
+ * the satellite. If none fits, the plain shot stays (target and beam read), and a curve
+ * hidden behind the globe still gets the destination-only frame. Without badge or caption
+ * the result is the plain shot, as before.
  */
 export function framePair(points: THREE.Vector3[], o: FrameOpts): PairFrame {
+  const plain = framePlain(points, o);
+  if (!plain.full || (!o.badge && !o.agentLabel)) return plain;
+  const from = points[0];
+  const r = o.badge ? badgeRadius(from, o.badge) : 0;
+  const hover = o.badge?.hover ?? 0;
+  const g = o.agentLabel;
+  const fits = (eye: THREE.Vector3, target: THREE.Vector3) =>
+    points.every((p) => visibleFrom(eye, p)) &&
+    (!o.badge || ballInFrame(eye, target, from, r, o)) &&
+    (!g || captionInFrame(eye, target, g, g.at ?? from, hover, o));
+  const p0 = plain.key.position;
+  const t0 = plain.key.target;
+  if (fits(new THREE.Vector3(p0.x, p0.y, p0.z), new THREE.Vector3(t0.x, t0.y, t0.z))) return plain;
+  const { sides, dir } = pairSides(points, o);
+  const order = dir === sides[0] ? sides : [sides[1], sides[0]];
+  const centre = points.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(points.length);
+  for (const nudge of [0, 0.15, 0.3])
+    for (const k of PULLBACK)
+      for (const d of order) {
+        const target = centre.clone().lerp(from, nudge);
+        const eye = target.clone().addScaledVector(d, aboveBars(target, d, fitDistance(points, target, d, o, r)) * k);
+        if (fits(eye, target)) return { key: key(eye, target), full: true };
+      }
+  return plain;
+}
+
+/** Back-off factors on the fit distance tried by framePair for a badge and caption (#158). */
+const PULLBACK = [1, 1.15, 1.3, 1.5, 1.75, 2];
+
+/** The two eye directions of a pair shot, tilted 20 degrees off the curve's plane, and the one nearer the current eye. */
+function pairSides(points: THREE.Vector3[], o: FrameOpts): { sides: THREE.Vector3[]; dir: THREE.Vector3 } {
   const from = points[0];
   const to = points[points.length - 1];
   const mid = points[Math.floor(points.length / 2)];
@@ -158,11 +242,24 @@ export function framePair(points: THREE.Vector3[], o: FrameOpts): PairFrame {
   const tilt = THREE.MathUtils.degToRad(20);
   const sides = [1, -1].map((s) => n.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(across, s * Math.sin(tilt)).normalize());
   const dir = o.eye && sides[1].dot(o.eye) > sides[0].dot(o.eye) ? sides[1] : sides[0];
-  const target = points.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(points.length);
-  let dist = Math.max(fitDistance(points, target, dir, o), DOME_R * 0.45);
-  // Stay above the country bars, as high as an article shot (framePost), however short the hop.
+  return { sides, dir };
+}
+
+/** A fit distance raised to at least 0.45 R and until the eye clears the country bars, as high as an article shot (framePost). */
+function aboveBars(target: THREE.Vector3, dir: THREE.Vector3, fit: number): number {
+  let dist = Math.max(fit, DOME_R * 0.45);
   while (target.clone().addScaledVector(dir, dist).length() < DOME_R * 1.75) dist += 1;
-  const eye = target.clone().addScaledVector(dir, dist);
+  return dist;
+}
+
+/** framePair's shot from points alone (before #158): the side nearer the eye, backed off until the curve fits. */
+function framePlain(points: THREE.Vector3[], o: FrameOpts): PairFrame {
+  const from = points[0];
+  const to = points[points.length - 1];
+  const { dir } = pairSides(points, o);
+  const target = points.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(points.length);
+  // Stay above the country bars, as high as an article shot (framePost), however short the hop.
+  const eye = target.clone().addScaledVector(dir, aboveBars(target, dir, fitDistance(points, target, dir, o)));
   if (points.every((p) => visibleFrom(eye, p))) return { key: key(eye, target), full: true };
   return { key: frameDestination(from, to), full: false };
 }

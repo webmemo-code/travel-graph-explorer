@@ -11,7 +11,7 @@ import { withDetailFade } from './detailFade';
 import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels, type Rect } from './label';
-import { LiveLayer, TIER_COLORS, TOUCH_COLOR, hash } from './live';
+import { LiveLayer, SAT_HOVER, SAT_RADIUS, TIER_COLORS, TOUCH_COLOR, hash } from './live';
 import { VisitorLight, type Visitor } from './visitorLight';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, sectorTouchAt, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
 import { DIVE_MS, DIVE_PAUSE_MS, beamToSkin, frameAgent, frameAgentInterior, placePlan, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FlightResult, type PathPolicy } from './camera';
@@ -215,7 +215,7 @@ export interface ShotReport {
   label: boolean;
   satInFrame: boolean;
   agentLabel: boolean;
-  pair: { row: string; satInFrame: boolean; endInFrame: boolean; agentLabel: boolean; proxyInFrame: boolean | null } | null;
+  pair: { row: string; satInFrame: boolean; badgeInFrame: boolean | null; endInFrame: boolean; agentLabel: boolean; proxyInFrame: boolean | null } | null;
 }
 
 export class GraphScene {
@@ -1757,7 +1757,9 @@ export class GraphScene {
     this.proxyShot = null;
     this.setInteriorShot(null);
     const o = { ...this.frameTans(), eye: this.camera.position };
-    if (!path.interior) return framePair(path.points, o).key;
+    // An agent's article fetch keeps its whole badge and caption in frame too (#158); reader arcs as before.
+    if (!path.interior)
+      return framePair(path.points, path.sat ? { ...o, agentLabel: this.labelShare(path.sat), badge: { r: SAT_RADIUS, hover: SAT_HOVER } } : o).key;
     const sat = path.points[0];
     const entity = path.points[path.points.length - 1];
     // A place is shown outside first, where its country flashes on the skin (#85); flyPair dives in after.
@@ -1900,6 +1902,8 @@ export class GraphScene {
       ? {
           row: q!.row,
           satInFrame: inFrame(path.points[0]),
+          // The badge as rendered now (hover and spin included), every vertex in the free rectangle (#158); null for a reader.
+          badgeInFrame: path.sat ? (this.live.satCorners(path.sat)?.every(inFrame) ?? false) : null,
           endInFrame: inFrame(path.points[path.points.length - 1]),
           agentLabel: !!path.sat && inFree(this.labels.placed(path.sat)),
           proxyInFrame: proxy ? inFrame(proxy) : null,
