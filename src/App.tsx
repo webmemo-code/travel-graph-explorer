@@ -728,7 +728,7 @@ function Viewer({ graph }: { graph: Graph }) {
                 )}
                 {live && (
                   <p>
-                    AI agents hover over the country their request came from, on a thin tether. A ring on the skin is an article being
+                    AI agents hover over their operator's headquarters (approximate). A ring on the skin is an article being
                     read or fetched, where the article is set; an entity an agent fetches lights up its own outline in the agent's colour.
                   </p>
                 )}

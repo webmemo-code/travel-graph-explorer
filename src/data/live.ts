@@ -152,6 +152,48 @@ export function operatorOf(bot: string): [string, Operator] | null {
   return key ? [key, OPERATORS[key]] : null;
 }
 
+/** Small stable hash in [0, 1), so a key keeps its jitter or offset across polls. */
+export function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0) / 4294967296;
+}
+
+// Six operators sit within 60 km of each other in the Bay Area; at globe scale
+// they would stack into one point, so their satellites spread on a small ring.
+const BAY = ['openai', 'anthropic', 'perplexity', 'google', 'apple', 'meta'];
+/** Degrees between an operator's own bots, which share its headquarters. */
+const SIBLING_R = 2.2;
+/** Where a bot with no known operator waits: near the north pole, never over a guessed city. */
+const UNKNOWN_LAT = 85;
+
+/** `at` moved by `r` degrees in direction `a` (radians), longitude scaled so the step is even on the sphere. */
+function offset([lat, lon]: [number, number], r: number, a: number): [number, number] {
+  const la = Math.max(-89, Math.min(89, lat + r * Math.sin(a)));
+  return [la, lon + (r * Math.cos(a)) / Math.max(0.3, Math.cos((la * Math.PI) / 180))];
+}
+
+/**
+ * Where a bot's satellite hovers (#154): over its operator's headquarters,
+ * whatever it fetched and wherever the request came from, so a bot is always
+ * in one place. Bay Area operators spread on a small ring. An operator's bots
+ * spread round its spot by their fixed order in BOT_OPERATOR, never by which
+ * bots a poll holds, so a new bot moves no other. A bot with no known
+ * operator, listed or not, sits near the north pole at an angle from its id.
+ * The tier's orbit height is applied by the scene.
+ */
+export function agentSpot(bot: string): { at: [number, number]; operator: string | null } {
+  const op = operatorOf(bot);
+  if (!op) return { at: [UNKNOWN_LAT, hash(bot) * 360 - 180], operator: null };
+  const [key, { name, hq }] = op;
+  const b = BAY.indexOf(key);
+  const ring = (b / BAY.length) * Math.PI * 2;
+  const home: [number, number] = b < 0 ? hq : [37.6 + 6 * Math.sin(ring), -122.2 + 7.5 * Math.cos(ring)];
+  const siblings = Object.keys(BOT_OPERATOR).filter((k) => BOT_OPERATOR[k] === key);
+  const at = siblings.length < 2 ? home : offset(home, SIBLING_R, (siblings.indexOf(bot) / siblings.length) * Math.PI * 2);
+  return { at, operator: name };
+}
+
 
 export interface LiveReader {
   country: string; // ISO 3166-1 alpha-2
@@ -265,14 +307,23 @@ const SWISS_DEMO: [string, string][] = [['CH', 'Zurich'], ['CH', 'Bern'], ['CH',
  * The fixed agent fetches of ?live=demo-shots (#135), one per camera case, newest
  * first so live follow takes the topic: a topic on the wheel, an interior entity
  * away from it, a country that starts on the far side of the globe from home,
- * and an entity whose interior shot falls back on a phone.
+ * and an entity whose interior shot falls back on a phone. #154 appends three,
+ * after the #135 four so its recipe holds: an OKF article fetch too far from its
+ * agent to frame both (Travelmemo's Sossusvlei post), a place far below its
+ * agent's headquarters, so the outside shot raises a stand-in (#82), and an OKF
+ * article fetch whose two ends fit one shot (the San Francisco post). `country` is sent as the blogs send it
+ * and ignored by the globe (#154).
  */
-export const DEMO_SHOTS: { bot: string; entity: string; country: string }[] = [
+export const DEMO_SHOTS: { bot: string; entity?: string; post?: number; country: string }[] = [
   { bot: 'claudebot', entity: 'topics/architecture', country: 'US' },
   { bot: 'gptbot', entity: 'organizations/aman', country: 'US' },
   { bot: 'perplexitybot', entity: 'places/new-zealand', country: 'US' },
   // No interior shot fits on a phone, so it falls back outside there (#135); on desktop it goes inside.
   { bot: 'oai-searchbot', entity: 'organizations/wilderness-safaris', country: 'US' },
+  { bot: 'claude-searchbot', post: 17101, country: 'US' },
+  { bot: 'amazonbot', entity: 'places/namibia', country: 'US' },
+  // An OKF article whose agent and destination fit in one outside shot (Codex on #157).
+  { bot: 'chatgpt-user', post: 4448, country: 'US' },
 ];
 
 /**
@@ -304,7 +355,11 @@ export function demoLive(graph: Graph, seed = Date.now(), swissOnly = false, sho
       }),
       bots: shots
         ? site === 'travelmemo'
-          ? DEMO_SHOTS.filter((b) => graph.nodes.some((n) => n.key === b.entity)).map((b, i) => ({ ...b, route: 'ontology', kind: 'entity' as const, seconds_ago: 60 + i * 120 }))
+          ? DEMO_SHOTS.filter((b) => (b.post ? posts.some((p) => p.id === b.post) : graph.nodes.some((n) => n.key === b.entity))).map((b, i) =>
+              b.post
+                ? { ...b, route: 'okf', kind: 'post' as const, seconds_ago: 60 + i * 120 }
+                : { ...b, route: 'ontology', kind: 'entity' as const, seconds_ago: 60 + i * 120 },
+            )
           : []
         : Array.from({ length: 4 }, () => {
             const bot = pick(Object.keys(TIERS));
