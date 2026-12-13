@@ -52,7 +52,13 @@ await new Promise((r) => ws.addEventListener('open', r));
 let id = 0;
 const pending = new Map();
 ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
-const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+// A reply headless Chrome drops would hang the run for good: give up on it after 30 s and carry on.
+const send = (method, params = {}) => new Promise((r) => {
+  const i = ++id;
+  const t = setTimeout(() => { pending.delete(i); console.error(`no reply to ${method} after 30 s`); r({}); }, 30000);
+  pending.set(i, (m) => { clearTimeout(t); r(m); });
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
 const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result?.result?.value ?? r.result?.exceptionDetails?.exception?.description; };
 // Headless Chrome only advances animation frames while something asks: poll during every wait.
 const wait = async (ms) => { const end = Date.now() + ms; while (Date.now() < end) { await sleep(250); await ev('0'); } };
