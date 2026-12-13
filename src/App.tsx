@@ -17,7 +17,7 @@ import { SPARK_BARS, byFirstSeen, demoHistory, liveStats, observeReaders, reader
 import { useMedia } from './hud/useMedia';
 import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
-import { LEAVE_MS, SWISS_CLOSED, swissPhase } from './hud/swissPhase';
+import { LEAVE_MS, initialSwiss, rememberDismissed, swissPhase } from './hud/swissPhase';
 import { articleView, type ArticleDetail } from './hud/articleDetail';
 import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
@@ -84,6 +84,14 @@ let DETAILS: Record<string, ArticleDetail> = {};
 let detailsRequested = false;
 const detailOf = (p: GraphPost): ArticleDetail | undefined => DETAILS[`${p.site}:${p.id}`];
 const titleOf = (p: GraphPost) => detailOf(p)?.title || slugTitle(p.url);
+/** The tab's sessionStorage; null where reading it throws (blocked storage). */
+const sessionStore = (): Storage | null => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
 
 function Viewer({ graph }: { graph: Graph }) {
   const host = useRef<HTMLDivElement>(null);
@@ -296,13 +304,23 @@ function Viewer({ graph }: { graph: Graph }) {
   const swissReason = swissWhy === 'swiss' ? 'Swiss-only activity can no longer be confirmed' : SWISS_LEAVING[swissWhy];
   const swissReasonRef = useRef(swissReason);
   swissReasonRef.current = swissReason;
-  const [swissState, swissDispatch] = useReducer(swissPhase, SWISS_CLOSED);
+  const [swissState, swissDispatch] = useReducer(swissPhase, null, () => initialSwiss(sessionStore()));
   const [swissNote, setSwissNote] = useState('');
-  useEffect(() => swissDispatch({ type: 'eligible', eligible: swissOk }), [swissOk]);
+  // Announce an automatic opening only; focus and camera stay where they are.
+  const swissWasClosed = useRef(true);
+  useEffect(() => {
+    if (swissState.phase === 'open' && swissWasClosed.current && swissState.auto)
+      setSwissNote('Swiss lens opened. All reported reader activity in the current view is from Switzerland.');
+    swissWasClosed.current = swissState.phase === 'closed';
+  }, [swissState.phase, swissState.auto]);
   // Live off, another view or the tour: the lens has nothing to show there, so it closes outright.
   const touring = tourStep !== null;
   useEffect(() => {
-    if (!live || view !== 'graph' || touring) swissDispatch({ type: 'close' });
+    if (!live || view !== 'graph' || touring) {
+      swissDispatch({ type: 'close' });
+      // Clear the opening announcement, so the next automatic opening is a new text to announce (Codex on #159).
+      setSwissNote('');
+    }
   }, [live, view, touring]);
   useEffect(() => {
     if (swissState.phase === 'leaving' && !swissState.expired) {
@@ -332,8 +350,10 @@ function Viewer({ graph }: { graph: Graph }) {
       (btn ?? document.querySelector<HTMLElement>('.live-pill'))?.focus();
     });
   }, []);
+  /** Closed by the reader (✕, Escape on the inset or its button, the button): no automatic opening this session. */
   const closeSwiss = useCallback(() => {
-    swissDispatch({ type: 'close' });
+    swissDispatch({ type: 'dismiss' });
+    rememberDismissed(sessionStore());
     focusAfterSwiss(false);
   }, [focusAfterSwiss]);
   const swissFaded = useCallback(() => {
@@ -535,6 +555,17 @@ function Viewer({ graph }: { graph: Graph }) {
   const noTour = tourStep === null;
   const showLive = view === 'graph' && live;
   const sheetOpen = noTour && !!(node || post || info || need);
+  // Swiss lens auto-open (#156) never covers a panel the reader selected (Codex on #156, #159):
+  // the place Lens (the inset replaces it) or, on a phone, the details sheet. An inset that
+  // opened by itself yields to one, then opens again once it is gone, if still eligible.
+  const swissCovers = (node?.class === 'places' && view === 'graph') || (mobile && sheetOpen);
+  const swissAutoOk = swissOk && !swissCovers;
+  useEffect(() => swissDispatch({ type: 'eligible', eligible: swissOk, autoOpen: swissAutoOk }), [swissOk, swissAutoOk]);
+  useEffect(() => {
+    if (!swissCovers) return;
+    swissDispatch({ type: 'yield' });
+    setSwissNote('');
+  }, [swissCovers]);
   const cardsShown = mobile && noTour && !sheetOpen;
   // Panels in the phone's swipe row: the peek and page dots only when there is more than one.
   const cardCount = (showLive ? 3 : 0) + 1; // reading, agents, served when Live is on; the legend always
