@@ -228,6 +228,11 @@ export interface ShotReport {
   /** The last interior fit: 'fit', or 'none' when no interior shot fits and the caller fell back (Codex on #158). */
   interiorFit: 'fit' | 'none' | null;
   /**
+   * What the last HUD refit of this row's shot did (Codex on #166): 'interior' moved to another interior
+   * shot, 'exterior' took the outside fallback because none fits any more; null when none changed it.
+   */
+  refit: 'interior' | 'exterior' | null;
+  /**
    * A drawn stand-in and its destination's label (#158), null when none: the whole badge and icon in
    * the free area, the label placed in it clear of the badge, the slot it took (label.ts SLOTS), and
    * the held agent caption, which skips collisions, clear of both.
@@ -397,12 +402,13 @@ export class GraphScene {
   private interiorShot: InteriorShot | null = null;
   private fitGeom: HudGeom | null = null;
   private interiorFitResult: 'fit' | 'none' | null = null;
+  private refitResult: 'interior' | 'exterior' | null = null;
   private followStoppedAt = -Infinity;
   /** The last live row flown to, for shotReport (dev only). */
   private pairReport: { row: string } | null = null;
   /** An outside agent article shot being flown to (#158): refitted if the HUD's free area changes mid-flight. */
   /** The live agent shot a HUD change may refit (#158): its row, target, owner, flight sequence and start; a stand-in or an interior shot. */
-  private agentShot: { row: string; key: CameraKeyframe; owner: CameraOwner; seq: number; at: number; standIn?: THREE.Vector3; interior?: boolean } | null = null;
+  private agentShot: { row: string; key: CameraKeyframe; owner: CameraOwner; seq: number; at: number; eye: THREE.Vector3; standIn?: THREE.Vector3; interior?: boolean } | null = null;
   /**
    * The caption of the agent a live row's flight shows, held like an interior shot's
    * (Codex on #157): outside, agent captions are otherwise hidden (#88), so an article
@@ -1717,14 +1723,16 @@ export class GraphScene {
    */
   private flyPair(path: LivePath, row: string, owner: CameraOwner, ms: number): Promise<FlightResult> {
     if (import.meta.env.DEV) this.pairReport = { row };
+    this.refitResult = null;
     this.pairCaption = path.sat ? { key: path.sat, row, at: performance.now() } : null;
     this.holdLabels();
     const flashed = (r: FlightResult) => (this.flashOnLanding(row, r), r);
     if (!this.isPlace(path)) {
       const shot = this.pairShot(path, row);
       const flight = this.flyTo(shot, ms, owner);
+      // Every agent shot, an interior row's outside fallback included: a later free area may admit the interior shot.
       const interior = this.interiorShot?.key === shot;
-      this.trackShot((!path.interior && path.sat) || interior ? { row, key: shot, owner, interior } : null);
+      this.trackShot(path.sat || interior ? { row, key: shot, owner, interior } : null);
       return flight.then(flashed);
     }
     const plan = placePlan({ reduced: this.reduced.matches, eyeInside: this.camera.position.length() < DOME_R, owner });
@@ -1774,10 +1782,9 @@ export class GraphScene {
    * is measured as it will render: tier 0, full text, centred above its
    * anchor. Null, and no hold, when none fits.
    */
-  private insideShot(path: LivePath, row: string): CameraKeyframe | null {
+  private insideShot(path: LivePath, row: string, eye = this.camera.position.clone()): CameraKeyframe | null {
     if (!path.entity) return null;
     const sat = path.points[0];
-    const eye = this.camera.position.clone();
     this.setInteriorShot({ entity: path.entity, row, sat: sat.clone(), satLabel: path.sat, at: performance.now(), eye });
     const shot = this.interiorFit(path, eye);
     if (!shot) this.setInteriorShot(null);
@@ -1804,7 +1811,8 @@ export class GraphScene {
 
   /** Record the live agent shot just flown to, for a HUD change to refit (#158); null for none. */
   private trackShot(a: { row: string; key: CameraKeyframe; owner: CameraOwner; standIn?: THREE.Vector3; interior?: boolean } | null) {
-    this.agentShot = a && { ...a, seq: this.shotSeq, at: performance.now() };
+    // The eye the flight starts from (it has not moved yet): a later interior fit is scored from it too.
+    this.agentShot = a && { ...a, seq: this.shotSeq, at: performance.now(), eye: this.camera.position.clone() };
   }
 
   /** Follow switched off: end a follow flight and the drift where they are; other flights carry on. */
@@ -2019,10 +2027,11 @@ export class GraphScene {
     const s = this.interiorShot;
     const geom = { fit: this.fitGeom, now: { ...this.insets, cover: this.coverTop } };
     const interiorFit = this.interiorFitResult;
-    if (!s) return { interior: false, entity: null, label: false, satInFrame: false, agentLabel: false, pair, standIn, geom, interiorFit };
+    const refit = this.refitResult;
+    if (!s) return { interior: false, entity: null, label: false, satInFrame: false, agentLabel: false, pair, standIn, geom, interiorFit, refit };
     const label = inFree(this.labels.placed(s.entity));
     const agentLabel = !!s.satLabel && inFree(this.labels.placed(s.satLabel));
-    return { interior: true, entity: s.entity, label, satInFrame: inFrame(s.sat), agentLabel, pair, standIn, geom, interiorFit };
+    return { interior: true, entity: s.entity, label, satInFrame: inFrame(s.sat), agentLabel, pair, standIn, geom, interiorFit, refit };
   }
 
   /** The HUD's free rectangle in pixels, above an open pop-up too: where shotReport checks, and where a relocated label may go (#158). */
@@ -2120,13 +2129,34 @@ export class GraphScene {
       if (!flying && (this.flight || !mayRefitLanded(a, { seq: this.shotSeq, touchedAt: this.touchedAt, following: this.followStoppedAt <= a.at }))) return;
       // Scored from the shot's own starting eye: the same final free area gives the same shot, whenever it arrived.
       const shot = this.interiorFit(path, s.eye);
-      if (!shot || samePose(shot.key, a.key)) return;
+      if (!shot) {
+        this.lateExterior(path, a, flying);
+        return;
+      }
+      if (samePose(shot.key, a.key)) return;
       if (flying) this.retarget(shot.key, s);
       else {
         void this.flyTo(shot.key, this.reduced.matches ? 1 : LATE_REFIT_MS, a.owner);
         a.seq = this.shotSeq;
         syncShot(null, s, a, shot.key);
       }
+      this.refitResult = 'interior';
+      return;
+    }
+    // An interior row that took the outside fallback (a pop-up was in the way when it was fitted): the new free
+    // area may admit the interior shot, scored from the same starting eye, so the same final HUD gives the same shot.
+    if (!a.standIn && path.interior && !this.isPlace(path)) {
+      if (!flying && (this.flight || !mayRefitLanded(a, { seq: this.shotSeq, touchedAt: this.touchedAt, following: this.followStoppedAt <= a.at }))) return;
+      const inside = this.insideShot(path, a.row, a.eye);
+      if (!inside) return; // still none: the outside shot stays
+      if (flying) this.retarget(inside, this.interiorShot);
+      else {
+        void this.flyTo(inside, this.reduced.matches ? 1 : LATE_REFIT_MS, a.owner);
+        a.seq = this.shotSeq;
+        a.key = inside;
+      }
+      a.interior = true;
+      this.refitResult = 'interior';
       return;
     }
     if (!flying || !path.sat) return;
@@ -2139,6 +2169,24 @@ export class GraphScene {
     } else if (!path.interior) next = this.pairShot(path, a.row);
     else return;
     this.retarget(next, null);
+  }
+
+  /**
+   * No interior shot fits the new free area (a tall pop-up arrived late, Codex on #166): take the
+   * outside shot a fresh flight would have taken, rather than land on or hold a composition the
+   * fit has just rejected. The hold on the entity's label is let go; the flight turns from where
+   * it is, or a landed shot moves there, as the same owner.
+   */
+  private lateExterior(path: LivePath, a: NonNullable<GraphScene['agentShot']>, flying: boolean) {
+    const outside = this.pairShot(path, a.row); // clears the interior hold; may raise a stand-in, as a fresh flight would
+    if (flying) {
+      const f = this.flight!;
+      const pose = kf(this.camera.position.toArray(), this.controls.target.toArray());
+      Object.assign(f, rebaseFlight(f, pose, outside, performance.now(), this.view === 'graph'));
+    } else void this.flyTo(outside, this.reduced.matches ? 1 : LATE_REFIT_MS, a.owner);
+    const standIn = this.live.proxyAt;
+    this.agentShot = { row: a.row, key: outside, owner: a.owner, seq: this.shotSeq, at: a.at, eye: a.eye, standIn: standIn?.clone() };
+    this.refitResult = 'exterior';
   }
 
   /** Turn the flight in progress toward `next` from the pose shown now, and move every record of the shot with it. */

@@ -106,18 +106,33 @@ the weaker one won. The details sheet also always opens after the shot is fitted
 - An open Lens's edge is used unclamped for the label, the caption and the badge. When nothing
   fits, `shotReport().interiorFit` says `none` and the outside shot stays.
 
-[`case2.mjs`](case2.mjs) takes eleven variants, each from a fresh load and reset view. After
-landing it samples every 100 ms for 1 s (`case2-report.txt`):
+- **Late fallback (Codex on #166):** when a pop-up arriving in flight or after landing leaves no interior
+  shot that fits, the camera takes the outside shot a fresh flight would have taken, from where it is.
+  An interior row on its outside fallback tries the interior shot again when the free area changes.
+  `shotReport().refit` says `interior` or `exterior`.
+- **Real Swiss Lens:** `SwissLensPanel` now reports its top edge to the scene, as the place Lens does.
+
+[`case2.mjs`](case2.mjs) takes fourteen variants, each from a fresh load and reset view. After
+landing it samples every 100 ms for 1 s (`case2-report.txt`).
 
 | Variant (phone unless noted) | Shot | Label, caption, badge |
 |---|---|---|
-| Real tap at the top / bottom of the hover | same pose | 10/10 each |
-| Desktop, real tap at the top / bottom of the hover | same pose | 10/10; one top run 8/10, see below |
-| Sheet forced in before the flight / mid-flight / just after landing / reduced motion | same pose as the real tap | 10/10 each |
-| Lens open before the tap / opening mid-flight | same pose, all above the Lens | 10/10 each |
-| Tall Lens (top at 30 % of the height) | `fit: none`, outside shot kept | – |
+| Real tap at the top / bottom of the hover, phone and desktop | same pose on each screen | whole, apart from feed-update samples (below) |
+| Sheet forced in before the flight / mid-flight / just after landing / reduced motion | same pose as the real tap | whole, apart from feed-update samples (below) |
+| Synthetic pop-up edge at 364 px (`setCover`, inside the free area, clipping the first shot), before the tap or mid-flight | the same, different interior pose (`after-narrow-2-lens.jpg`) | whole and above the edge, apart from one feed-update sample |
+| Tall synthetic pop-up (top at 30 % of the height) before the tap / mid-flight / after landing | the same outside pose; `fit: none`, then `refit: exterior` for the late two | – |
+| Desktop, real Swiss Lens (`?live=demo-swiss`) | its top (531 px) reported to the scene while open, null once closed | – |
 
-- **Full rerun (`after-report.txt`):** cases 3–7 unchanged on both screens, apart from
+The demo-swiss feed has no agent rows, so the interior fit under an edge is shown with the synthetic pop-up.
+
+- **Feed-update blip, reproduced:** sampling a landed phone shot for 30 s, the satellite is drawn far off
+  screen at 23.3 s and 43.3 s after load, exactly the demo feed's 20 s update. That is in satellite drawing,
+  not the camera, and it accounts for every sample with caption and badge out:
+  - in `case2-report.txt`: 1–3 samples of 10 in four variants;
+  - in the earlier run: the desktop 8/10.
+
+  It is left for its own issue.
+- **Full rerun (`after-report.txt`), and again after the late fallback (same results):** cases 3–7 unchanged on both screens, apart from
   interior eye distances:
   - phone case 1: 33.5 → 37.5, now fitted with the sheet open;
   - phone case 2: 48.2 → 45.5, with label, caption and badge whole;
@@ -125,10 +140,6 @@ landing it samples every 100 ms for 1 s (`case2-report.txt`):
 - **One measure in the full run** reported phone cases 1 and 2 with caption and badge out,
   while their screenshots show both. Three retakes of both cases were clean, and those lines
   are in the report.
-- **The satellite blip:** in the demo, the satellite is briefly drawn far off screen about 22 s
-  after load (in the 20 s feed update?), while the camera stays still. Its caption drops out for
-  those ~0.4 s. That explains the desktop 8/10 run and the false measure above. It is not part
-  of the camera fit, and is left for its own issue.
 - **Stand-in fade:** one full-run sample of phone `6-standin` had the Namibia label missing for
   3 frames while the dive passed through the badge (badge box null, behind the near plane).
   Three retakes had none.
