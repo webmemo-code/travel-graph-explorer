@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 import { geoMercator, geoPath } from 'd3-geo';
 import type { Atlas } from '../data/atlas';
 import type { SiteKey } from '../data/types';
@@ -20,6 +20,8 @@ interface Props {
   /** Pointer or keyboard focus entered (true) or left (false) the inset: the fade waits meanwhile. */
   onHold?: (held: boolean) => void;
   onFaded?: () => void;
+  /** The inset's top edge in viewport px while it covers the globe, null once it closes (the scene frames above it, #158). */
+  onCover?: (top: number | null) => void;
 }
 
 const SITE_CLASS: Record<SiteKey, string> = { travelmemo: 'en', reisememo: 'de' };
@@ -29,7 +31,24 @@ const SITE_CLASS: Record<SiteKey, string> = { travelmemo: 'en', reisememo: 'de' 
  * the articles they read, countries abroad on a ring around it in their map direction.
  * Opened on demand; never moves the globe's camera.
  */
-export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, notice, fading, onHold, onFaded }: Props) {
+export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, notice, fading, onHold, onFaded, onCover }: Props) {
+  const panel = useRef<HTMLElement>(null);
+  // Report the inset's top edge while it is shown, as the place Lens does, and null once it closes (Codex on #166).
+  useEffect(() => {
+    const el = panel.current;
+    if (!el || !onCover) return;
+    const report = () => {
+      const r = el.getBoundingClientRect();
+      onCover(r.height > 0 ? r.top : null);
+    };
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    report();
+    return () => {
+      ro.disconnect();
+      onCover(null);
+    };
+  }, [onCover]);
   const leaving = !!notice;
   // SVG ids must be unique on the page; useId's colons are not valid in url(#…).
   const uid = `sl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -57,6 +76,7 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
 
   return (
     <aside
+      ref={panel}
       className={`hud lens swiss-lens lens-in${leaving ? ' leaving' : ''}${fading ? ' fading' : ''}`}
       aria-label="Swiss lens"
       onPointerEnter={() => hold('pointer', true)}

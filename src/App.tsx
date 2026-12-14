@@ -910,6 +910,7 @@ function Viewer({ graph }: { graph: Graph }) {
           fading={swissState.phase === 'fading'}
           onHold={swissHold}
           onFaded={swissFaded}
+          onCover={setLensCover}
         />
       )}
 

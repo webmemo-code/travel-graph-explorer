@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DOME_R } from '../data/globe';
 import { readerArc } from './arc';
 import { CAPTION_LIFT, SAT_HOVER, SAT_RADIUS, captionAnchor } from './live';
-import { INTERIOR_BEAM_DEG, ballInFrame, badgeRadius, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
+import { INTERIOR_BEAM_DEG, ballAbove, ballInFrame, badgeRadius, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
 
 const FOV = 55;
 const ASPECTS = { desktop: 16 / 10, phone: 9 / 19.5 };
@@ -590,5 +590,66 @@ describe("framePair with an agent's badge and caption (#158)", () => {
     expect(ballInFrame(camEye, target, c, r, o)).toBe(false);
     expect(ballInFrame(camEye, target, c.clone().setY(tv * z - r * 1.2), r, o)).toBe(true);
     expect(at.ball(c.clone().setY(tv * z - r * 1.2), r)).toBe(true);
+  });
+});
+
+describe('interior shot independent of the hover phase (#158, case 2)', () => {
+  // GPTBot fetching Aman on a phone (390 x 844, readers bar 142 px, bottom HUD 294 px when fitted), as logged in the captures.
+  const t = Math.tan(THREE.MathUtils.degToRad(55) / 2);
+  const tans = { tanV: (t * (844 - 142 - 294)) / 844, tanH: (t * 390) / 844 };
+  const sat = new THREE.Vector3(63.73, 65.8, -16.05);
+  const entity = new THREE.Vector3(2.04, 6.52, -43.47);
+  const label = { w: 0.169, h: 0.1706, at: new THREE.Vector3(2, 7.6, -43.26) };
+  const caption = { w: 0.2862, h: 0.1314 };
+  const eye = new THREE.Vector3(57.78, 59.72, -292.7);
+  const badge = { r: SAT_RADIUS, hover: SAT_HOVER };
+  const pose = (k: CameraKeyframe) => [k.position.x, k.position.y, k.position.z, k.target.x, k.target.y, k.target.z].map((v) => +v.toFixed(3));
+
+  it('the caption at its live, hovering position gives a shot that depends on the moment; the fixed anchor does not', () => {
+    // Before: the caption measured where the hover had carried it, top or bottom of the bob.
+    const at = (k: number) => captionAnchor(sat).multiplyScalar(k);
+    const top = frameAgentInterior(sat, entity, { ...tans, eye, label, agentLabel: { ...caption, at: at(1 + SAT_HOVER) } });
+    const bottom = frameAgentInterior(sat, entity, { ...tans, eye, label, agentLabel: { ...caption, at: at(1 - SAT_HOVER) } });
+    expect(top && bottom && pose(top.key)).not.toEqual(bottom && pose(bottom.key));
+    // After: the fixed anchor, the caption checked at both ends of the hover and the whole badge.
+    const fixed = frameAgentInterior(sat, entity, { ...tans, eye, label, agentLabel: { ...caption, at: captionAnchor(sat) }, badge })!;
+    expect(fixed).not.toBeNull();
+    const e = new THREE.Vector3(fixed.key.position.x, fixed.key.position.y, fixed.key.position.z);
+    const tg = new THREE.Vector3(fixed.key.target.x, fixed.key.target.y, fixed.key.target.z);
+    expect(ballInFrame(e, tg, sat, badgeRadius(sat, badge), tans)).toBe(true);
+  });
+
+  it('under a pop-up that clips the first shot, finds another with label, caption and badge above its edge (Codex on #166)', () => {
+    // At arrival: the sheet open (bottom inset 396 px), so the free area is 142..448 px.
+    const arr = { tanV: (t * (844 - 142 - 396)) / 844, tanH: (t * 390) / 844 };
+    const o = { ...arr, eye, label, agentLabel: { ...caption, at: captionAnchor(sat) }, badge };
+    const free = frameAgentInterior(sat, entity, o)!;
+    // A pop-up edge at -0.4 of the free height (about 364 px): inside the free area, and it clips the first shot.
+    const floor = -0.4;
+    const lens = frameAgentInterior(sat, entity, { ...o, floor });
+    expect(lens).not.toBeNull();
+    expect(pose(lens!.key)).not.toEqual(pose(free.key));
+    // Checked here on its own: heights on screen, as shares of the free half-height, from each shot's eye.
+    const aboveEdge = (k: CameraKeyframe) => {
+      const e = new THREE.Vector3(k.position.x, k.position.y, k.position.z);
+      const tg = new THREE.Vector3(k.target.x, k.target.y, k.target.z);
+      const fwd = tg.clone().sub(e).normalize();
+      const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+      const up = new THREE.Vector3().crossVectors(right, fwd);
+      const yOf = (p: THREE.Vector3) => { const q = p.clone().sub(e); return q.dot(up) / (q.dot(fwd) * arr.tanV); };
+      return {
+        entity: yOf(entity) >= floor,
+        label: yOf(label.at) >= floor,
+        caption: [1 - SAT_HOVER, 1 + SAT_HOVER].every((m) => yOf(captionAnchor(sat).multiplyScalar(m)) >= floor),
+        badge: ballAbove(e, tg, sat, badgeRadius(sat, badge), floor, arr),
+      };
+    };
+    expect(aboveEdge(lens!.key)).toEqual({ entity: true, label: true, caption: true, badge: true });
+    // The first shot does not clear that edge: Aman itself sits below it.
+    expect(aboveEdge(free.key).entity).toBe(false);
+  });
+
+  it('fits nothing under a tall pop-up: the caller keeps its fallback', () => {
+    expect(frameAgentInterior(sat, entity, { ...tans, eye, label, agentLabel: { ...caption, at: captionAnchor(sat) }, badge, floor: 0.8 })).toBeNull();
   });
 });

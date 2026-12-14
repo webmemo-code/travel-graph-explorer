@@ -1,4 +1,4 @@
-# Camera captures for #158, cases 7 and 6
+# Camera captures for #158, cases 7, 6 and 2
 
 Case 7 is ChatGPT-User fetching the San Francisco OKF article, framed from outside. On a
 phone its caption was cut. `before-*` is `main` (45f4855) and `after-*` is this branch.
@@ -84,3 +84,62 @@ slot it uses (0 above, 1 below, 2 right, 3 left).
   sample, if any, is logged with the boxes compared and the camera's pose.
 - **Still open:** the label sits a little low, because the badge's obstacle box is drawn
   conservatively around its hover.
+
+## Case 2: the Aman interior shot
+
+GPTBot fetching Aman's entity page is seen from inside. On a phone, a real tap landed on one of
+two shots: Aman's label whole (eye 48.2), or under the readers bar (eye 46.3,
+`before-narrow-2-interior.jpg`, from #154).
+
+**Cause:** the interior fit measured the agent's caption at its live position, which bobs with
+the satellite's hover. Near the top of the bob, the better shot failed the caption check and
+the weaker one won. The details sheet also always opens after the shot is fitted (bottom inset
+294 → 396 px), and interior shots were never fitted again. The diagnosis is in #158.
+
+**Change:**
+
+- The caption is measured at its fixed anchor, at both ends of the hover, and the whole badge
+  is fitted as well.
+- A HUD change refits an interior shot in flight, and after landing while the shot still owns
+  the camera (`refit.ts`). The refit is scored from the shot's own starting eye, and a flight
+  turns from the pose shown, with no jump.
+- An open Lens's edge is used unclamped for the label, the caption and the badge. When nothing
+  fits, `shotReport().interiorFit` says `none` and the outside shot stays.
+
+- **Late fallback (Codex on #166):** when a pop-up arriving in flight or after landing leaves no interior
+  shot that fits, the camera takes the outside shot a fresh flight would have taken, from where it is.
+  An interior row on its outside fallback tries the interior shot again when the free area changes.
+  `shotReport().refit` says `interior` or `exterior`.
+- **Real Swiss Lens:** `SwissLensPanel` now reports its top edge to the scene, as the place Lens does.
+
+[`case2.mjs`](case2.mjs) takes fourteen variants, each from a fresh load and reset view. After
+landing it samples every 100 ms for 1 s (`case2-report.txt`).
+
+| Variant (phone unless noted) | Shot | Label, caption, badge |
+|---|---|---|
+| Real tap at the top / bottom of the hover, phone and desktop | same pose on each screen | whole, apart from feed-update samples (below) |
+| Sheet forced in before the flight / mid-flight / just after landing / reduced motion | same pose as the real tap | whole, apart from feed-update samples (below) |
+| Synthetic pop-up edge at 364 px (`setCover`, inside the free area, clipping the first shot), before the tap or mid-flight | the same, different interior pose (`after-narrow-2-lens.jpg`) | whole and above the edge, apart from one feed-update sample |
+| Tall synthetic pop-up (top at 30 % of the height) before the tap / mid-flight / after landing | the same outside pose; `fit: none`, then `refit: exterior` for the late two | – |
+| Desktop, real Swiss Lens (`?live=demo-swiss`) | its top (531 px) reported to the scene while open, null once closed | – |
+
+The demo-swiss feed has no agent rows, so the interior fit under an edge is shown with the synthetic pop-up.
+
+- **Feed-update blip, reproduced:** sampling a landed phone shot for 30 s, the satellite is drawn far off
+  screen at 23.3 s and 43.3 s after load, exactly the demo feed's 20 s update. That is in satellite drawing,
+  not the camera, and it accounts for every sample with caption and badge out:
+  - in `case2-report.txt`: 1–3 samples of 10 in four variants;
+  - in the earlier run: the desktop 8/10.
+
+  It is left for its own issue.
+- **Full rerun (`after-report.txt`), and again after the late fallback (same results):** cases 3–7 unchanged on both screens, apart from
+  interior eye distances:
+  - phone case 1: 33.5 → 37.5, now fitted with the sheet open;
+  - phone case 2: 48.2 → 45.5, with label, caption and badge whole;
+  - the stand-in dive: 44.6 → 42.5.
+- **One measure in the full run** reported phone cases 1 and 2 with caption and badge out,
+  while their screenshots show both. Three retakes of both cases were clean, and those lines
+  are in the report.
+- **Stand-in fade:** one full-run sample of phone `6-standin` had the Namibia label missing for
+  3 frames while the dive passed through the badge (badge box null, behind the near plane).
+  Three retakes had none.

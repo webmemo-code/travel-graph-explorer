@@ -394,9 +394,58 @@ export function frameAgentInterior(sat: THREE.Vector3, entity: THREE.Vector3, o:
   );
 }
 
+/**
+ * Whether an interior frame keeps everything readable, and where entity and satellite land: both
+ * in the free rectangle; the entity's label above its anchor (by default 15% of the height); the
+ * agent's caption at both ends of the satellite's hover, when `badge` gives it (#158, case 2:
+ * the caption's live position follows the hover, so a fit measured from it depends on the moment);
+ * the whole badge; and, under an open pop-up, all of them above its edge. Null when any fails.
+ */
+function interiorFrame(eye: THREE.Vector3, target: THREE.Vector3, sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts): { e: { x: number; y: number }; s: { x: number; y: number } } | null {
+  const m = 1 - (o.margin ?? 0.15);
+  const f = o.floor;
+  const e = frameXY(eye, target, entity, o);
+  const s = frameXY(eye, target, sat, o);
+  if (!e || !s) return null;
+  if (Math.abs(e.x) > m || Math.abs(e.y) > m || Math.abs(s.x) > m || Math.abs(s.y) > m) return null;
+  if (f !== undefined && (e.y < f || s.y < f)) return null;
+  const a = o.label?.at ? frameXY(eye, target, o.label.at, o) : e;
+  const lw = o.label?.w ?? 0;
+  const lh = o.label?.h ?? m * 0.15;
+  if (!a || Math.abs(a.x) + lw > m || a.y + lh > m || a.y < -m || (f !== undefined && a.y < f)) return null;
+  const g = o.agentLabel;
+  if (g) {
+    const hover = o.badge?.hover ?? 0;
+    for (const k of g.at ? [1 - hover, 1 + hover] : [1]) {
+      const ga = g.at ? frameXY(eye, target, g.at.clone().multiplyScalar(k), o) : s;
+      if (!ga || Math.abs(ga.x) + g.w > m || ga.y + g.h > m || ga.y < -m || (f !== undefined && ga.y < f)) return null;
+    }
+  }
+  if (o.badge) {
+    const r = badgeRadius(sat, o.badge);
+    if (!ballInFrame(eye, target, sat, r, o) || (f !== undefined && !ballAbove(eye, target, sat, r, f, o))) return null;
+  }
+  return { e, s };
+}
+
+/**
+ * Whether a ball lies wholly above the free rectangle's height `floor` (-1..1) from `eye`: its
+ * distance to the plane through the eye at that screen height is at least its radius.
+ */
+export function ballAbove(eye: THREE.Vector3, target: THREE.Vector3, c: THREE.Vector3, r: number, floor: number, o: FrameOpts): boolean {
+  const fwd = target.clone().sub(eye).normalize();
+  const right = new THREE.Vector3().crossVectors(fwd, UP);
+  if (right.lengthSq() < 1e-6) right.copy(perpendicular(fwd));
+  right.normalize();
+  const up = new THREE.Vector3().crossVectors(right, fwd);
+  const q = c.clone().sub(eye);
+  const z = q.dot(fwd);
+  const k = floor * o.tanV;
+  return z > r && (q.dot(up) - k * z) / Math.hypot(1, k) >= r;
+}
+
 /** frameAgentInterior over one grid of eye tilts and distances. */
 function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts, tilts: number[], dists: number[]): PairFrame | null {
-  const m = 1 - (o.margin ?? 0.15);
   const toSat = sat.clone().sub(entity).normalize();
   const side = new THREE.Vector3().crossVectors(toSat, UP);
   if (side.lengthSq() < 1e-6) side.copy(perpendicular(toSat));
@@ -425,19 +474,9 @@ function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts,
         const toE = entity.clone().sub(eye).normalize();
         const toS = sat.clone().sub(eye).normalize();
         const target = eye.clone().addScaledVector(toE.add(toS).normalize(), d);
-        const e = frameXY(eye, target, entity, o);
-        const s = frameXY(eye, target, sat, o);
-        if (!e || !s) continue;
-        // Both in the free rectangle, and the entity's label above its anchor too (by default 15% of the height).
-        if (Math.abs(e.x) > m || Math.abs(e.y) > m || Math.abs(s.x) > m || Math.abs(s.y) > m) continue;
-        if (o.floor !== undefined && (e.y < o.floor || s.y < o.floor)) continue;
-        const a = o.label?.at ? frameXY(eye, target, o.label.at, o) : e;
-        const lw = o.label?.w ?? 0;
-        const lh = o.label?.h ?? m * 0.15;
-        if (!a || Math.abs(a.x) + lw > m || a.y + lh > m || a.y < -m) continue;
-        const g = o.agentLabel;
-        const ga = g && (g.at ? frameXY(eye, target, g.at, o) : s);
-        if (g && (!ga || Math.abs(ga.x) + g.w > m || ga.y + g.h > m || ga.y < -m)) continue;
+        const fit = interiorFrame(eye, target, sat, entity, o);
+        if (!fit) continue;
+        const { e, s } = fit;
         // Angle and separation as on screen: each delta scaled by its half-dimension of the free
         // rectangle (tanH, tanV are proportional to them), separation over its real diagonal.
         const dx = (s.x - e.x) * o.tanH;
