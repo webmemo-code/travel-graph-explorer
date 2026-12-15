@@ -1,6 +1,6 @@
 {
  "schema": "ontology-cube/system@1",
- "as_of": "2026-12-13",
+ "as_of": "2026-12-14",
  "window_days": 30,
  "outputs": {
   "html": 1186,
@@ -21,12 +21,12 @@
  },
  "share_site": "travelmemo",
  "share": {
-  "google": 0.17,
+  "google": 0.16,
   "search": 0.16,
   "ai-training": 0.5,
   "ai-search": 0.96,
-  "assistants": 0.41,
-  "travelers": 0.43
+  "assistants": 0.4,
+  "travelers": 0.44
  },
  "search_split": {
   "google": 0.89,
