@@ -18,9 +18,21 @@ describe('visibleBounds (#182)', () => {
     expect(visibleBounds(img, 20, 10)).toEqual({ x: 6, y: 3, w: 6, h: 3 });
   });
 
-  it('treats a near-white background as empty, since the disc behind is white', () => {
+  it('keeps light artwork at the edge of a transparent logo (Codex on #184)', () => {
+    // Two tones on transparency: a dark mark with a white swoosh reaching further left.
+    const img = image(20, 10, (x, y) => (y === 5 && x >= 2 && x <= 5 ? [255, 255, 255, 255] : x >= 6 && x <= 11 && y >= 3 && y <= 5 ? [20, 20, 20, 255] : null));
+    expect(visibleBounds(img, 20, 10)).toEqual({ x: 2, y: 3, w: 10, h: 3 });
+  });
+
+  it('crops an opaque logo on a white sheet by colour', () => {
     const img = image(10, 10, (x, y) => (x === 4 && y === 7 ? [0, 0, 0, 255] : [250, 250, 250, 255]));
     expect(visibleBounds(img, 10, 10)).toEqual({ x: 4, y: 7, w: 1, h: 1 });
+  });
+
+  it('does not crop by colour when the white does not run around every edge', () => {
+    // A white panel that is part of the design: one dark edge column means it is not a sheet.
+    const img = image(10, 10, (x) => (x === 0 ? [0, 0, 0, 255] : [250, 250, 250, 255]));
+    expect(visibleBounds(img, 10, 10)).toEqual({ x: 0, y: 0, w: 10, h: 10 });
   });
 
   it('keeps the full frame for an image with nothing visible', () => {
