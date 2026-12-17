@@ -228,6 +228,8 @@ function Viewer({ graph }: { graph: Graph }) {
   const pairRef = useRef<string | null>(null);
   // The live row that opened the details sheet, for focus on Close details (#170).
   const returnRowRef = useRef<string | null>(null);
+  // The control that opened the sheet (a row, a search field, a chip), for focus on Close details (#170).
+  const openerRef = useRef<HTMLElement | null>(null);
   // What the tour last selected: closing the tour on it keeps the shot instead of flying to it.
   const tourSelRef = useRef<string | null | undefined>(undefined);
   // Close details (#170): deselect without flying home, so the camera stays on what was shown.
@@ -481,6 +483,8 @@ function Viewer({ graph }: { graph: Graph }) {
   const pickHit = (key: string, row?: string) => {
     setFollowed(null);
     returnRowRef.current = row ?? null; // Close details puts focus back on this row (#170)
+    const el = document.activeElement;
+    openerRef.current = el instanceof HTMLElement && el !== document.body ? el : null;
     if (row) lightFor(row); // a clicked reader turns the globe orange, a clicked agent jade (#107)
     pairRef.current = row ?? null;
     // Another row with the same destination: selected stays put, so frame it here.
@@ -605,18 +609,30 @@ function Viewer({ graph }: { graph: Graph }) {
   const [cardIdx, setCardIdx] = useState(0);
   const refocusRef = useRef(false);
   const closeDetails = () => {
+    sceneRef.current?.holdCamera();
     keepShotRef.current = true;
     refocusRef.current = true;
     setSelected(null);
   };
-  // After Close details: focus the row that opened the sheet, else the card tab in view.
+  // Focus never falls to the page (#170). A sheet that opened while its opener unmounted (a phone
+  // row) takes focus on Close details. After closing: the row that opened it, else the opener if it
+  // is still there, else the card tab in view, the search field or the phone search button.
   useEffect(() => {
-    if (sheetOpen || !refocusRef.current) return;
+    if (sheetOpen) {
+      const el = document.activeElement;
+      // Not on load from a shared link (?select=), only after the reader opened something.
+      const opened = openerRef.current || returnRowRef.current;
+      if (opened && (!el || el === document.body || !el.isConnected)) document.querySelector<HTMLElement>('.sheet-close')?.focus();
+      return;
+    }
+    if (!refocusRef.current) return;
     refocusRef.current = false;
     const id = returnRowRef.current;
     const row = id ? document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"] button`) : null;
-    (row ?? document.querySelector<HTMLElement>('.card-dots button.on'))?.focus();
-  }, [sheetOpen]);
+    const opener = openerRef.current?.isConnected ? openerRef.current : null;
+    const fallback = ['.card-dots button.on', 'input.search', '.topbar button[aria-label="Search"]'].map((q) => document.querySelector<HTMLElement>(q)).find(Boolean);
+    (row ?? opener ?? fallback)?.focus();
+  }, [sheetOpen, selected]);
   useEffect(() => {
     const app = appRef.current;
     if (!app) return;

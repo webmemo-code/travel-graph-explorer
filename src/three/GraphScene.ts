@@ -1815,6 +1815,19 @@ export class GraphScene {
     this.agentShot = a && { ...a, seq: this.shotSeq, at: performance.now(), eye: this.camera.position.clone() };
   }
 
+  /**
+   * Close details (#170): the camera stays where it is. Ends the flight in progress at its
+   * current pose and invalidates the selection's pending work: a scheduled dive (shotSeq)
+   * and any HUD refit of its live shot (agentShot), so the sheet releasing its inset can't
+   * move the camera either.
+   */
+  holdCamera() {
+    this.shotSeq++;
+    this.cancelFlight();
+    this.drift = null;
+    this.agentShot = null;
+  }
+
   /** Follow switched off: end a follow flight and the drift where they are; other flights carry on. */
   stopFollow() {
     this.followStoppedAt = performance.now();

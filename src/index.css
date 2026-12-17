@@ -98,7 +98,7 @@ button, input { font: inherit; color: inherit; }
 
 /* Panels: readers, agents, served */
 .panel { padding: 14px 16px; }
-.ph { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.ph { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .panel > .ph { margin-bottom: 8px; }
 .ph .right { margin-left: auto; font-size: var(--fs-meta); letter-spacing: 0.04em; text-transform: none; color: var(--ink); }
 /* Panel titles are headings (#170): a short underline in the panel's colour, no dot, so they don't read as controls. */
@@ -130,8 +130,8 @@ button, input { font: inherit; color: inherit; }
 .rows li.following button { background: rgba(255, 255, 255, 0.07); box-shadow: inset 2px 0 0 var(--orange); }
 .agents .rows li.following button { box-shadow: inset 2px 0 0 var(--jade); }
 /* Follow as an on/off switch (#170): the track carries the state, the word stays the same. */
-.follow-toggle { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-family: var(--mono); font-size: var(--fs-label); padding: 2px 8px 2px 4px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--muted); cursor: pointer; }
-.follow-toggle .switch { position: relative; width: 20px; height: 11px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); transition: background 0.15s; }
+.follow-toggle { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 6px; font: inherit; font-family: var(--mono); font-size: var(--fs-label); padding: 2px 8px 2px 4px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--muted); cursor: pointer; }
+.follow-toggle .switch { flex: none; position: relative; width: 20px; height: 11px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); transition: background 0.15s; }
 .follow-toggle .switch::after { content: ''; position: absolute; top: 1.5px; left: 1.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); transition: transform 0.15s; }
 .follow-toggle.on { border-color: rgba(255, 144, 0, 0.4); color: var(--orange-ink); }
 .follow-toggle.on .switch { background: var(--orange); }
@@ -282,7 +282,8 @@ button.more:hover { color: var(--orange); }
   .hud-cards.multi > .hud { flex-basis: calc(100vw - 68px); scroll-snap-align: start; }
   .hud-cards.multi > .hud:last-child { scroll-snap-align: end; }
   /* Labelled panel tabs under the swipe row (#170): tap or keyboard as well as swipe. */
-  .card-dots { position: absolute; left: 12px; right: 12px; bottom: 6px; display: flex; justify-content: center; gap: 4px; }
+  /* Scrolls rather than spills when the labels don't fit (narrow landscape); a focused tab scrolls into view. */
+  .card-dots { position: absolute; left: 12px; right: 12px; bottom: 6px; display: flex; justify-content: safe center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .card-dots button {
     min-height: 28px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(16, 16, 16, 0.78);
     font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.04em; color: var(--text); cursor: pointer; white-space: nowrap;
@@ -307,7 +308,8 @@ button.more:hover { color: var(--orange); }
   .hud-cards > .hud { flex-basis: calc(50vw - 28px); max-height: 100%; }
   .hud-cards.multi { bottom: 38px; }
   .hud-cards.multi > .hud { flex-basis: calc(50vw - 56px); }
-  .card-dots { right: auto; width: calc(50% - 16px); bottom: 6px; }
+  .card-dots { right: auto; width: calc(50% - 16px); bottom: 4px; gap: 3px; }
+  .card-dots button { padding: 2px 7px; min-height: 26px; letter-spacing: 0; }
   .details { top: calc(var(--strip-bottom, 100px) + 8px); bottom: 8px; left: 8px; right: auto; width: calc(50% - 12px); height: auto; }
   /* The tour caption joins the other panels in the left half: the scene is framed in the right (#106). */
   .tour { top: calc(var(--strip-bottom, 100px) + 8px); bottom: 8px; left: 8px; transform: none; width: calc(50% - 12px); overflow-y: auto; }
