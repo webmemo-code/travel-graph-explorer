@@ -131,7 +131,7 @@ export function shareLine(system?: { as_of?: string; window_days?: number; retri
   const days = system?.window_days ? `${system.window_days} days` : '';
   const end = asOfDay(system?.as_of);
   const window = [days, end && `through ${end}`].filter(Boolean).join(' ');
-  return ['AI crawlers', 'both blogs', window, 'images excluded'].filter(Boolean).join(' · ') + `: ${parts.join(' · ')}`;
+  return ['AI crawler breakdown', 'both blogs', window, 'images excluded'].filter(Boolean).join(' · ') + `: ${parts.join(' · ')}`;
 }
 
 /** "Dec 3" from system.json's "2026-12-03"; empty when absent or not a date. */
@@ -219,10 +219,10 @@ export function readingNote(rows: number, pageViews: number): string | null {
   return null;
 }
 
-/** "3 articles · 21 other pages" under the counter (#119). */
+/** "3 article views · 21 other page views" under the counter (#119): one article read in three places is three views (#170). */
 export function breakdownLine(articles: number, other: number): string {
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-  return `${n(articles, 'article', 'articles')} · ${n(other, 'other page', 'other pages')}`;
+  return `${n(articles, 'article view', 'article views')} · ${n(other, 'other page view', 'other page views')}`;
 }
 
 export function sampleOf(data: LiveBySite): Sample {

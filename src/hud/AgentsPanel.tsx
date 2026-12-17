@@ -6,11 +6,11 @@ import { AGENT_ROWS, botIcon } from '../data/live';
 export function AgentsPanel({ rows, count, onPick, active }: { rows: ReadingRow[]; count: number; onPick: (key: string, row?: string) => void; active?: string | null }) {
   return (
     <section className="hud panel agents" aria-label="AI agents">
-      <PanelHead dot="jade" label="AI agents" right={<span key={count} className="flick">{count} {count === 1 ? 'fetch' : 'fetches'}</span>} />
+      <PanelHead tone="jade" label="AI agents" right={<span key={count} className="flick">{count} {count === 1 ? 'fetch' : 'fetches'}</span>} />
       {/* A sample, not coverage (#122): article pages come from the page cache and never reach the live feed. */}
       <p
         className="note sample"
-        title="Agents reading an HTML article page get a cached copy, which never reaches the live feed, so those requests are not listed. When available, the line under Served gives the 30-day split, cached pages included."
+        title="Agents reading an HTML article page get a cached copy, which never reaches the live feed, so those requests are not listed. When available, the AI crawler breakdown under Served gives the 30-day split, cached pages included."
       >
         Live sample · entity pages and OKF articles
       </p>

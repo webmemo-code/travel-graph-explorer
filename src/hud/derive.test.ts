@@ -77,8 +77,8 @@ describe('page view breakdown (#119)', () => {
   });
 
   it('writes the breakdown line in words', () => {
-    expect(breakdownLine(3, 21)).toBe('3 articles · 21 other pages');
-    expect(breakdownLine(1, 1)).toBe('1 article · 1 other page');
+    expect(breakdownLine(3, 21)).toBe('3 article views · 21 other page views');
+    expect(breakdownLine(1, 1)).toBe('1 article view · 1 other page view');
   });
 });
 
@@ -107,7 +107,7 @@ describe('30-day share line (#122)', () => {
   const share = { pages: 64, ontology: 29, okf: 6, llms: 0.5, entitymap: 0.5 };
   it('names the buckets in order, labels the window, its end, both blogs and the image exclusion', () => {
     expect(shareLine({ as_of: '2026-12-03', window_days: 30, retrieval_share: share })).toBe(
-      `AI crawlers · both blogs · 30 days through Dec 3 · images excluded: Pages${NBSP}64% · Ontology${NBSP}pages${NBSP}29% · OKF${NBSP}6% · llms.txt${NBSP}<1% · EntityMap${NBSP}<1%`,
+      `AI crawler breakdown · both blogs · 30 days through Dec 3 · images excluded: Pages${NBSP}64% · Ontology${NBSP}pages${NBSP}29% · OKF${NBSP}6% · llms.txt${NBSP}<1% · EntityMap${NBSP}<1%`,
     );
   });
   it('tells identical splits of different dates apart (Codex on #123)', () => {
@@ -116,7 +116,7 @@ describe('30-day share line (#122)', () => {
     expect(oct).not.toBe(shareLine({ as_of: '2026-12-03', window_days: 30, retrieval_share: share }));
   });
   it('drops a missing or malformed date, not the line', () => {
-    expect(shareLine({ as_of: 'soon', window_days: 30, retrieval_share: { pages: 100 } })).toBe(`AI crawlers · both blogs · 30 days · images excluded: Pages${NBSP}100%`);
+    expect(shareLine({ as_of: 'soon', window_days: 30, retrieval_share: { pages: 100 } })).toBe(`AI crawler breakdown · both blogs · 30 days · images excluded: Pages${NBSP}100%`);
   });
   it('writes a measured zero as 0%, not <1%', () => {
     expect(shareLine({ window_days: 7, retrieval_share: { ...share, entitymap: 0 } })).toContain('· 7 days ·');
@@ -129,7 +129,7 @@ describe('30-day share line (#122)', () => {
     expect(shareLine({ window_days: 30, retrieval_share: {} })).toBeNull();
   });
   it('skips a bucket the file lacks', () => {
-    expect(shareLine({ window_days: 30, retrieval_share: { pages: 100 } })).toBe(`AI crawlers · both blogs · 30 days · images excluded: Pages${NBSP}100%`);
+    expect(shareLine({ window_days: 30, retrieval_share: { pages: 100 } })).toBe(`AI crawler breakdown · both blogs · 30 days · images excluded: Pages${NBSP}100%`);
   });
 });
 

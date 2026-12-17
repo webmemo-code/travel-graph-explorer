@@ -101,8 +101,10 @@ button, input { font: inherit; color: inherit; }
 .ph { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .panel > .ph { margin-bottom: 8px; }
 .ph .right { margin-left: auto; font-size: var(--fs-meta); letter-spacing: 0.04em; text-transform: none; color: var(--ink); }
-.pdot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--orange); box-shadow: 0 0 8px var(--orange); }
-.pdot.jade { background: var(--jade); box-shadow: 0 0 8px var(--jade); }
+/* Panel titles are headings (#170): a short underline in the panel's colour, no dot, so they don't read as controls. */
+.ph-title { margin: 0; padding-bottom: 4px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--text); white-space: nowrap; background: linear-gradient(var(--orange), var(--orange)) left bottom / 18px 2px no-repeat; }
+.ph-title.jade { background-image: linear-gradient(var(--jade), var(--jade)); }
+.sample-tag { font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--muted); border: 1px dashed rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 0 5px; cursor: help; }
 .big-row { display: flex; align-items: baseline; gap: 10px; }
 .big { font-family: var(--mono); font-size: var(--fs-big); font-weight: 800; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .big-row > span { color: var(--muted); font-size: var(--fs-meta); line-height: 1.3; }
@@ -127,8 +129,14 @@ button, input { font: inherit; color: inherit; }
 /* The row live follow is showing: a bar in the panel's colour, not a selection. */
 .rows li.following button { background: rgba(255, 255, 255, 0.07); box-shadow: inset 2px 0 0 var(--orange); }
 .agents .rows li.following button { box-shadow: inset 2px 0 0 var(--jade); }
-.follow-toggle { font: inherit; font-family: var(--mono); font-size: var(--fs-label); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--ink); cursor: pointer; }
-.follow-toggle.on { background: rgba(255, 144, 0, 0.12); border-color: rgba(255, 144, 0, 0.28); color: var(--orange-ink); }
+/* Follow as an on/off switch (#170): the track carries the state, the word stays the same. */
+.follow-toggle { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-family: var(--mono); font-size: var(--fs-label); padding: 2px 8px 2px 4px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--muted); cursor: pointer; }
+.follow-toggle .switch { position: relative; width: 20px; height: 11px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); transition: background 0.15s; }
+.follow-toggle .switch::after { content: ''; position: absolute; top: 1.5px; left: 1.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); transition: transform 0.15s; }
+.follow-toggle.on { border-color: rgba(255, 144, 0, 0.4); color: var(--orange-ink); }
+.follow-toggle.on .switch { background: var(--orange); }
+.follow-toggle.on .switch::after { transform: translateX(9px); background: #161616; }
+@media (prefers-reduced-motion: reduce) { .follow-toggle .switch, .follow-toggle .switch::after { transition: none; } }
 .rows .who, .rows .what { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows .who { font-weight: 700; color: var(--ink); }
 .rows .what { color: var(--muted); }
@@ -151,7 +159,10 @@ button, input { font: inherit; color: inherit; }
 .has-served .right-col { bottom: calc(16px + var(--served-h, 40px) + 12px); }
 .pair { color: var(--muted); white-space: nowrap; }
 .pair b { margin-left: 6px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-.served .share { flex-basis: 100%; margin: 0; text-align: left; }
+/* The 30-day breakdown is a different measure: its own line under a divider (#170). */
+.served .share { flex-basis: 100%; margin: 0; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); text-align: left; }
+.served-list .share { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.served > .ph { flex: none; }
 .agents .note.sample { margin: -2px 0 6px; }
 .served-pairs { display: grid; gap: 4px; font-family: var(--mono); font-size: var(--fs-meta); }
 .served-pairs .pair { display: flex; justify-content: space-between; }
@@ -335,10 +346,10 @@ a.ext:hover { text-decoration: underline; }
 .swiss-btn.on { background: rgba(255, 144, 0, 0.2); border-color: rgba(255, 144, 0, 0.55); }
 .swiss-cross rect { fill: #d52b1e; }
 .swiss-cross path { fill: #fff; }
-/* Guided tour and Reset view: plain text buttons in the same weight and colour; only the play glyph is orange. */
-.topbar .row button.ghost { background: none; border-color: transparent; }
-.topbar .row button.ghost:hover { color: var(--ink); }
-.tour-btn { display: inline-flex; align-items: center; gap: 7px; }
+/* Guided tour and Reset view: the same visible button, each with its glyph (#170); only the play glyph is orange. */
+.topbar .row button:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.28); }
+.tour-btn, .reset-btn { display: inline-flex; align-items: center; gap: 7px; }
+.reset-btn .glyph-reset { color: var(--muted); }
 .tour-btn .glyph { fill: var(--orange); }
 .legend .live-legend { display: block; margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .legend .live-legend > div { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; }
