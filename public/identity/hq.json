@@ -1,71 +1,85 @@
 {
  "organizations/25hours": {
   "city": "Hamburg",
+  "country": "Q183",
   "lat": 53.55,
   "lon": 10
  },
  "organizations/aman": {
   "city": "Baar",
+  "country": "Q39",
   "lat": 47.196,
   "lon": 8.526
  },
  "organizations/belmond": {
   "city": "London",
+  "country": "Q145",
   "lat": 51.507,
   "lon": -0.128
  },
  "organizations/booking-com": {
   "city": "Amsterdam",
+  "country": "Q55",
   "lat": 52.366,
   "lon": 4.898
  },
  "organizations/edelweiss-air": {
   "city": "Kloten",
+  "country": "Q39",
   "lat": 47.448,
   "lon": 8.583
  },
  "organizations/getyourguide": {
   "city": "Berlin",
+  "country": "Q183",
   "lat": 52.517,
   "lon": 13.383
  },
  "organizations/leading-hotels-of-the-world": {
   "city": "New York City",
+  "country": "Q30",
   "lat": 40.713,
   "lon": -74.006
  },
  "organizations/mgb": {
   "city": "Brig-Glis",
+  "country": "Q39",
   "lat": 46.316,
   "lon": 7.988
  },
  "organizations/movenpick": {
   "city": "Zurich",
+  "country": "Q39",
   "lat": 47.188,
   "lon": 8.515
  },
  "organizations/relais-chateaux": {
   "city": "Paris",
+  "country": "Q142",
   "lat": 48.857,
   "lon": 2.352
  },
  "organizations/rhb": {
   "city": "Chur",
+  "country": "Q39",
   "lat": 46.852,
   "lon": 9.533
  },
  "organizations/swiss-international-air-lines": {
   "city": "Kloten",
+  "country": "Q39",
   "lat": 47.452,
   "lon": 8.577
  },
  "organizations/viator": {
   "city": "Needham",
+  "country": "Q30",
   "lat": 42.283,
   "lon": -71.233
  },
  "organizations/wilderness-safaris": {
   "city": "Gaborone",
+  "country": "Q963",
   "lat": -24.657,
   "lon": 25.909
  }
