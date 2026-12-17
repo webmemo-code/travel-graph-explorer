@@ -161,15 +161,15 @@ describe('every new row gets its turn (#138)', () => {
 
 describe('followSwitch (#169)', () => {
   it('is checked and Following while the camera follows', () => {
-    expect(followSwitch(true, null)).toMatchObject({ checked: true, status: 'Following' });
+    expect(followSwitch(true, null)).toMatchObject({ checked: true, status: 'Following', shown: null }); // the switch says it
   });
   it('stays checked but reads Held while open details or the tour hold the camera', () => {
-    expect(followSwitch(true, 'details')).toMatchObject({ checked: true, status: 'Held' });
+    expect(followSwitch(true, 'details')).toMatchObject({ checked: true, status: 'Held', shown: 'Held' });
     expect(followSwitch(true, 'details').note).toContain('close the details');
     expect(followSwitch(true, 'tour').note).toContain('end the tour');
   });
   it('is unchecked and Off when switched off, held or not', () => {
-    expect(followSwitch(false, null)).toMatchObject({ checked: false, status: 'Off' });
+    expect(followSwitch(false, null)).toMatchObject({ checked: false, status: 'Off', shown: 'Off' });
     expect(followSwitch(false, 'details')).toMatchObject({ checked: false, status: 'Off' });
   });
 });

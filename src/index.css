@@ -141,7 +141,6 @@ button, input { font: inherit; color: inherit; }
 .follow.following .switch::after, .follow.held .switch::after { transform: translateX(9px); }
 .follow.following .switch::after { background: #161616; }
 .follow-status { font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.04em; text-transform: none; color: var(--muted); }
-.follow.following .follow-status { color: var(--orange-ink); }
 .sheet-close .resume { color: var(--muted); }
 .tour .tour-follow { margin: 8px 0 0; font-size: var(--fs-meta); color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .follow-toggle .switch, .follow-toggle .switch::after { transition: none; } }
