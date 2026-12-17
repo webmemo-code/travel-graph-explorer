@@ -182,19 +182,26 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
           </g>
         ))}
       </svg>
-      <div className="swiss-foot">
-        <span>
-          Origin city unavailable · <b>{lens.unknownOrigin}</b>
-        </span>
-        <span>
-          No mapped article destination · <b>{lens.unmapped}</b>
-        </span>
-        {layout.more > 0 && (
-          <span>
-            + <b>{layout.more}</b> more {layout.more === 1 ? 'country' : 'countries'} abroad
-          </span>
-        )}
-      </div>
+      {/* Only what went missing: a count of 0 read like a failure next to a fully mapped map. */}
+      {(lens.unknownOrigin > 0 || lens.unmapped > 0 || layout.more > 0) && (
+        <div className="swiss-foot">
+          {lens.unknownOrigin > 0 && (
+            <span>
+              Origin city unavailable · <b>{lens.unknownOrigin}</b>
+            </span>
+          )}
+          {lens.unmapped > 0 && (
+            <span>
+              No mapped article destination · <b>{lens.unmapped}</b>
+            </span>
+          )}
+          {layout.more > 0 && (
+            <span>
+              + <b>{layout.more}</b> more {layout.more === 1 ? 'country' : 'countries'} abroad
+            </span>
+          )}
+        </div>
+      )}
     </aside>
   );
 }
