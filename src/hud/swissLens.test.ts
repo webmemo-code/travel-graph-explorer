@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SWISS_LEAVING, SWISS_NODE, swissEligible, swissLens, swissStatus, type Destination, type ResolveDestination } from './swissLens';
+import { SWISS_LEAVING, SWISS_NODE, destinationPlace, swissEligible, swissLens, swissStatus, type Destination, type ResolveDestination } from './swissLens';
 import type { LiveBySite, LiveReader, LiveSnapshot } from '../data/live';
 
 const snap = (readers: LiveReader[], readers_status: LiveSnapshot['readers_status'] = 'ok'): LiveSnapshot => ({
@@ -128,5 +128,40 @@ describe('swissLens (#130)', () => {
     const lens = swissLens(data, 'reisememo', resolve, cityAt);
     expect(lens.local).toEqual([]);
     expect(lens.abroad.map((g) => g.country)).toEqual(['places/japan']);
+  });
+});
+
+describe('destinationPlace (#186)', () => {
+  const node = (key: string, type: string, depth: number, en: string, de: string, geo?: { lat: number; lon: number }) =>
+    ({ key, id: key, class: 'places', type, label: { en, de }, depth, geo, sites: {} }) as unknown as import('../data/types').GraphNode;
+  const nodes = new Map(
+    [
+      node('places/switzerland', 'Country', 1, 'Switzerland', 'Schweiz'),
+      node('places/alps', 'TouristDestination', 1, 'Alps', 'Alpen'),
+      node('places/wallis', 'AdministrativeArea', 2, 'Valais', 'Wallis'),
+      node('places/zermatt', 'TouristDestination', 3, 'Zermatt', 'Zermatt', { lat: 46.02, lon: 7.75 }),
+      node('places/matterhorn', 'Mountain', 3, 'Matterhorn', 'Matterhorn', { lat: 45.98, lon: 7.66 }),
+      node('places/norway', 'Country', 1, 'Norway', 'Norwegen'),
+    ].map((n) => [n.key, n]),
+  );
+  const tree = {
+    parent: new Map([
+      ['places/wallis', 'places/switzerland'],
+      ['places/zermatt', 'places/wallis'],
+      ['places/matterhorn', 'places/wallis'],
+    ]),
+  } as unknown as import('../data/model').PlaceTree;
+  const post = (site: 'travelmemo' | 'reisememo', entities: string[]) => ({ site, id: 1, url: '', entities, cluster: '', perf: 'none' }) as unknown as import('../data/types').GraphPost;
+
+  it('takes the deepest place, the nearest one on a tie (Fluhalp: Zermatt, not the Matterhorn)', () => {
+    const p = post('reisememo', ['places/alps', 'places/matterhorn', 'places/switzerland', 'places/wallis', 'places/zermatt']);
+    expect(destinationPlace(p, nodes, tree, 'places/switzerland', [46.01, 7.81])?.name).toBe('Zermatt');
+  });
+  it('speaks the article’s language', () => {
+    expect(destinationPlace(post('reisememo', ['places/wallis']), nodes, tree, 'places/switzerland', [46, 7.5])).toEqual({ key: 'places/wallis', name: 'Wallis' });
+    expect(destinationPlace(post('travelmemo', ['places/wallis']), nodes, tree, 'places/switzerland', [46, 7.5])?.name).toBe('Valais');
+  });
+  it('is null when nothing finer than the country lies inside it', () => {
+    expect(destinationPlace(post('travelmemo', ['places/alps', 'places/switzerland', 'places/norway']), nodes, tree, 'places/switzerland', [46, 8])).toBeNull();
   });
 });

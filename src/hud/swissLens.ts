@@ -5,7 +5,7 @@
 import { cityCentre, foldCity, type LiveBySite, type LiveSnapshot } from '../data/live';
 import { articleSpot, type Atlas } from '../data/atlas';
 import { articleCountry } from '../data/globe';
-import type { PlaceTree } from '../data/model';
+import { ancestorOfType, labelFor, type PlaceTree } from '../data/model';
 import type { GraphNode, GraphPost, SiteKey, SiteMode } from '../data/types';
 
 export const SWISS_NODE = 'places/switzerland';
@@ -15,6 +15,8 @@ export interface Destination {
   lat: number;
   lon: number;
   country: string;
+  /** The place the ring is named after on the lens (#186): its node key and name; null when the article names only its country. */
+  place?: { key: string; name: string } | null;
 }
 export type ResolveDestination = (site: SiteKey, post: number) => Destination | null;
 
@@ -51,6 +53,23 @@ export interface SwissLens {
 }
 
 /**
+ * The place a destination ring is named after (#186): the article's most specific place inside
+ * its country (deepest in the place tree; a tie goes to the one nearest the article's spot), in
+ * the article's own language. Null when the article names nothing finer than its country.
+ * Places across borders (the Alps) and those of another country never qualify.
+ */
+export function destinationPlace(post: GraphPost, nodes: Map<string, GraphNode>, tree: PlaceTree, country: string, spot: [number, number]): { key: string; name: string } | null {
+  let best: { node: GraphNode; d: number } | null = null;
+  for (const key of post.entities) {
+    const node = nodes.get(key);
+    if (!node || node.class !== 'places' || key === country || ancestorOfType(tree, nodes, key, 'Country') !== country) continue;
+    const d = node.geo ? Math.hypot(node.geo.lat - spot[0], node.geo.lon - spot[1]) : Infinity;
+    if (!best || node.depth > best.node.depth || (node.depth === best.node.depth && d < best.d)) best = { node, d };
+  }
+  return best ? { key: best.node.key, name: labelFor(best.node, post.site) } : null;
+}
+
+/**
  * The globe's destination rule as [lat, lon] and country (articleSpot): an
  * article's photo point inside its country, else the country's centroid; null
  * for an unknown post or one without a country the atlas knows.
@@ -62,7 +81,7 @@ export function destinationResolver(posts: Map<string, GraphPost>, nodes: Map<st
     const feat = country ? atlas.byNode.get(country) : undefined;
     if (!p || !country || !feat) return null;
     const [lat, lon] = articleSpot(feat, p.geo);
-    return { lat, lon, country };
+    return { lat, lon, country, place: destinationPlace(p, nodes, tree, country, [lat, lon]) };
   };
 }
 
