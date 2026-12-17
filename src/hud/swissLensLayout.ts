@@ -2,19 +2,47 @@
 // abroad marks go in a fixed viewBox. Switzerland sits in the middle; countries
 // abroad sit on a ring around it, each in its direction on a flat world map.
 // Pure and projection-agnostic (the panel passes a d3-geo projection fitted to
-// MAP_BOX), so it is testable.
+// the frame's map box), so it is testable.
 import type { SiteKey } from '../data/types';
 import type { SwissLens } from './swissLens';
 
 export const LENS_W = 640;
 export const LENS_H = 300;
-/** Where the map of Switzerland is fitted: [[left, top], [right, bottom]]. */
-export const MAP_BOX: [XY, XY] = [
-  [195, 72],
-  [445, 228],
-];
-/** Centre and radii of the ring the abroad marks sit on; labels sit LABEL_GAP further out. */
-export const RIM = { cx: 320, cy: 150, rx: 175, ry: 105 };
+export interface Rim {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+}
+/**
+ * Where the map of Switzerland is fitted ([[left, top], [right, bottom]]) and the ring
+ * the abroad marks sit on (centre and radii; labels sit LABEL_GAP further out).
+ */
+export interface LensFrame {
+  map: [XY, XY];
+  rim: Rim;
+}
+/**
+ * With countries abroad: the map inside the ring. The ring is as wide as its labels allow:
+ * an east label as long as "United Arab Emirates" (about 125 units) still ends inside.
+ */
+export const RING_FRAME: LensFrame = {
+  map: [
+    [195, 72],
+    [445, 228],
+  ],
+  rim: { cx: 320, cy: 150, rx: 175, ry: 105 },
+};
+/** Only Swiss reads: no ring, so the map fills the inset (#167). */
+export const CLOSE_FRAME: LensFrame = {
+  map: [
+    [24, 14],
+    [616, 286],
+  ],
+  rim: RING_FRAME.rim,
+};
+/** The frame for a lens: the ring only when there are countries abroad to put on it. */
+export const lensFrame = (lens: Pick<SwissLens, 'abroad'>): LensFrame => (lens.abroad.length > 0 ? RING_FRAME : CLOSE_FRAME);
 export const LABEL_GAP = 10;
 /** Countries abroad shown at most; the rest are counted in the footer. */
 export const MAX_ABROAD = 8;
@@ -141,9 +169,9 @@ export function spreadAngles(angles: number[], gap = MIN_GAP_DEG): number[] {
 }
 
 /** A point on the ring (grown by `out` px) at a compass angle. */
-const onRim = (deg: number, out = 0): XY => [RIM.cx + (RIM.rx + out) * Math.sin(deg * RAD), RIM.cy - (RIM.ry + out) * Math.cos(deg * RAD)];
+const onRim = (rim: Rim, deg: number, out = 0): XY => [rim.cx + (rim.rx + out) * Math.sin(deg * RAD), rim.cy - (rim.ry + out) * Math.cos(deg * RAD)];
 
-export function layoutLens(lens: SwissLens, project: Project): LensLayout {
+export function layoutLens(lens: SwissLens, project: Project, rim: Rim = lensFrame(lens).rim): LensLayout {
   const at = new Map<string, XY>();
   const origins: OriginMark[] = [];
   const busiest = new Set(
@@ -189,8 +217,8 @@ export function layoutLens(lens: SwissLens, project: Project): LensLayout {
   const angles = spreadAngles(wanted);
   const abroad: AbroadMark[] = shown.map((g, i) => {
     const deg = angles[i];
-    const [x, y] = onRim(deg);
-    const [lx, ly] = onRim(deg, LABEL_GAP + 4);
+    const [x, y] = onRim(rim, deg);
+    const [lx, ly] = onRim(rim, deg, LABEL_GAP + 4);
     const s = Math.sin(deg * RAD);
     const anchor = s > 0.35 ? 'start' : s < -0.35 ? 'end' : 'middle';
     for (const r of g.reads) {
