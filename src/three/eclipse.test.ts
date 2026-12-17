@@ -1,24 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { eclipsing } from './eclipse';
+import { ECLIPSE_BUFFER, eclipsing } from './eclipse';
 
-const at = (x: number, y = 0, z = 44) => ({ x, y, z });
+const disc = (key: string, x: number, r = 40, y = 0) => ({ key, x, y, r });
 
 describe('eclipsing marks (#161)', () => {
   it('hides a logo drawn almost on top of the selected one', () => {
-    // 25hours Hotels and GetYourGuide ended up 0.12 units apart.
-    const hidden = eclipsing({ key: '25h', at: at(0), r: 1.1 }, [{ key: 'gyg', at: at(0.12), r: 1.1 }]);
-    expect([...hidden]).toEqual(['gyg']);
+    // 25hours Hotels and GetYourGuide were about 5 px apart.
+    expect([...eclipsing(disc('25h', 800), [disc('gyg', 805)])]).toEqual(['gyg']);
   });
 
-  it('keeps marks that only sit nearby, and never the selection itself', () => {
-    const sel = { key: 'aman', at: at(0), r: 1.1 };
-    const hidden = eclipsing(sel, [sel, { key: 'far', at: at(4), r: 1.1 }, { key: 'small', at: at(1.8), r: 0.3 }]);
-    expect(hidden.size).toBe(0);
+  it('judges what the camera shows: a nearer, bigger mark covers even when its anchor is far away', () => {
+    // Aman and Mövenpick on a phone: 56 px apart, 89 px of radii (Codex on #179).
+    expect(eclipsing(disc('aman', 200, 45), [disc('movenpick', 256, 44)]).has('movenpick')).toBe(true);
   });
 
-  it('counts the size of both marks', () => {
-    const sel = { key: 'a', at: at(0), r: 1.1 };
-    expect(eclipsing(sel, [{ key: 'big', at: at(2.5), r: 1.4 }]).has('big')).toBe(true);
-    expect(eclipsing(sel, [{ key: 'dot', at: at(2.5), r: 0.25 }]).has('dot')).toBe(false);
+  it('keeps marks with room around them, and never the selection itself', () => {
+    const sel = disc('aman', 0);
+    expect(eclipsing(sel, [sel, disc('far', 200), disc('small', 40 + 8 + ECLIPSE_BUFFER + 1, 8)]).size).toBe(0);
+  });
+
+  it('brings a hidden mark back only once it is clearly clear, so it does not blink at the edge', () => {
+    const sel = disc('a', 0);
+    const edge = disc('b', 80 + ECLIPSE_BUFFER + 3);
+    expect(eclipsing(sel, [edge]).has('b')).toBe(false);
+    expect(eclipsing(sel, [edge], new Set(['b'])).has('b')).toBe(true);
+    expect(eclipsing(sel, [disc('b', 80 + 2 * ECLIPSE_BUFFER + 1)], new Set(['b'])).has('b')).toBe(false);
   });
 });

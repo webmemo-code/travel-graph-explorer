@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { kf, pathAt, pathPolicy } from './camera';
-import { headsFor, mayRefitLanded, rebaseFlight, samePose, syncShot, type HeldShot } from './refit';
+import { headsFor, mayRefitLanded, rebaseFlight, samePose, selectionRefit, syncShot, type HeldShot } from './refit';
 
 describe('refitting a live agent shot (#158, case 2)', () => {
   const start = kf([40, 10, 0], [0, 0, 0]);
@@ -51,5 +51,29 @@ describe('refitting a live agent shot (#158, case 2)', () => {
     const shot: HeldShot = { key: old, owner: 'follow', seq: 7, at: 100 };
     expect(mayRefitLanded(shot, { seq: 7, touchedAt: 0, following: true })).toBe(true);
     expect(mayRefitLanded(shot, { seq: 7, touchedAt: 0, following: false })).toBe(false);
+  });
+});
+
+describe('selection refit after a late anchor move (#161)', () => {
+  const key = kf([0, 0, 40], [0, 0, 44]);
+  const shot = { entity: 'organizations/25hours', key, owner: 'select' as const, seq: 7, at: 100 };
+  const now = { selected: 'organizations/25hours', moved: true, touring: false, flightTo: null, seq: 7, touchedAt: 50 };
+
+  it('moves a landed shot that still owns the camera, and turns a flight still heading there', () => {
+    expect(selectionRefit(shot, now)).toBe('fly');
+    expect(selectionRefit(shot, { ...now, flightTo: key })).toBe('retarget');
+  });
+
+  it('leaves the camera alone once the viewer or another shot has it', () => {
+    expect(selectionRefit(shot, { ...now, touchedAt: 150 })).toBeNull(); // dragged since
+    expect(selectionRefit(shot, { ...now, seq: 8 })).toBeNull(); // another flight landed since, e.g. a live row
+    expect(selectionRefit(shot, { ...now, flightTo: kf([1, 1, 1], [0, 0, 0]) })).toBeNull(); // another flight under way
+    expect(selectionRefit(shot, { ...now, touring: true })).toBeNull();
+  });
+
+  it('does nothing when the anchor did not move or the selection changed', () => {
+    expect(selectionRefit(shot, { ...now, moved: false })).toBeNull();
+    expect(selectionRefit(shot, { ...now, selected: 'organizations/aman' })).toBeNull();
+    expect(selectionRefit(null, now)).toBeNull();
   });
 });

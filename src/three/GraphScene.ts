@@ -13,7 +13,7 @@ import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
 import { Labels, screenRect, type Rect } from './label';
 import { LiveLayer, SAT_HOVER, SAT_RADIUS, TIER_COLORS, TOUCH_COLOR, captionAnchor, hash } from './live';
 import { VisitorLight, type Visitor } from './visitorLight';
-import { headsFor, mayRefitLanded, rebaseFlight, samePose, syncShot } from './refit';
+import { headsFor, mayRefitLanded, rebaseFlight, samePose, syncShot, selectionRefit, type SelectionShot } from './refit';
 import { BORDER_TINT_FLOOR, FlashQueue, borderEnvelope, envelope, flashOnArrival, sectorTouchAt, touchAt, touchTint, type FlashKind, type FlashRow } from './agentFlash';
 import { DIVE_MS, DIVE_PAUSE_MS, beamToSkin, frameAgent, frameAgentInterior, placePlan, frameInward, framePair, framePlace, framePost, frameInterior, frameTopic, kf, outranks, pathAt, pathPolicy, proxyAnchor, type CameraKeyframe, type CameraOwner, type FrameOpts, type FlightResult, type PairFrame, type PathPolicy } from './camera';
 import { agentTargets, brandColor, fetchResolver, listedFetches, tierOf, type LiveBySite } from '../data/live';
@@ -25,7 +25,7 @@ import { DOME_R, clearWheel, domeDirection, domeLayout, orgsOverHeadquarters, po
 import { FAMILY_PX, WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyPx, familyStats, onWheel, topicWheelLayout, wheelFar, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { buildHub } from './hub';
-import { eclipsing } from './eclipse';
+import { eclipsing, type Disc } from './eclipse';
 import { buildSkyFog } from './skyFog';
 import { COUPLING_RADIUS, buildCouplingRing, couplingKind, couplingPoint, type CouplingKind } from './couplingRing';
 import { SERVED_KEYS, type Served } from '../hud/derive';
@@ -989,10 +989,10 @@ export class GraphScene {
   private async loadHeadquarters() {
     try {
       const hq: Record<string, Headquarters> = await fetch('identity/hq.json').then((r) => r.json());
+      const before = this.layouts.graph;
       this.layouts.graph = orgsOverHeadquarters(this.graph, this.layouts.graph, hq);
       if (this.view !== 'graph') return;
-      // A company selected before the file arrived (a ?select= link) was framed at its old spot: frame it again (#161).
-      if (this.soloOrg() && !this.touring) this.select(this.selected);
+      this.refitSelection(before);
       if (this.morph) return;
       const from = new Map([...this.views.values()].map((v) => [v.key, { ...v.base }]));
       this.morph = { from, t0: performance.now(), ms: 1200 };
@@ -1116,6 +1116,30 @@ export class GraphScene {
     return this.footprintsFor(this.mode).get(n.key) ?? null;
   }
 
+  /**
+   * A company selected before hq.json arrived (a ?select= link) was framed at its old spot:
+   * move that shot to the new one, but only while it still owns the camera (Codex on #179).
+   */
+  private refitSelection(before: Map<string, Vec3>) {
+    const s = this.selectShot;
+    const a = s && before.get(s.entity);
+    const b = s && this.layouts.graph.get(s.entity);
+    const moved = !!a && !!b && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1e-3;
+    const now = { selected: this.selected, moved, touring: this.touring, flightTo: this.flight?.to ?? null, seq: this.shotSeq, touchedAt: this.touchedAt };
+    const how = selectionRefit(s, now);
+    const next = how && this.shotFor(s!.entity);
+    if (!next) return;
+    if (how === 'retarget') {
+      const f = this.flight!;
+      Object.assign(f, rebaseFlight(f, kf(this.camera.position.toArray(), this.controls.target.toArray()), next, performance.now(), true));
+    } else {
+      void this.flyTo(next, this.reduced.matches ? 1 : 1200, s!.owner);
+      s!.seq = this.shotSeq;
+    }
+    s!.key = next;
+  }
+  private selectShot: SelectionShot | null = null;
+
   /** The selected company in the globe view, or null (#161). Articles, places and topics keep their own contextual look. */
   private soloOrg(): string | null {
     const n = this.selected ? this.nodes.get(this.selected) : undefined;
@@ -1127,12 +1151,15 @@ export class GraphScene {
     return this.view === 'graph' && !v.quiet ? this.liveEntities.get(v.key) : undefined;
   }
 
-  /** Hide what is drawn on top of the selected company, so its logo neither shines through nor takes the click (#161). */
+  /**
+   * Hide what covers the selected company on screen, so its logo neither shines through nor
+   * takes the click (#161). Judged from where the camera is heading while it flies, so marks do
+   * not pop in and out on the way, and from the camera itself once it is there or moved by hand.
+   */
   private eclipse(solo: string | null) {
     const sel = solo ? this.views.get(solo) : undefined;
-    // Where each mark settles, not where a morph has it now: the headquarters move may still be under way.
-    const mark = (v: NodeView) => ({ key: v.key, at: this.layouts.graph.get(v.key) ?? v.mesh.position, r: v.face ? Math.max(v.face.scale.x, v.face.scale.y) / 2 : v.size / 2 });
-    const hidden = sel ? eclipsing(mark(sel), [...this.views.values()].map(mark)) : new Set<string>();
+    const hidden = sel ? this.eclipsingNow(sel) : new Set<string>();
+    this.eclipsed = hidden;
     for (const v of this.views.values()) {
       v.eclipsed = hidden.has(v.key);
       if (!v.eclipsed) continue;
@@ -1142,6 +1169,44 @@ export class GraphScene {
       v.labelled = false;
       this.labels.set(v.key, null, this.anchor(v), v.labelPriority, {});
     }
+  }
+  private eclipsed = new Set<string>();
+  private probe = new THREE.PerspectiveCamera();
+
+  private eclipsingNow(sel: NodeView): Set<string> {
+    const f = this.flight;
+    const cam = f ? this.probe.copy(this.camera) : this.camera;
+    if (f) {
+      cam.position.set(f.to.position.x, f.to.position.y, f.to.position.z);
+      cam.lookAt(f.to.target.x, f.to.target.y, f.to.target.z);
+      cam.updateMatrixWorld();
+    }
+    const { clientWidth: w, clientHeight: h } = this.container;
+    const right = this.tmpUp.setFromMatrixColumn(cam.matrixWorld, 0).normalize();
+    const disc = (v: NodeView): Disc | null => {
+      const at = v.face?.position ?? v.mesh.position;
+      const c = this.tmpC.copy(at).project(cam);
+      if (c.z > 1) return null; // behind the eye
+      const r = v.face ? Math.max(v.face.scale.x, v.face.scale.y) / 2 : Math.max(v.size, v.height) / 2;
+      const e = this.tmpE.copy(at).addScaledVector(right, r).project(cam);
+      return { key: v.key, x: ((c.x + 1) / 2) * w, y: ((1 - c.y) / 2) * h, r: (Math.hypot(e.x - c.x, e.y - c.y) / 2) * w };
+    };
+    const me = disc(sel);
+    if (!me) return new Set();
+    const others: Disc[] = [];
+    for (const v of this.views.values()) {
+      const d = v === sel ? null : disc(v);
+      if (d) others.push(d);
+    }
+    return eclipsing(me, others, this.eclipsed);
+  }
+
+  /** Per label tick: the camera moved, so what covers the selection may have changed. Restyle only on a change. */
+  private checkEclipse() {
+    const solo = this.soloOrg();
+    const sel = solo ? this.views.get(solo) : undefined;
+    const next = sel ? this.eclipsingNow(sel) : new Set<string>();
+    if (next.size !== this.eclipsed.size || [...next].some((k) => !this.eclipsed.has(k))) this.applyStyle();
   }
 
   /** Entities and articles to keep lit for the current selection. */
@@ -1638,6 +1703,7 @@ export class GraphScene {
    */
   select(key: string | null, fly = true, { pair, owner = 'select' }: { pair?: string; owner?: CameraOwner } = {}) {
     this.selected = key;
+    this.selectShot = null;
     if (key) this.drift = null;
     this.pairCaption = null;
     this.holdLabels();
@@ -1652,7 +1718,10 @@ export class GraphScene {
     this.live.setProxy(null);
     this.setInteriorShot(null);
     const shot = this.shotFor(key);
-    if (shot) void this.flyTo(shot, this.postsByKey.has(key) ? 1900 : this.view === 'system' ? 1600 : 1800, owner);
+    if (!shot) return;
+    void this.flyTo(shot, this.postsByKey.has(key) ? 1900 : this.view === 'system' ? 1600 : 1800, owner);
+    // Remembered so a late anchor move can follow it while it still owns the camera (#161).
+    if (this.flight?.to === shot) this.selectShot = { entity: key, key: shot, owner, seq: this.shotSeq, at: performance.now() };
   }
 
   /**
@@ -2487,6 +2556,7 @@ export class GraphScene {
     this.spotlight(t);
     if (t - this.lastLabels > LABEL_EVERY) {
       this.lastLabels = t;
+      this.checkEclipse();
       this.refreshLabels();
     }
     this.depthFade(fade);
