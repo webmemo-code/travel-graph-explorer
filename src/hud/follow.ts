@@ -97,3 +97,18 @@ export const visitorOf = (row: Pick<ReadingRow, 'kind'>): Visitor => (row.kind =
 export function stillListed(pending: string | null, readers: ReadingRow[], bots: ReadingRow[]): ReadingRow | null {
   return pending ? (readers.find((r) => r.id === pending) ?? bots.find((r) => r.id === pending) ?? null) : null;
 }
+
+/** What holds the camera on one shot, pausing live follow: open details or the guided tour. */
+export type CameraHold = 'details' | 'tour' | null;
+
+/**
+ * The Camera follow switch (#169). `checked` is the setting; `status` says what the camera
+ * does now: Following, Held (open details or the tour hold it; following resumes when they
+ * close) or Off. Only Following is orange.
+ */
+export function followSwitch(follow: boolean, hold: CameraHold): { checked: boolean; status: 'Following' | 'Held' | 'Off'; note: string } {
+  if (!follow) return { checked: false, status: 'Off', note: 'The camera stays where you leave it' };
+  if (!hold) return { checked: true, status: 'Following', note: 'The camera flies to each new visitor, reader or AI agent' };
+  const until = hold === 'details' ? 'close the details' : 'end the tour';
+  return { checked: true, status: 'Held', note: `The camera stays on this shot; it follows new visitors again when you ${until}` };
+}

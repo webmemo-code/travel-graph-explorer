@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { PanelHead } from './PanelHead';
 import { rowClass } from './rowClass';
 import { useBump } from './useBump';
+import { followSwitch, type CameraHold } from './follow';
 import { READING_MAX, SPARK_BARS as BARS, breakdownLine, readingNote, type ReadingRow } from './derive';
 
 
@@ -74,6 +75,7 @@ export function ReadingPanel({
   onPick,
   active,
   follow,
+  hold = null,
   onFollow,
   fresh,
 }: {
@@ -85,16 +87,26 @@ export function ReadingPanel({
   active?: string | null;
   /** Live follow on: the camera flies to each newly seen visitor, reader or bot. */
   follow: boolean;
+  /** What holds the camera while follow is on (#169): the switch then reads "Camera held". */
+  hold?: CameraHold;
   onFollow: () => void;
   /** Rows newly observed in the last poll: they flicker in (#170). */
   fresh?: ReadonlySet<string>;
 }) {
+  const sw = followSwitch(follow, hold);
   const toggle = (
-    // An on/off switch (#170): the track says the state, the word stays put.
-    <button className={`follow-toggle${follow ? ' on' : ''}`} onClick={onFollow} aria-pressed={follow} aria-label="Camera follows new visitors" title="Fly to each new visitor, reader or AI agent">
-      <span className="switch" aria-hidden />
-      Camera follow
-    </button>
+    // An on/off switch (#170) with a stable name; the status beside it says what the camera does
+    // now (#169): orange "Following", grey "Held" while open details or the tour hold it, "Off".
+    <span className={`follow ${sw.status.toLowerCase()}`}>
+      <button className="follow-toggle" onClick={onFollow} role="switch" aria-checked={sw.checked} aria-describedby="follow-status">
+        <span className="switch" aria-hidden />
+        Camera follow
+      </button>
+      <span id="follow-status" className="follow-status" title={sw.note}>
+        {sw.status}
+        <span className="sr-only">: {sw.note}</span>
+      </span>
+    </span>
   );
   const note = readingNote(rows.length, pageViews);
   return (
