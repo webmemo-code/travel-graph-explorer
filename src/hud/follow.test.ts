@@ -160,16 +160,16 @@ describe('every new row gets its turn (#138)', () => {
 });
 
 describe('followSwitch (#169)', () => {
-  it('is on only while the camera really follows', () => {
-    expect(followSwitch(true, null)).toMatchObject({ on: true, word: 'Camera follows' });
+  it('is checked and Following while the camera follows', () => {
+    expect(followSwitch(true, null)).toMatchObject({ checked: true, status: 'Following' });
   });
-  it('reads Camera held while open details or the tour hold the camera', () => {
-    expect(followSwitch(true, 'details')).toMatchObject({ on: false, word: 'Camera held' });
-    expect(followSwitch(true, 'tour').title).toContain('ends the tour');
-    expect(followSwitch(true, 'details').title).toContain('closes the details');
+  it('stays checked but reads Held while open details or the tour hold the camera', () => {
+    expect(followSwitch(true, 'details')).toMatchObject({ checked: true, status: 'Held' });
+    expect(followSwitch(true, 'details').note).toContain('close the details');
+    expect(followSwitch(true, 'tour').note).toContain('end the tour');
   });
-  it('reads Camera held when switched off', () => {
-    expect(followSwitch(false, null)).toMatchObject({ on: false, word: 'Camera held' });
-    expect(followSwitch(false, 'details').on).toBe(false);
+  it('is unchecked and Off when switched off, held or not', () => {
+    expect(followSwitch(false, null)).toMatchObject({ checked: false, status: 'Off' });
+    expect(followSwitch(false, 'details')).toMatchObject({ checked: false, status: 'Off' });
   });
 });

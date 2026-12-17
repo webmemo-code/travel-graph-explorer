@@ -95,12 +95,18 @@ export function ReadingPanel({
 }) {
   const sw = followSwitch(follow, hold);
   const toggle = (
-    // An on/off switch (#170) that says what the camera does now (#169): orange "Camera follows",
-    // grey "Camera held" while switched off or held by open details or the tour.
-    <button className={`follow-toggle${sw.on ? ' on' : ''}`} onClick={onFollow} role="switch" aria-checked={sw.on} title={sw.title}>
-      <span className="switch" aria-hidden />
-      {sw.word}
-    </button>
+    // An on/off switch (#170) with a stable name; the status beside it says what the camera does
+    // now (#169): orange "Following", grey "Held" while open details or the tour hold it, "Off".
+    <span className={`follow ${sw.status.toLowerCase()}`}>
+      <button className="follow-toggle" onClick={onFollow} role="switch" aria-checked={sw.checked} aria-describedby="follow-status">
+        <span className="switch" aria-hidden />
+        Camera follow
+      </button>
+      <span id="follow-status" className="follow-status" title={sw.note}>
+        {sw.status}
+        <span className="sr-only">: {sw.note}</span>
+      </span>
+    </span>
   );
   const note = readingNote(rows.length, pageViews);
   return (

@@ -785,9 +785,15 @@ function Viewer({ graph }: { graph: Graph }) {
   );
 
   // Every details sheet starts with an explicit close that keeps the camera where it is (#170).
+  // Open details or the tour hold the camera; the switch's status then reads "Held" (#169).
+  const hold: CameraHold = tourStep !== null ? 'tour' : selected ? 'details' : null;
+  // Live follow waits behind the hold: Close details and the tour say they resume it.
+  const resumes = live && follow;
   const closeEl = (
     <button className="sheet-close" onClick={closeDetails}>
       <span aria-hidden>✕</span> Close details
+      {/* What closing does to the held camera, said where phones can see it too (#169). */}
+      {resumes && <span className="resume"> · camera follows again</span>}
     </button>
   );
   const detailsEl = noTour && (
@@ -814,26 +820,12 @@ function Viewer({ graph }: { graph: Graph }) {
     </>
   );
 
-  // Open details or the tour hold the camera; the switch then reads "Camera held" (#169).
-  const hold: CameraHold = tourStep !== null ? 'tour' : selected ? 'details' : null;
   const toggleFollow = () => {
+    // Off means still: stop a follow flight or drift where it is. A hold stays as it is.
+    if (follow && !hold) sceneRef.current?.stopFollow();
     queueRef.current = [];
+    setFollow(!follow);
     setFollowed(null);
-    if (follow && !hold) {
-      // Off means still: stop a follow flight or drift where it is.
-      sceneRef.current?.stopFollow();
-      setFollow(false);
-      return;
-    }
-    // On, from held or off: let go of what holds the camera, and follow the next new visitor.
-    setFollow(true);
-    if (tourStep !== null) setTourStep(null);
-    if (selected) {
-      // As Close details, but focus stays on the switch the reader pressed.
-      sceneRef.current?.holdCamera();
-      keepShotRef.current = true;
-      setSelected(null);
-    }
   };
   // Newest observed first for display only; Follow keeps reading.readers as the feed gives it (#147).
   const readingRows = useMemo(() => byFirstSeen(reading.readers, firstSeen), [reading.readers, firstSeen]);
@@ -1092,6 +1084,7 @@ function Viewer({ graph }: { graph: Graph }) {
               ✕
             </button>
           </div>
+          {resumes && <p className="tour-follow">Camera follow is held during the tour and resumes after it.</p>}
         </div>
       )}
 

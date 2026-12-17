@@ -133,9 +133,17 @@ button, input { font: inherit; color: inherit; }
 .follow-toggle { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 6px; font: inherit; font-family: var(--mono); font-size: var(--fs-label); padding: 2px 8px 2px 4px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--muted); cursor: pointer; }
 .follow-toggle .switch { flex: none; position: relative; width: 20px; height: 11px; border-radius: 6px; background: rgba(255, 255, 255, 0.18); transition: background 0.15s; }
 .follow-toggle .switch::after { content: ''; position: absolute; top: 1.5px; left: 1.5px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); transition: transform 0.15s; }
-.follow-toggle.on { border-color: rgba(255, 144, 0, 0.4); color: var(--orange-ink); }
-.follow-toggle.on .switch { background: var(--orange); }
-.follow-toggle.on .switch::after { transform: translateX(9px); background: #161616; }
+/* The switch (#169): knob right while the setting is on; orange only while the camera follows,
+   grey while open details or the tour hold it. The status word beside it says which. */
+.follow { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.follow.following .follow-toggle { border-color: rgba(255, 144, 0, 0.4); color: var(--orange-ink); }
+.follow.following .switch { background: var(--orange); }
+.follow.following .switch::after, .follow.held .switch::after { transform: translateX(9px); }
+.follow.following .switch::after { background: #161616; }
+.follow-status { font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.04em; text-transform: none; color: var(--muted); }
+.follow.following .follow-status { color: var(--orange-ink); }
+.sheet-close .resume { color: var(--muted); }
+.tour .tour-follow { margin: 8px 0 0; font-size: var(--fs-meta); color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .follow-toggle .switch, .follow-toggle .switch::after { transition: none; } }
 .rows .who, .rows .what { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rows .who { font-weight: 700; color: var(--ink); }

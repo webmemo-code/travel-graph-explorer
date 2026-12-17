@@ -102,13 +102,13 @@ export function stillListed(pending: string | null, readers: ReadingRow[], bots:
 export type CameraHold = 'details' | 'tour' | null;
 
 /**
- * The Camera follow switch (#169): on (orange "Camera follows") only while the camera
- * really follows, so it reads "Camera held" (grey) while it is switched off or while
- * open details or the tour hold the camera; following resumes when they close.
+ * The Camera follow switch (#169). `checked` is the setting; `status` says what the camera
+ * does now: Following, Held (open details or the tour hold it; following resumes when they
+ * close) or Off. Only Following is orange.
  */
-export function followSwitch(follow: boolean, hold: CameraHold): { on: boolean; word: string; title: string } {
-  if (follow && !hold) return { on: true, word: 'Camera follows', title: 'Flies to each new visitor, reader or AI agent. Switch off to hold the camera' };
-  const why = hold === 'details' ? 'Held on the item you opened' : hold === 'tour' ? 'Held by the guided tour' : 'Held where you left it';
-  const after = hold === 'details' ? ' (closes the details)' : hold === 'tour' ? ' (ends the tour)' : '';
-  return { on: false, word: 'Camera held', title: `${why}. Switch on to fly to each new visitor${after}` };
+export function followSwitch(follow: boolean, hold: CameraHold): { checked: boolean; status: 'Following' | 'Held' | 'Off'; note: string } {
+  if (!follow) return { checked: false, status: 'Off', note: 'The camera stays where you leave it' };
+  if (!hold) return { checked: true, status: 'Following', note: 'The camera flies to each new visitor, reader or AI agent' };
+  const until = hold === 'details' ? 'close the details' : 'end the tour';
+  return { checked: true, status: 'Held', note: `The camera stays on this shot; it follows new visitors again when you ${until}` };
 }
