@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MAX, breakdownLine, liveStats, readerPlace, NBSP, agentsNote, readingNote, routeLabel, shareLine, type IsArticle } from './derive';
+import { READING_MAX, breakdownLine, cuedArrivals, observeArrivals, type FeedBaseline, liveStats, readerPlace, NBSP, agentsNote, readingNote, routeLabel, shareLine, type IsArticle } from './derive';
 import type { LiveBySite, LiveSnapshot } from '../data/live';
+import { bumpStep } from './useBump';
 
 describe('readerPlace', () => {
   it('writes the country name for readers outside Switzerland', () => {
@@ -140,5 +141,58 @@ describe('AI agents empty note (Codex on #123)', () => {
   it('keeps the no-activity note for a zero count, and none when rows show', () => {
     expect(agentsNote(0, 0)).toBe('No live fetches seen in the last 30 min');
     expect(agentsNote(2, 5)).toBeNull();
+  });
+});
+
+describe('observeArrivals (#170)', () => {
+  const reader = (post: number) => ({ country: 'CH', city: 'Bern', post });
+  const bot = (entity: string) => ({ bot: 'GPTBot', route: 'entity', kind: 'entity', entity, seconds_ago: 3 });
+  const snap = (readers: number[], bots: string[] = [], status = 'ok') =>
+    ({ readers: readers.map(reader), readers_status: status, bots: bots.map(bot) }) as unknown as LiveSnapshot;
+  const run = (polls: LiveBySite[]) => {
+    let base: FeedBaseline = new Map();
+    return polls.map((p) => {
+      const { baseline, fresh } = observeArrivals(base, p);
+      base = baseline;
+      return [...fresh].sort();
+    });
+  };
+  const r = (site: string, post: number) => `r:${site}:CH:Bern:${post}`;
+  it('seeds each stream silently on its first healthy observation', () => {
+    expect(run([{ travelmemo: snap([1], ['x']) }, { travelmemo: snap([1, 2], ['x']), reisememo: snap([5]) }])).toEqual([[], [r('travelmemo', 2)]]);
+  });
+  it('keeps a blog missing from a poll: its rows are not new when it comes back', () => {
+    expect(run([{ travelmemo: snap([1]), reisememo: snap([5]) }, { travelmemo: snap([1]) }, { travelmemo: snap([1]), reisememo: snap([5]) }])).toEqual([[], [], []]);
+  });
+  it('keeps readers through a reader-only error while bots still count', () => {
+    const polls = [{ reisememo: snap([5], ['a']) }, { reisememo: snap([], ['a', 'b'], 'error') }, { reisememo: snap([5], ['a', 'b']) }];
+    expect(run(polls)).toEqual([[], ['b:reisememo:GPTBot:entity:b'], []]);
+  });
+  it('counts a row that left a healthy snapshot and came back as new', () => {
+    expect(run([{ travelmemo: snap([1, 2]) }, { travelmemo: snap([1]) }, { travelmemo: snap([1, 2]) }])).toEqual([[], [], [r('travelmemo', 2)]]);
+  });
+});
+
+describe('cuedArrivals (#170)', () => {
+  const state = { ids: new Set(['a']), scope: 'both|graph|false' };
+  it('cues arrivals in the scope they were observed in', () => {
+    expect(cuedArrivals(state, 'both|graph|false').has('a')).toBe(true);
+  });
+  it('drops them after a filter change or a phone remount inside the cue window', () => {
+    expect(cuedArrivals(state, 'travelmemo|graph|false').size).toBe(0);
+    expect(cuedArrivals(state, 'both|graph|true').size).toBe(0);
+  });
+});
+
+describe('bumpStep (#170)', () => {
+  const s = { n: 5, scope: 'travelmemo', token: 0 };
+  it('bumps on a rise only', () => {
+    expect(bumpStep(s, 6, 'travelmemo').token).toBe(1);
+    expect(bumpStep(s, 4, 'travelmemo').token).toBe(0);
+  });
+  it('rebaselines silently on a scope change', () => {
+    const both = bumpStep(s, 12, 'both');
+    expect(both).toEqual({ n: 12, scope: 'both', token: 0 });
+    expect(bumpStep(both, 13, 'both').token).toBe(1);
   });
 });

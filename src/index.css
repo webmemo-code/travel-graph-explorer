@@ -168,8 +168,26 @@ button, input { font: inherit; color: inherit; }
 .served-pairs .pair { display: flex; justify-content: space-between; }
 .has-served .lens { bottom: calc(16px + var(--served-h, 40px) + 12px); }
 
-.flick { animation: flick 0.6s steps(1, end); }
-@keyframes flick { 0% { opacity: 0.2; } 20% { opacity: 1; } 35% { opacity: 0.45; } 55% { opacity: 1; } 70% { opacity: 0.75; } 100% { opacity: 1; } }
+/* A newly observed row flickers in with a wash in its panel's colour (#170), as in the
+   Ontology Globe Lookbook's `arrive`; opacity never drops below 0.35, so the text stays readable.
+   Two dips in a second, on one row: under the three-flashes threshold. */
+.rows li.arrive > button { animation: arrive 1s linear; }
+.agents .rows li.arrive > button { --wash: var(--jade-wash); }
+@keyframes arrive {
+  0% { opacity: 0.35; background: var(--wash, var(--orange-wash)); }
+  10% { opacity: 1; }
+  18% { opacity: 0.35; }
+  28% { opacity: 1; background: var(--wash, var(--orange-wash)); }
+  100% { background: transparent; }
+}
+/* A count that rose turns orange and cools back to ink (the lookbook's `bump`). */
+.bump { animation: bump 0.7s linear; }
+@keyframes bump { 0% { color: var(--orange-ink); } 100% { color: var(--ink); } }
+/* Reduced motion: a still wash for as long as the row counts as new, and no colour change on counts. */
+@media (prefers-reduced-motion: reduce) {
+  .rows li.arrive > button { animation: none; background: var(--wash, var(--orange-wash)); }
+  .bump { animation: none; }
+}
 
 .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .seg button { flex: 1; background: none; border: 0; padding: 7px 4px; font-size: var(--fs-body); cursor: pointer; color: var(--muted); }

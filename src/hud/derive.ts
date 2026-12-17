@@ -1,4 +1,4 @@
-import { LIVE_POLL_MS, type BotTier, type LiveBySite, type LiveSnapshot } from '../data/live';
+import { LIVE_POLL_MS, agentRows, type BotTier, type LiveBySite, type LiveSnapshot } from '../data/live';
 import type { SiteKey, SiteMode } from '../data/types';
 
 export type ReadingRow = {
@@ -201,6 +201,66 @@ export function observeReaders(prev: FirstSeen, ids: Partial<Record<SiteKey, str
 export function byFirstSeen(rows: ReadingRow[], seen: FirstSeen): ReadingRow[] {
   const key = (r: ReadingRow) => seen.get(r.id) ?? { poll: Infinity, pos: 0 };
   return [...rows].sort((a, b) => key(b).poll - key(a).poll || key(a).pos - key(b).pos);
+}
+
+/**
+ * Every row id the live feed holds, both blogs, resolvable or not (#170): what "already
+ * observed" means for arrivals, so a blog filter or the graph loading late never makes
+ * an old row look new. Same ids as the panels' rows.
+ */
+export function feedRowIds(data: LiveBySite): string[] {
+  const readers = (Object.entries(data) as [SiteKey, LiveSnapshot | undefined][]).flatMap(([site, snap]) => (snap?.readers ?? []).map((r) => readerRowId(site, r)));
+  return [...readers, ...agentRows(data, 'both', () => true).map((r) => r.id)];
+}
+
+/** How long a newly observed row keeps its arrival cue (#170): the 1 s flicker plus a beat. */
+export const ARRIVE_MS = 1400;
+
+/** Shared empty set: no row is arriving. */
+export const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * The row ids of each healthy feed stream (#170): `<site>:readers` when that blog's readers
+ * came back ok, `<site>:bots` whenever its snapshot came back. Every row, resolvable or not,
+ * so the graph loading late never makes an old row look new. Same ids as the panels' rows.
+ */
+export function feedStreams(data: LiveBySite): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [site, snap] of Object.entries(data) as [SiteKey, LiveSnapshot | undefined][]) {
+    if (!snap) continue;
+    if (snap.readers_status === 'ok') out.set(`${site}:readers`, snap.readers.map((r) => readerRowId(site, r)));
+    out.set(`${site}:bots`, agentRows({ [site]: snap }, site, () => true).map((r) => r.id));
+  }
+  return out;
+}
+
+/** The last healthy observation of each stream, for arrivals (#170). */
+export type FeedBaseline = ReadonlyMap<string, ReadonlySet<string>>;
+
+/**
+ * Rows newly observed in this poll (#170), per stream. A stream seen for the first time is
+ * seeded silently (everything was already there when we looked). A stream missing or in
+ * error this poll keeps its last healthy baseline, so rows coming back after an outage are
+ * not new; a row that left a healthy snapshot and returns later is.
+ */
+export function observeArrivals(prev: FeedBaseline, data: LiveBySite): { baseline: FeedBaseline; fresh: Set<string> } {
+  const baseline = new Map(prev);
+  const fresh = new Set<string>();
+  for (const [stream, ids] of feedStreams(data)) {
+    const before = prev.get(stream);
+    if (before) for (const id of ids) if (!before.has(id)) fresh.add(id);
+    baseline.set(stream, new Set(ids));
+  }
+  return { baseline, fresh };
+}
+
+/**
+ * The arrivals to cue in what is on screen now (#170): only in the scope (blog filter, view,
+ * phone cards) they were observed in, so a filter change or a remount inside the cue window
+ * never replays the animation on rows that were already there.
+ */
+export function cuedArrivals(state: { ids: ReadonlySet<string>; scope: string }, scope: string): ReadonlySet<string> {
+  return state.scope === scope ? state.ids : NONE;
 }
 
 /** Rows Now reading shows at most. */

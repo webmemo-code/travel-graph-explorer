@@ -1,12 +1,15 @@
 import { PanelHead } from './PanelHead';
+import { rowClass } from './rowClass';
+import { useBump } from './useBump';
 import { TIER_LABELS, agentsNote, routeLabel, type ReadingRow } from './derive';
 import { AGENT_ROWS, botIcon } from '../data/live';
 
 /** AI agent fetches, newest first; each row flies to its target. */
-export function AgentsPanel({ rows, count, onPick, active }: { rows: ReadingRow[]; count: number; onPick: (key: string, row?: string) => void; active?: string | null }) {
+export function AgentsPanel({ rows, count, onPick, active, fresh, scope }: { rows: ReadingRow[]; count: number; onPick: (key: string, row?: string) => void; active?: string | null; fresh?: ReadonlySet<string>; scope?: string }) {
+  const bump = useBump(count, scope);
   return (
     <section className="hud panel agents" aria-label="AI agents">
-      <PanelHead tone="jade" label="AI agents" right={<span key={count} className="flick">{count} {count === 1 ? 'fetch' : 'fetches'}</span>} />
+      <PanelHead tone="jade" label="AI agents" right={<span key={bump} className={bump ? 'bump' : undefined}>{count} {count === 1 ? 'fetch' : 'fetches'}</span>} />
       {/* A sample, not coverage (#122): article pages come from the page cache and never reach the live feed. */}
       <p
         className="note sample"
@@ -16,7 +19,7 @@ export function AgentsPanel({ rows, count, onPick, active }: { rows: ReadingRow[
       </p>
       <ul className="rows">
         {rows.slice(0, AGENT_ROWS).map((r) => (
-          <li key={r.id} data-row={r.id} className={r.id === active ? 'flick following' : 'flick'} aria-current={r.id === active || undefined}>
+          <li key={r.id} data-row={r.id} className={rowClass(r.id, active, fresh)} aria-current={r.id === active || undefined}>
             <button onClick={() => r.pick && onPick(r.pick, r.id)} title={r.what}>
               <span className="who">
                 {/* The crawler's site icon; an empty slot keeps the names aligned when there is none. */}
