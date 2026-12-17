@@ -19,11 +19,11 @@ export function ReadersPanel({ total, articles, other, split, history }: { total
   const bars = history.slice(-BARS);
   const max = Math.max(1, ...bars);
   return (
-    <section className="hud panel readers" aria-label="Readers now">
-      <PanelHead dot="orange" label="Readers now" />
+    <section className="hud panel readers" aria-label="Page views, last 30 minutes">
+      <PanelHead tone="orange" label="Page views · last 30 min" />
       <div className="big-row" title={PAGE_VIEW_DEF}>
         <b key={total} className="big flick">{total}</b>
-        <span>page views in the last 30 min</span>
+        <span>{total === 1 ? 'page view' : 'page views'}</span>
         <span className="sr-only">{PAGE_VIEW_DEF}</span>
       </div>
       {total > 0 && <p className="breakdown">{breakdownLine(articles, other)}</p>}
@@ -53,12 +53,11 @@ export function ReadersPanel({ total, articles, other, split, history }: { total
 /** One-line readers strip for phones. */
 export function ReadersStrip({ total, articles, split, ref }: { total: number; articles: number; split: [number, number] | null; ref?: Ref<HTMLElement> }) {
   return (
-    <section ref={ref} className="hud readers-strip" aria-label="Readers now">
-      <span className="pdot orange" />
+    <section ref={ref} className="hud readers-strip" aria-label="Page views, last 30 minutes">
       <b key={total} className="flick">{total}</b>
-      <span className="muted" title={PAGE_VIEW_DEF}>{total === 1 ? 'page view' : 'page views'}</span>
+      <span className="muted" title={PAGE_VIEW_DEF}>{total === 1 ? 'page view' : 'page views'} · 30 min</span>
       <span className="sr-only">{PAGE_VIEW_DEF}</span>
-      {total > 0 && <span className="muted strip-articles">· {articles} {articles === 1 ? 'article' : 'articles'}</span>}
+      {total > 0 && <span className="muted strip-articles">· {articles} {articles === 1 ? 'article view' : 'article views'}</span>}
       {split && <SplitBar split={split} />}
     </section>
   );
@@ -84,14 +83,16 @@ export function ReadingPanel({
   onFollow: () => void;
 }) {
   const toggle = (
-    <button className={`follow-toggle${follow ? ' on' : ''}`} onClick={onFollow} aria-pressed={follow} aria-label="Follow" title="Fly to each new visitor, reader or AI agent">
-      {follow ? 'Camera follows' : 'Follow'}
+    // An on/off switch (#170): the track says the state, the word stays put.
+    <button className={`follow-toggle${follow ? ' on' : ''}`} onClick={onFollow} aria-pressed={follow} aria-label="Camera follows new visitors" title="Fly to each new visitor, reader or AI agent">
+      <span className="switch" aria-hidden />
+      Follow
     </button>
   );
   const note = readingNote(rows.length, pageViews);
   return (
     <section className="hud panel reading" aria-label="Now reading">
-      <PanelHead dot="orange" label="Now reading" right={toggle} />
+      <PanelHead tone="orange" label="Now reading" right={toggle} />
       <ul className="rows">
         {rows.slice(0, READING_MAX).map((r) => (
           <li key={r.id} className={r.id === active ? 'flick following' : 'flick'} aria-current={r.id === active || undefined}>

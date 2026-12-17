@@ -101,6 +101,16 @@ function SwissButton({ open, compact, onClick }: { open: boolean; compact: boole
   );
 }
 
+/** The reset arrow, shared by the phone icon button and the desktop "Reset view" button (#170). */
+function ResetGlyph() {
+  return (
+    <svg className="glyph-reset" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <path d="M3 8a5 5 0 1 0 1.5-3.6" />
+      <path d="M3 2v3h3" />
+    </svg>
+  );
+}
+
 function Stat({ n, label }: { n: number; label: string }) {
   return (
     <div className="tstat">
@@ -122,7 +132,7 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
   const tabs = (
     <div className="seg">
       {p.views.map((v) => (
-        <button key={v.key} className={p.view === v.key ? 'on' : ''} onClick={() => p.onView(v.key)}>
+        <button key={v.key} className={p.view === v.key ? 'on' : ''} aria-pressed={p.view === v.key} onClick={() => p.onView(v.key)}>
           {label(v.label)}
         </button>
       ))}
@@ -131,7 +141,7 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
   const modes = graph && (
     <div className="seg">
       {p.modes.map((m) => (
-        <button key={m.key} className={p.mode === m.key ? 'on' : ''} onClick={() => p.onMode(m.key)}>
+        <button key={m.key} className={p.mode === m.key ? 'on' : ''} aria-pressed={p.mode === m.key} aria-label={p.mobile ? m.label : undefined} onClick={() => p.onMode(m.key)}>
           {p.mobile ? SHORT[m.key] : m.label}
         </button>
       ))}
@@ -158,10 +168,7 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
               </svg>
             </button>
             <button aria-label="Reset view" title="Reset view" onClick={p.onReset}>
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <path d="M3 8a5 5 0 1 0 1.5-3.6" />
-                <path d="M3 2v3h3" />
-              </svg>
+              <ResetGlyph />
             </button>
             <button className="tour-btn" onClick={p.onTour} aria-label="Guided tour">
               <PlayGlyph />
@@ -191,11 +198,13 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
       {modes}
       {p.search}
       <div className="row actions">
-        <button className="ghost tour-btn" onClick={p.onTour}>
+        {/* One button treatment for both actions, each with its glyph (#170). */}
+        <button className="tour-btn" onClick={p.onTour}>
           <PlayGlyph />
           Guided tour
         </button>
-        <button className="ghost" onClick={p.onReset}>
+        <button className="reset-btn" onClick={p.onReset}>
+          <ResetGlyph />
           Reset view
         </button>
       </div>
