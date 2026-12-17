@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SWISS_LEAVING, SWISS_NODE, destinationPlace, swissEligible, swissLens, swissStatus, type Destination, type ResolveDestination } from './swissLens';
+import { SWISS_LEAVING, SWISS_NODE, destinationPlace, destinationResolver, swissEligible, swissLens, swissStatus, type Destination, type ResolveDestination } from './swissLens';
 import type { LiveBySite, LiveReader, LiveSnapshot } from '../data/live';
 
 const snap = (readers: LiveReader[], readers_status: LiveSnapshot['readers_status'] = 'ok'): LiveSnapshot => ({
@@ -142,6 +142,9 @@ describe('destinationPlace (#186)', () => {
       node('places/zermatt', 'TouristDestination', 3, 'Zermatt', 'Zermatt', { lat: 46.02, lon: 7.75 }),
       node('places/matterhorn', 'Mountain', 3, 'Matterhorn', 'Matterhorn', { lat: 45.98, lon: 7.66 }),
       node('places/norway', 'Country', 1, 'Norway', 'Norwegen'),
+      node('places/bern', 'AdministrativeArea', 2, 'Bern', 'Bern'),
+      node('places/gstaad', 'TouristDestination', 4, 'Gstaad', 'Gstaad', { lat: 46.5, lon: 7.3 }),
+      node('places/emmental', 'TouristDestination', 3, 'Emmental', 'Emmental'),
     ].map((n) => [n.key, n]),
   );
   const tree = {
@@ -149,6 +152,9 @@ describe('destinationPlace (#186)', () => {
       ['places/wallis', 'places/switzerland'],
       ['places/zermatt', 'places/wallis'],
       ['places/matterhorn', 'places/wallis'],
+      ['places/bern', 'places/switzerland'],
+      ['places/gstaad', 'places/bern'],
+      ['places/emmental', 'places/bern'],
     ]),
   } as unknown as import('../data/model').PlaceTree;
   const post = (site: 'travelmemo' | 'reisememo', entities: string[]) => ({ site, id: 1, url: '', entities, cluster: '', perf: 'none' }) as unknown as import('../data/types').GraphPost;
@@ -158,9 +164,40 @@ describe('destinationPlace (#186)', () => {
     expect(destinationPlace(p, nodes, tree, 'places/switzerland', [46.01, 7.81])?.name).toBe('Zermatt');
   });
   it('speaks the article’s language', () => {
-    expect(destinationPlace(post('reisememo', ['places/wallis']), nodes, tree, 'places/switzerland', [46, 7.5])).toEqual({ key: 'places/wallis', name: 'Wallis' });
+    expect(destinationPlace(post('reisememo', ['places/wallis']), nodes, tree, 'places/switzerland', [46, 7.5])).toEqual({ key: 'places/wallis', name: 'Wallis', geo: null });
     expect(destinationPlace(post('travelmemo', ['places/wallis']), nodes, tree, 'places/switzerland', [46, 7.5])?.name).toBe('Valais');
   });
+  describe('destinationResolver: the ring sits where its name says (Codex on #188)', () => {
+    // Switzerland as a box, clockwise as d3-geo wants an exterior ring.
+    const ch = { type: 'Feature', properties: { name: 'Switzerland' }, geometry: { type: 'Polygon', coordinates: [[[5.9, 45.8], [5.9, 47.8], [10.5, 47.8], [10.5, 45.8], [5.9, 45.8]]] } };
+    const atlas = { features: [ch], byNode: new Map([['places/switzerland', ch]]), landShare: new Map(), coast: null } as unknown as import('../data/atlas').Atlas;
+    const arnensee = (site: 'travelmemo' | 'reisememo', id: number, geo: { lat: number; lon: number } | null, entities: string[]) =>
+      ({ ...post(site, entities), id, geo }) as unknown as import('../data/types').GraphPost;
+    const posts = new Map(
+      [
+        arnensee('travelmemo', 13292, null, ['places/alps', 'places/bern', 'places/gstaad', 'places/switzerland']),
+        arnensee('reisememo', 16503, { lat: 46.44, lon: 7.24 }, ['places/bern', 'places/gstaad', 'places/switzerland']),
+        arnensee('travelmemo', 7, null, ['places/bern', 'places/emmental', 'places/switzerland']),
+        arnensee('travelmemo', 8, null, ['places/switzerland']),
+      ].map((p) => [`post:${p.site}:${p.id}`, p]),
+    );
+    const resolve = destinationResolver(posts, nodes, tree, atlas);
+
+    it('keeps the photo point when the article has one (Reisememo Arnensee)', () => {
+      expect(resolve('reisememo', 16503)).toEqual({ lat: 46.44, lon: 7.24, country: SWISS_NODE, place: { key: 'places/gstaad', name: 'Gstaad' } });
+    });
+    it('goes to the named place without a photo point (Travelmemo Arnensee), not the country centre', () => {
+      expect(resolve('travelmemo', 13292)).toEqual({ lat: 46.5, lon: 7.3, country: SWISS_NODE, place: { key: 'places/gstaad', name: 'Gstaad' } });
+    });
+    it('sits at the country centre unnamed when neither has coordinates', () => {
+      for (const id of [7, 8]) {
+        const d = resolve('travelmemo', id)!;
+        expect(d.place).toBeNull();
+        expect(d.lat).toBeCloseTo(46.8, 0);
+      }
+    });
+  });
+
   it('is null when nothing finer than the country lies inside it', () => {
     expect(destinationPlace(post('travelmemo', ['places/alps', 'places/switzerland', 'places/norway']), nodes, tree, 'places/switzerland', [46, 8])).toBeNull();
   });

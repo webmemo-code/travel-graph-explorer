@@ -58,7 +58,13 @@ export interface SwissLens {
  * the article's own language. Null when the article names nothing finer than its country.
  * Places across borders (the Alps) and those of another country never qualify.
  */
-export function destinationPlace(post: GraphPost, nodes: Map<string, GraphNode>, tree: PlaceTree, country: string, spot: [number, number]): { key: string; name: string } | null {
+export function destinationPlace(
+  post: GraphPost,
+  nodes: Map<string, GraphNode>,
+  tree: PlaceTree,
+  country: string,
+  spot: [number, number],
+): { key: string; name: string; geo: { lat: number; lon: number } | null } | null {
   let best: { node: GraphNode; d: number } | null = null;
   for (const key of post.entities) {
     const node = nodes.get(key);
@@ -66,22 +72,31 @@ export function destinationPlace(post: GraphPost, nodes: Map<string, GraphNode>,
     const d = node.geo ? Math.hypot(node.geo.lat - spot[0], node.geo.lon - spot[1]) : Infinity;
     if (!best || node.depth > best.node.depth || (node.depth === best.node.depth && d < best.d)) best = { node, d };
   }
-  return best ? { key: best.node.key, name: labelFor(best.node, post.site) } : null;
+  return best ? { key: best.node.key, name: labelFor(best.node, post.site), geo: best.node.geo ?? null } : null;
 }
 
 /**
- * The globe's destination rule as [lat, lon] and country (articleSpot): an
- * article's photo point inside its country, else the country's centroid; null
- * for an unknown post or one without a country the atlas knows.
+ * Where an article is set, as [lat, lon], country and the place its ring is named after; null
+ * for an unknown post or one without a country the atlas knows. The globe's rule (articleSpot)
+ * first: the article's photo point inside its country. Without one, the ring goes to its named
+ * place's own coordinates (Codex on #188: Travelmemo's Arnensee post has no photo point, and
+ * "Gstaad" at the country centre sat 76 km off). With neither, it sits at the country centre
+ * unnamed, since a place name there would claim a precision the lens does not have.
  */
 export function destinationResolver(posts: Map<string, GraphPost>, nodes: Map<string, GraphNode>, tree: PlaceTree, atlas: Atlas): ResolveDestination {
+  const exact = (at: [number, number], geo: { lat: number; lon: number } | null | undefined) => !!geo && at[0] === geo.lat && at[1] === geo.lon;
   return (site, id) => {
     const p = posts.get(`post:${site}:${id}`);
     const country = p ? articleCountry(p, nodes, tree) : null;
     const feat = country ? atlas.byNode.get(country) : undefined;
     if (!p || !country || !feat) return null;
-    const [lat, lon] = articleSpot(feat, p.geo);
-    return { lat, lon, country, place: destinationPlace(p, nodes, tree, country, [lat, lon]) };
+    const photo = articleSpot(feat, p.geo);
+    const found = destinationPlace(p, nodes, tree, country, photo);
+    const place = found && { key: found.key, name: found.name };
+    if (exact(photo, p.geo)) return { lat: photo[0], lon: photo[1], country, place };
+    const at = found?.geo ? articleSpot(feat, found.geo) : null;
+    if (at && exact(at, found?.geo)) return { lat: at[0], lon: at[1], country, place };
+    return { lat: photo[0], lon: photo[1], country, place: null };
   };
 }
 
