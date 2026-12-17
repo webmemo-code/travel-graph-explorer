@@ -1,9 +1,9 @@
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { geoMercator, geoPath } from 'd3-geo';
 import type { Atlas } from '../data/atlas';
 import type { SiteKey } from '../data/types';
 import { SWISS_NODE, type SwissLens } from './swissLens';
-import { LENS_H, LENS_W, layoutLens, lensFrame, type Project } from './swissLensLayout';
+import { LENS_H, LENS_W, layoutLens, lensFrame, pressesRing, ringText, ringsAt, type Project } from './swissLensLayout';
 
 interface Props {
   lens: SwissLens;
@@ -63,6 +63,12 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
   }, [ch, frame]);
   const layout = useMemo(() => layoutLens(lens, project, frame.rim, countryName), [lens, project, frame, countryName]);
 
+  // The destination ring picked by tap, click, hover or keyboard (#189): its place and article
+  // show under the map, since a ring's own label may have had no room. Gone once its ring is.
+  // A pick lists every ring on its spot (Codex on #190): one tap reaches both language versions.
+  const [pickedId, setPicked] = useState<string | null>(null);
+  const picked = ringsAt(layout.rings, pickedId);
+
   // Held while the pointer or keyboard focus is inside: either one keeps the inset.
   const inside = useRef({ pointer: false, focus: false });
   const hold = (by: 'pointer' | 'focus', on: boolean) => {
@@ -108,7 +114,7 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
           {notice} · the Swiss lens closes shortly
         </p>
       )}
-      <svg className="swiss-map" viewBox={`0 0 ${LENS_W} ${LENS_H}`} role="img" aria-label={summary}>
+      <svg className="swiss-map" viewBox={`0 0 ${LENS_W} ${LENS_H}`} role="group" aria-label={summary} onClick={() => setPicked(null)}>
         <defs>
           {/* Soft halos, as the globe draws a blurred line under every crisp one (softLine.ts). */}
           {/* The whole map as filter region: a box sized to each shape clips the blur of small dots and flat arcs to squares. */}
@@ -150,10 +156,30 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
           );
         })}
         {layout.rings.map((r) => (
-          <g key={r.id} className="swiss-ring">
+          <g
+            key={r.id}
+            className={`swiss-ring${r.id === pickedId ? ' picked' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-label={ringText(r.name, titleOf(r.site, r.post))}
+            aria-pressed={r.id === pickedId}
+            onFocus={() => setPicked(r.id)}
+            onPointerEnter={(e) => e.pointerType === 'mouse' && setPicked(r.id)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setPicked(r.id);
+            }}
+            onKeyDown={(e) => {
+              if (!pressesRing(e.key)) return;
+              e.preventDefault(); // Space would scroll the page
+              setPicked(r.id);
+            }}
+          >
             <circle className="halo" cx={r.x} cy={r.y} r={r.r} filter={`url(#${uid}glow)`} />
+            {/* A finger-sized target around the small ring. */}
+            <circle className="hit" cx={r.x} cy={r.y} r={Math.max(r.r, 14)} />
             <circle cx={r.x} cy={r.y} r={r.r}>
-              <title>{titleOf(r.site, r.post) ?? 'Article'}</title>
+              <title>{ringText(r.name, titleOf(r.site, r.post))}</title>
             </circle>
             {r.place && (
               <text className="swiss-dest" x={r.lx} y={r.ly} textAnchor={r.anchor}>
@@ -187,6 +213,12 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
           </g>
         ))}
       </svg>
+      {/* Full titles, wrapped: a phone has no hover to read a cut-off one (Codex on #190). */}
+      <div className="swiss-pick" aria-live="polite">
+        {picked.length > 0
+          ? picked.map((r) => <p key={r.id}>{`→ ${ringText(r.name, titleOf(r.site, r.post))}`}</p>)
+          : layout.rings.length > 0 && <p className="hint">Tap or tab to a ring to see where a read lands</p>}
+      </div>
       {/* Only what went missing: a count of 0 read like a failure next to a fully mapped map. */}
       {(lens.unknownOrigin > 0 || lens.unmapped > 0 || layout.more > 0) && (
         <div className="swiss-foot">
