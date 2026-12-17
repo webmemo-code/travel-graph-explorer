@@ -36,7 +36,7 @@ function Brand() {
         <i />
         <i />
       </span>
-      <span>
+      <span className="brand-words">
         <span className="t">Travel</span> Ontology
       </span>
     </div>
@@ -62,10 +62,18 @@ function LivePill({ on, status, compact, onClick }: { on: boolean; status: LiveS
   const tone = !on ? 'off' : status.tone === 'ok' ? 'on' : 'on degraded';
   // On a phone the degraded state keeps a short text cue, not colour alone (#73 review).
   const text = !on ? 'Connect live' : compact || status.tone === 'ok' ? (compact ? status.tiny : 'Live visitors') : `Live visitors · ${status.short}`;
+  // Narrow phones drop "visitors" (CSS .pill-more), so the top row keeps Tour on screen at 360 px.
+  const label = text === 'Live visitors' ? (
+    <>
+      Live<span className="pill-more"> visitors</span>
+    </>
+  ) : (
+    text
+  );
   return (
     <button className={`live-pill ${tone}`} onClick={onClick} aria-pressed={on} aria-label="Live activity" aria-describedby="live-pill-state" title={on ? status.long : 'Live activity is off'}>
       {on ? <span className="live-dot" aria-hidden /> : <PlayGlyph />}
-      {text}
+      {label}
       <span id="live-pill-state" className="sr-only">
         {on ? status.long : 'Off'}
       </span>

@@ -319,6 +319,13 @@ button.more:hover { color: var(--orange); }
   .tb-row .live-pill { letter-spacing: 0.02em; padding-left: 7px; padding-right: 7px; }
   .tb-row, .tb-row .row { gap: 5px; }
 }
+/* Phones say "Live" alone: brand, pill and the three buttons share one row (the pill's name and state stay in its aria). */
+.tb-row .live-pill .pill-more { display: none; }
+/* Below 360 px, and in the half-width bar of a phone on its side, the brand is its mark alone;
+   the name stays readable to screen readers and in the page title. */
+@media (max-width: 359px), (orientation: landscape) and (max-height: 520px) {
+  .tb-row .brand-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 /* Phone on its side: every panel in the left half, the globe alone in the right half. */
 @media (orientation: landscape) and (max-height: 520px) {
   .topbar, .readers-strip { right: auto; width: calc(50% - 12px); }
