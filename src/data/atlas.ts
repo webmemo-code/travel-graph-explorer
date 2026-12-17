@@ -29,7 +29,7 @@ export interface Atlas {
  * country (give or take ~50 km for coasts and islands), else the country's
  * centroid. Some OKF photo lists carry another site's images (wrong GPS), and
  * a line to the wrong continent is worse than one to the country centre.
- * Shared by the globe's reader arcs and the Swiss lens (#130).
+ * The first step of destinationResolver (swissLens.ts), which the globe's reader arcs and the Swiss lens share.
  */
 export function articleSpot(country: Feature<Geometry, GeoJsonProperties>, geo?: { lat: number; lon: number } | null): [number, number] {
   const near = (lat: number, lon: number) =>

@@ -77,8 +77,8 @@ export function destinationPlace(
 
 /**
  * Where an article is set, as [lat, lon], country and the place its ring is named after; null
- * for an unknown post or one without a country the atlas knows. The globe's rule (articleSpot)
- * first: the article's photo point inside its country. Without one, the ring goes to its named
+ * for an unknown post or one without a country the atlas knows. Shared by the Swiss lens and the
+ * globe's reader arcs, so both land in one spot. articleSpot first: the article's photo point inside its country. Without one, the ring goes to its named
  * place's own coordinates (Codex on #188: Travelmemo's Arnensee post has no photo point, and
  * "Gstaad" at the country centre sat 76 km off). With neither, it sits at the country centre
  * unnamed, since a place name there would claim a precision the lens does not have.
