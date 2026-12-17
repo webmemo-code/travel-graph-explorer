@@ -19,7 +19,7 @@ import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
 import { LEAVE_MS, initialSwiss, rememberDismissed, swissPhase } from './hud/swissPhase';
 import { articleView, type ArticleDetail } from './hud/articleDetail';
-import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline } from './hud/follow';
+import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline, type CameraHold } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
 import { installSound, sound } from './sound';
 import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, needKey, needOf, placeTree, postsFor, postsForNeed, slugTitle, statsFor } from './data/model';
@@ -814,16 +814,30 @@ function Viewer({ graph }: { graph: Graph }) {
     </>
   );
 
+  // Open details or the tour hold the camera; the switch then reads "Camera held" (#169).
+  const hold: CameraHold = tourStep !== null ? 'tour' : selected ? 'details' : null;
   const toggleFollow = () => {
-    // Off means still: stop a follow flight or drift where it is.
-    if (follow) sceneRef.current?.stopFollow();
     queueRef.current = [];
-    setFollow(!follow);
     setFollowed(null);
+    if (follow && !hold) {
+      // Off means still: stop a follow flight or drift where it is.
+      sceneRef.current?.stopFollow();
+      setFollow(false);
+      return;
+    }
+    // On, from held or off: let go of what holds the camera, and follow the next new visitor.
+    setFollow(true);
+    if (tourStep !== null) setTourStep(null);
+    if (selected) {
+      // As Close details, but focus stays on the switch the reader pressed.
+      sceneRef.current?.holdCamera();
+      keepShotRef.current = true;
+      setSelected(null);
+    }
   };
   // Newest observed first for display only; Follow keeps reading.readers as the feed gives it (#147).
   const readingRows = useMemo(() => byFirstSeen(reading.readers, firstSeen), [reading.readers, firstSeen]);
-  const readingPanel = <ReadingPanel rows={readingRows} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} onFollow={toggleFollow} fresh={cued} />;
+  const readingPanel = <ReadingPanel rows={readingRows} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} hold={hold} onFollow={toggleFollow} fresh={cued} />;
   const retrievalShare = shareLine(graph.system);
   const agentsPanel = <AgentsPanel rows={reading.bots} count={stats.bots} onPick={pickHit} active={followed} fresh={cued} scope={mode} />;
 

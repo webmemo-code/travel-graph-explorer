@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { PanelHead } from './PanelHead';
 import { rowClass } from './rowClass';
 import { useBump } from './useBump';
+import { followSwitch, type CameraHold } from './follow';
 import { READING_MAX, SPARK_BARS as BARS, breakdownLine, readingNote, type ReadingRow } from './derive';
 
 
@@ -74,6 +75,7 @@ export function ReadingPanel({
   onPick,
   active,
   follow,
+  hold = null,
   onFollow,
   fresh,
 }: {
@@ -85,15 +87,19 @@ export function ReadingPanel({
   active?: string | null;
   /** Live follow on: the camera flies to each newly seen visitor, reader or bot. */
   follow: boolean;
+  /** What holds the camera while follow is on (#169): the switch then reads "Camera held". */
+  hold?: CameraHold;
   onFollow: () => void;
   /** Rows newly observed in the last poll: they flicker in (#170). */
   fresh?: ReadonlySet<string>;
 }) {
+  const sw = followSwitch(follow, hold);
   const toggle = (
-    // An on/off switch (#170): the track says the state, the word stays put.
-    <button className={`follow-toggle${follow ? ' on' : ''}`} onClick={onFollow} aria-pressed={follow} aria-label="Camera follows new visitors" title="Fly to each new visitor, reader or AI agent">
+    // An on/off switch (#170) that says what the camera does now (#169): orange "Camera follows",
+    // grey "Camera held" while switched off or held by open details or the tour.
+    <button className={`follow-toggle${sw.on ? ' on' : ''}`} onClick={onFollow} role="switch" aria-checked={sw.on} title={sw.title}>
       <span className="switch" aria-hidden />
-      Camera follow
+      {sw.word}
     </button>
   );
   const note = readingNote(rows.length, pageViews);

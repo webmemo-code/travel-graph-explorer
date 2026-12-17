@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SiteKey } from '../data/types';
 import type { ReadingRow } from './derive';
-import { FOLLOW_DWELL_MS, FOLLOW_QUEUE_MAX, enqueue, headListed, mayFly, nextFollow, stillListed, visitorOf, type Baseline } from './follow';
+import { FOLLOW_DWELL_MS, FOLLOW_QUEUE_MAX, enqueue, followSwitch, headListed, mayFly, nextFollow, stillListed, visitorOf, type Baseline } from './follow';
 
 const reader = (site: SiteKey, id: string): ReadingRow => ({ id: `r:${site}:${id}`, kind: 'reader', site, who: id, what: id, pick: id });
 const bot = (site: SiteKey, id: string): ReadingRow => ({ id: `b:${site}:${id}`, kind: 'bot', site, who: id, what: id, pick: id });
@@ -156,5 +156,20 @@ describe('every new row gets its turn (#138)', () => {
     expect(mayFly(null, 1e9)).toBe(false); // a follow sequence still runs (a place's dive included)
     expect(mayFly(1000, 1000 + FOLLOW_DWELL_MS - 1)).toBe(false);
     expect(mayFly(1000, 1000 + FOLLOW_DWELL_MS)).toBe(true);
+  });
+});
+
+describe('followSwitch (#169)', () => {
+  it('is on only while the camera really follows', () => {
+    expect(followSwitch(true, null)).toMatchObject({ on: true, word: 'Camera follows' });
+  });
+  it('reads Camera held while open details or the tour hold the camera', () => {
+    expect(followSwitch(true, 'details')).toMatchObject({ on: false, word: 'Camera held' });
+    expect(followSwitch(true, 'tour').title).toContain('ends the tour');
+    expect(followSwitch(true, 'details').title).toContain('closes the details');
+  });
+  it('reads Camera held when switched off', () => {
+    expect(followSwitch(false, null)).toMatchObject({ on: false, word: 'Camera held' });
+    expect(followSwitch(false, 'details').on).toBe(false);
   });
 });
