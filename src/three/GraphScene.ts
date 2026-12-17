@@ -2650,6 +2650,10 @@ export class GraphScene {
       for (const k of this.familyKeys) this.labels.resize(k, FAMILY_PX[0]);
       this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 }, faces, relocate);
     }
+    // The ring's names (#181) go after the ordinary labels and keep clear of the selected name. Not of the portraits:
+    // another author's face box can sit unseen behind the selected one and would hide a name for nothing.
+    const named = this.selected ? this.labels.placed(this.selected) : null;
+    this.couplingRing.layoutLabels(this.camera, w, h, this.freeRect(w, h), named ? [named] : []);
     this.sky.position.copy(this.camera.position);
     this.bloom.composer.render();
     this.renderer.autoClear = false;
@@ -2674,6 +2678,7 @@ export class GraphScene {
     }
     for (const dot of this.flashDots.values()) dot.material.dispose();
     this.skyFog.dispose();
+    this.couplingRing.dispose();
     this.flashDotTex?.dispose();
     this.flashDotTex = null;
     this.flashGroup.clear();
