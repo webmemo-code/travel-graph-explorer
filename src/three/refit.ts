@@ -60,3 +60,23 @@ export function samePose(a: CameraKeyframe, b: CameraKeyframe, eps = 1e-3): bool
     new THREE.Vector3(p.x - q.x, p.y - q.y, p.z - q.z).length();
   return d(a.position, b.position) < eps && d(a.target, b.target) < eps;
 }
+
+/** A selection's own shot: a HeldShot that also names the entity it frames. */
+export interface SelectionShot extends HeldShot {
+  entity: string;
+}
+
+/**
+ * What to do when the selected entity's anchor moves under its shot, e.g. a company once
+ * hq.json arrives (Codex on #179): turn the flight still heading there, move a landed shot
+ * that still owns the camera, or leave it. A touch, another flight (a live row, the tour) or a
+ * new selection since means the viewer or another shot owns the camera now.
+ */
+export function selectionRefit(
+  shot: SelectionShot | null,
+  now: { selected: string | null; moved: boolean; touring: boolean; flightTo: CameraKeyframe | null; seq: number; touchedAt: number },
+): 'retarget' | 'fly' | null {
+  if (!shot || shot.entity !== now.selected || !now.moved || now.touring) return null;
+  if (now.flightTo) return now.flightTo === shot.key && now.touchedAt <= shot.at ? 'retarget' : null;
+  return mayRefitLanded(shot, { seq: now.seq, touchedAt: now.touchedAt, following: true }) ? 'fly' : null;
+}
