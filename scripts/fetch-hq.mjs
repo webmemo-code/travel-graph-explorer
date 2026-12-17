@@ -1,7 +1,7 @@
 // Fetch each organization's headquarters (Wikidata P159) and its coordinates,
 // so the globe can hang a company over its home city. The coordinates come
 // from the P159 statement's own P625 qualifier when present, else from the
-// headquarters item's P625. Writes public/identity/hq.json.
+// headquarters item's P625, and the country from its P17. Writes public/identity/hq.json.
 //
 //   node scripts/fetch-hq.mjs
 import fs from 'node:fs/promises';
@@ -33,16 +33,19 @@ for (const n of graph.nodes.filter((n) => n.class === 'organizations' && n.wikid
   const place = hq.mainsnak.datavalue?.value?.id;
   let coord = hq.qualifiers?.P625?.[0]?.datavalue?.value;
   let city = place;
+  // The country (P17) keeps the company inside its own country's places on the globe (#161).
+  let country;
   if (place) {
     const e = await entity(place);
     city = e.labels?.en?.value ?? place;
     coord ??= current(e.claims, 'P625')[0]?.mainsnak?.datavalue?.value;
+    country = current(e.claims, 'P17')[0]?.mainsnak?.datavalue?.value?.id;
   }
   if (!coord) {
     console.log(`- ${n.key}: ${city} has no coordinates`);
     continue;
   }
-  out[n.key] = { city, lat: +coord.latitude.toFixed(3), lon: +coord.longitude.toFixed(3) };
+  out[n.key] = { city, ...(country ? { country } : {}), lat: +coord.latitude.toFixed(3), lon: +coord.longitude.toFixed(3) };
   console.log(`+ ${n.key}: ${city}`);
 }
 await fs.writeFile(path.join(ROOT, 'public', 'identity', 'hq.json'), JSON.stringify(out, null, 1) + '\n');

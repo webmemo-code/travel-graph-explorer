@@ -21,7 +21,7 @@ import { CUBE_Y, GHOST_SHELL, MINI, buildSystem, miniGlobePositions } from './sy
 import { buildArticleLayer, type ArticleLayer } from './articles';
 import type { AtlasIndex } from './dome';
 import { haloTexture, makeEmblem, makePortrait } from './portrait';
-import { DOME_R, clearWheel, domeDirection, domeLayout, orgsOverHeadquarters, postKey, topicsOverHotspots, type Headquarters } from '../data/globe';
+import { DOME_R, clearWheel, domeDirection, domeLayout, orgOverlaps, orgsOverHeadquarters, postKey, spreadOrgs, topicsOverHotspots, type Headquarters } from '../data/globe';
 import { FAMILY_PX, WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyPx, familyStats, onWheel, topicWheelLayout, wheelFar, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { buildHub } from './hub';
@@ -487,7 +487,7 @@ export class GraphScene {
     this.articles = buildArticleLayer(graph, geo, this.nodes, this.tree);
     // Topics and companies hang over where they are over-represented, judged
     // on both blogs; companies with a known headquarters move there once it loads.
-    const globe = topicsOverHotspots(graph, geo, this.footprintsFor('both'), ['organizations']);
+    const globe = this.spread(topicsOverHotspots(graph, geo, this.footprintsFor('both'), ['organizations']));
     // Topics have no latitude: they sit on the wheel in the middle instead.
     const wheel = topicWheelLayout(graph);
     wheel.pos.forEach((p, k) => globe.set(k, p));
@@ -984,13 +984,31 @@ export class GraphScene {
     this.applyStyle();
   }
 
+  /**
+   * A company mark's widest size on the globe, whatever the blog filter, so
+   * spreadOrgs gives the same layout for each: styleBox's logo size at the
+   * article count of both blogs together.
+   */
+  private orgDiameter = (key: string) => {
+    const posts = statsFor(this.nodes.get(key)!, 'both')?.posts ?? 0;
+    return Math.max(2.2, Math.min(0.7 + 0.32 * Math.sqrt(posts), 3.6) * 1.5);
+  };
+
+  /** Company marks parted (#161); pairs still overlapping are reported, so a denser snapshot is noticed. */
+  private spread(pos: Map<string, Vec3>): Map<string, Vec3> {
+    const out = spreadOrgs(this.graph, pos, this.orgDiameter);
+    const left = orgOverlaps(this.graph, out, this.orgDiameter);
+    if (left.length) console.warn('company marks still overlap:', left.map((p) => p.join(' / ')).join(', '));
+    return out;
+  }
+
   /** Flags, logos and the article photo atlas arrive after first paint; the scene works without them. */
   /** Companies move over their headquarters; one without stays on its footprint. */
   private async loadHeadquarters() {
     try {
       const hq: Record<string, Headquarters> = await fetch('identity/hq.json').then((r) => r.json());
       const before = this.layouts.graph;
-      this.layouts.graph = orgsOverHeadquarters(this.graph, this.layouts.graph, hq);
+      this.layouts.graph = this.spread(orgsOverHeadquarters(this.graph, this.layouts.graph, hq));
       if (this.view !== 'graph') return;
       this.refitSelection(before);
       if (this.morph) return;

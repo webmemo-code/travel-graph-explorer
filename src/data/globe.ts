@@ -357,6 +357,8 @@ export function topicsOverHotspots(
 
 export interface Headquarters {
   city: string;
+  /** Wikidata id of the headquarters' country, when known. */
+  country?: string;
   lat: number;
   lon: number;
 }
@@ -365,18 +367,29 @@ export interface Headquarters {
  * Hang each company over its headquarters. The cartogram has moved every
  * country, so a raw coordinate would miss its patch; instead the company takes
  * the direction of the nearest place we have, as that place now hangs (Kloten
- * resolves to Zurich, Gaborone to Botswana). Companies sharing a spot fan out.
+ * resolves to Zurich, Gaborone to Botswana). The search stays inside the
+ * headquarters' own country, so Hamburg goes to Germany, not to Denmark's
+ * nearer centre (#161). A known country we have no place in keeps the company
+ * on its footprint rather than over a neighbour (Codex on #180); only a record
+ * without a country takes the nearest place anywhere. Companies sharing a spot fan out.
  */
 export function orgsOverHeadquarters(graph: Graph, pos: Map<string, Vec3>, hq: Record<string, Headquarters>): Map<string, Vec3> {
   const out = new Map(pos);
   const places = graph.nodes.filter((n) => n.class === 'places' && n.geo && pos.has(n.key));
+  const nodes = new Map(graph.nodes.map((n) => [n.key, n]));
+  const tree = placeTree(graph);
+  const countryOf = (key: string) => {
+    const c = ancestorOfType(tree, nodes, key, 'Country');
+    return c ? nodes.get(c)?.wikidata : undefined;
+  };
   const sharing = new Map<string, string[]>();
   for (const [k, h] of Object.entries(hq)) {
     if (!out.has(k)) continue;
     const at = ecef(h.lat, h.lon);
+    const candidates = h.country ? places.filter((p) => countryOf(p.key) === h.country) : places;
     let best = '';
     let bestDot = -2;
-    for (const p of places) {
+    for (const p of candidates) {
       const d = dot(at, ecef(p.geo!.lat, p.geo!.lon));
       if (d > bestDot) [best, bestDot] = [p.key, d];
     }
@@ -393,5 +406,80 @@ export function orgsOverHeadquarters(graph: Graph, pos: Map<string, Vec3>, hq: R
       out.set(k, toVec(scale(norm(add(home, add(scale(t1, fan * Math.cos(a)), scale(t2, fan * Math.sin(a))))), 44)));
     });
   }
+  return out;
+}
+
+/** A tangent at `u`, turned by the golden angle `n` times: fixed for a given company order. */
+function partDirection(u: V, n: number): V {
+  const t1 = norm(cross(u, Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+  const t2 = cross(u, t1);
+  const a = n * 2.399963;
+  return add(scale(t1, Math.cos(a)), scale(t2, Math.sin(a)));
+}
+
+/** Room between two company marks, as a share of their mean diameter. */
+const ORG_GAP = 1.1;
+
+/**
+ * Push company marks apart until none overlaps another (#161). Two companies
+ * can hang over different places that point almost the same way (Hamburg's
+ * 25hours beside Berlin's GetYourGuide), so the fan in orgsOverHeadquarters is
+ * not enough. Each overlapping pair moves apart along the shell, half each,
+ * keeping its own radius, in a fixed key order so the layout is the same on
+ * every load and for every blog filter. `diameter` is a mark's widest size.
+ */
+export function spreadOrgs(graph: Graph, pos: Map<string, Vec3>, diameter: (key: string) => number, rounds = 60): Map<string, Vec3> {
+  const out = new Map(pos);
+  const keys = graph.nodes.filter((n) => n.class === 'organizations' && pos.has(n.key)).map((n) => n.key).sort();
+  // Work on directions: seen from inside the dome, marks overlap by angle, whatever their shell.
+  const p = keys.map((k): V => {
+    const v = pos.get(k)!;
+    return [v.x, v.y, v.z];
+  });
+  const r = p.map((v) => Math.hypot(...v));
+  const u = p.map((v, i) => scale(v, 1 / r[i]));
+  const d = keys.map(diameter);
+  for (let round = 0; round < rounds; round++) {
+    let moved = false;
+    for (let i = 0; i < keys.length; i++)
+      for (let j = i + 1; j < keys.length; j++) {
+        const R = (r[i] + r[j]) / 2;
+        const want = (((d[i] + d[j]) / 2) * ORG_GAP) / R;
+        const gap = add(u[j], scale(u[i], -1));
+        const len = Math.hypot(...gap);
+        if (len >= want) continue;
+        // Exactly on top of each other: part along a tangent turned by the golden angle per
+        // company, so a stack opens into a disc instead of a line.
+        const dir = len > 1e-9 ? scale(gap, 1 / len) : partDirection(u[i], j);
+        const push = (want - len) / 2 + 1e-6;
+        u[i] = norm(add(u[i], scale(dir, -push)));
+        u[j] = norm(add(u[j], scale(dir, push)));
+        moved = true;
+      }
+    if (!moved) break;
+  }
+  const at = u.map((v, i) => scale(v, r[i]));
+  keys.forEach((k, i) => out.set(k, toVec(at[i])));
+  return out;
+}
+
+/**
+ * Company pairs that still overlap, by the same measure spreadOrgs uses: empty after a
+ * successful spread. A cluster too dense to part within its rounds shows up here, the cue
+ * to tune the spacing or show the group as one mark that lists its members (Codex on #180).
+ */
+export function orgOverlaps(graph: Graph, pos: Map<string, Vec3>, diameter: (key: string) => number): [string, string][] {
+  const keys = graph.nodes.filter((n) => n.class === 'organizations' && pos.has(n.key)).map((n) => n.key).sort();
+  const out: [string, string][] = [];
+  for (let i = 0; i < keys.length; i++)
+    for (let j = i + 1; j < keys.length; j++) {
+      const a = pos.get(keys[i])!;
+      const b = pos.get(keys[j])!;
+      const ra = Math.hypot(a.x, a.y, a.z);
+      const rb = Math.hypot(b.x, b.y, b.z);
+      const gap = Math.hypot(a.x / ra - b.x / rb, a.y / ra - b.y / rb, a.z / ra - b.z / rb) * ((ra + rb) / 2);
+      // A hair of slack: spreadOrgs stops exactly at the wanted distance.
+      if (gap < ((diameter(keys[i]) + diameter(keys[j])) / 2) * ORG_GAP * 0.999) out.push([keys[i], keys[j]]);
+    }
   return out;
 }
