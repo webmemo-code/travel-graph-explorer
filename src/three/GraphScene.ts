@@ -272,6 +272,8 @@ export class GraphScene {
     positions: Float32Array;
     buffer: THREE.InterleavedBuffer;
     lastEye: THREE.Vector3;
+    /** The flash start the sound cue last played for (#170): one cue per flash, once it is first drawn. */
+    cuedAt: number | null;
   }>();
   /** Topics a flash showed last frame: repainted once their flash is gone. */
   private flashTopics = new Set<string>();
@@ -817,10 +819,9 @@ export class GraphScene {
           const geometry = new LineSegmentsGeometry().setPositions(positions);
           const buffer = (geometry.getAttribute('instanceStart') as THREE.InterleavedBufferAttribute).data;
           buffer.setUsage(THREE.DynamicDrawUsage);
-          fl = { line: new LineSegments2(geometry, mat), segs, mat, positions, buffer, lastEye: new THREE.Vector3() };
+          fl = { line: new LineSegments2(geometry, mat), segs, mat, positions, buffer, lastEye: new THREE.Vector3(), cuedAt: null };
           this.flashLines.set(f.key, fl);
           this.flashGroup.add(fl.line);
-          this.cb.onCue?.('country'); // the border starts drawing (#170)
         }
         if (fl) {
           // Camera motion changes which segments face the eye. Reuse the
@@ -850,6 +851,12 @@ export class GraphScene {
           fl.mat.color.copy(tint).lerp(this.tmpColor.set(0xffffff), 0.35);
           fl.mat.opacity = BORDER_PEAK * e;
           fl.line.visible = e > 0.003 && fl.line.geometry.instanceCount > 0;
+          // The sound plays when the border is first actually drawn (Codex on #174): not for a far-side
+          // country with nothing facing the eye, but when the camera turns it into view.
+          if (fl.line.visible && fl.cuedAt !== f.start) {
+            fl.cuedAt = f.start;
+            this.cb.onCue?.('country');
+          }
         }
       } else {
         // The cylinder shows through the skin in amber, then settles faint in the agent's colour.
