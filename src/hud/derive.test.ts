@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MAX, breakdownLine, liveStats, readerPlace, NBSP, agentsNote, readingNote, routeLabel, shareLine, type IsArticle } from './derive';
+import { READING_MAX, arrivals, breakdownLine, feedRowIds, liveStats, readerPlace, NBSP, agentsNote, readingNote, routeLabel, shareLine, type IsArticle } from './derive';
 import type { LiveBySite, LiveSnapshot } from '../data/live';
 
 describe('readerPlace', () => {
@@ -140,5 +140,31 @@ describe('AI agents empty note (Codex on #123)', () => {
   it('keeps the no-activity note for a zero count, and none when rows show', () => {
     expect(agentsNote(0, 0)).toBe('No live fetches seen in the last 30 min');
     expect(agentsNote(2, 5)).toBeNull();
+  });
+});
+
+describe('arrivals (#170)', () => {
+  it('has none on the first observation', () => {
+    expect(arrivals(null, ['a', 'b']).size).toBe(0);
+  });
+  it('lists only ids missing from the previous poll', () => {
+    expect([...arrivals(new Set(['a', 'b']), ['b', 'c', 'a', 'd'])]).toEqual(['c', 'd']);
+  });
+  it('counts a row that left and came back as new', () => {
+    const second = new Set(['b']);
+    expect([...arrivals(second, ['a', 'b'])]).toEqual(['a']);
+  });
+});
+
+describe('feedRowIds (#170)', () => {
+  const reader = (post: number) => ({ country: 'Switzerland', city: 'Bern', post });
+  const snap = (readers: ReturnType<typeof reader>[], bots: Record<string, unknown>[] = []) =>
+    ({ readers, readers_status: 'ok', bots }) as unknown as LiveSnapshot;
+  it('takes reader and agent rows of both blogs, resolvable or not', () => {
+    const ids = feedRowIds({
+      travelmemo: snap([reader(1)], [{ bot: 'GPTBot', route: 'entity', kind: 'entity', entity: 'places/x', seconds_ago: 3 }]),
+      reisememo: snap([reader(2)]),
+    });
+    expect(ids).toEqual(['r:travelmemo:Switzerland:Bern:1', 'r:reisememo:Switzerland:Bern:2', 'b:travelmemo:GPTBot:entity:places/x']);
   });
 });

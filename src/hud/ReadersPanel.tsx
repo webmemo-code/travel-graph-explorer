@@ -1,5 +1,7 @@
 import type { Ref } from 'react';
 import { PanelHead } from './PanelHead';
+import { rowClass } from './rowClass';
+import { useBump } from './useBump';
 import { READING_MAX, SPARK_BARS as BARS, breakdownLine, readingNote, type ReadingRow } from './derive';
 
 
@@ -16,13 +18,14 @@ const PAGE_VIEW_DEF = 'One page view is a distinct country, city and page title 
 
 /** Big count of page views, what they were on, their history and the blog split (null hides the split). */
 export function ReadersPanel({ total, articles, other, split, history }: { total: number; articles: number; other: number; split: [number, number] | null; history: number[] }) {
+  const bump = useBump(total);
   const bars = history.slice(-BARS);
   const max = Math.max(1, ...bars);
   return (
     <section className="hud panel readers" aria-label="Page views, last 30 minutes">
       <PanelHead tone="orange" label="Page views · last 30 min" />
       <div className="big-row" title={PAGE_VIEW_DEF}>
-        <b key={total} className="big flick">{total}</b>
+        <b key={bump} className={bump ? 'big bump' : 'big'}>{total}</b>
         <span>{total === 1 ? 'page view' : 'page views'}</span>
         <span className="sr-only">{PAGE_VIEW_DEF}</span>
       </div>
@@ -52,9 +55,10 @@ export function ReadersPanel({ total, articles, other, split, history }: { total
 
 /** One-line readers strip for phones. */
 export function ReadersStrip({ total, articles, split, ref }: { total: number; articles: number; split: [number, number] | null; ref?: Ref<HTMLElement> }) {
+  const bump = useBump(total);
   return (
     <section ref={ref} className="hud readers-strip" aria-label="Page views, last 30 minutes">
-      <b key={total} className="flick">{total}</b>
+      <b key={bump} className={bump ? 'bump' : undefined}>{total}</b>
       <span className="muted" title={PAGE_VIEW_DEF}>{total === 1 ? 'page view' : 'page views'} · 30 min</span>
       <span className="sr-only">{PAGE_VIEW_DEF}</span>
       {total > 0 && <span className="muted strip-articles">· {articles} {articles === 1 ? 'article view' : 'article views'}</span>}
@@ -71,6 +75,7 @@ export function ReadingPanel({
   active,
   follow,
   onFollow,
+  fresh,
 }: {
   rows: ReadingRow[];
   /** All page views in scope, articles or not: explains an empty list (#119). */
@@ -81,6 +86,8 @@ export function ReadingPanel({
   /** Live follow on: the camera flies to each newly seen visitor, reader or bot. */
   follow: boolean;
   onFollow: () => void;
+  /** Rows newly observed in the last poll: they flicker in (#170). */
+  fresh?: ReadonlySet<string>;
 }) {
   const toggle = (
     // An on/off switch (#170): the track says the state, the word stays put.
@@ -95,7 +102,7 @@ export function ReadingPanel({
       <PanelHead tone="orange" label="Now reading" right={toggle} />
       <ul className="rows">
         {rows.slice(0, READING_MAX).map((r) => (
-          <li key={r.id} data-row={r.id} className={r.id === active ? 'flick following' : 'flick'} aria-current={r.id === active || undefined}>
+          <li key={r.id} data-row={r.id} className={rowClass(r.id, active, fresh)} aria-current={r.id === active || undefined}>
             <button onClick={() => r.pick && onPick(r.pick, r.id)} title={r.what}>
               <span className="who">{r.who}</span>
               <span className="what">→ {r.what}</span>

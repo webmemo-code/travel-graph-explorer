@@ -13,7 +13,7 @@ import { ReadersPanel, ReadersStrip, ReadingPanel } from './hud/ReadersPanel';
 import { ServedStrip } from './hud/ServedStrip';
 import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
-import { SPARK_BARS, byFirstSeen, demoHistory, liveStats, observeReaders, readerIds, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type FirstSeen, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
+import { ARRIVE_MS, NONE, SPARK_BARS, arrivals, byFirstSeen, feedRowIds, demoHistory, liveStats, observeReaders, readerIds, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type FirstSeen, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
 import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
@@ -132,6 +132,24 @@ function Viewer({ graph }: { graph: Graph }) {
   const [history, setHistory] = useState<Sample[]>([]);
   // When this viewer first saw each reader row, both blogs (#147): orders the reading list only.
   const [firstSeen, setFirstSeen] = useState<FirstSeen>(() => new Map());
+  // Rows newly observed in the latest poll, both blogs (#170): they flicker in, then the set clears.
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(NONE);
+  const feedSeenRef = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (!liveState) {
+      feedSeenRef.current = null;
+      setFresh(NONE);
+      return;
+    }
+    const ids = feedRowIds(liveState);
+    const next = arrivals(feedSeenRef.current, ids);
+    feedSeenRef.current = new Set(ids);
+    setFresh(next.size ? next : NONE);
+    if (!next.size) return;
+    // Cleared after the cue, so a row mounted later (a filter change, a phone card back from a sheet) doesn't replay it.
+    const t = setTimeout(() => setFresh(NONE), ARRIVE_MS);
+    return () => clearTimeout(t);
+  }, [liveState]);
   useEffect(() => {
     fetch('atlas/articles.json')
       .then((r) => r.json())
@@ -792,9 +810,9 @@ function Viewer({ graph }: { graph: Graph }) {
   };
   // Newest observed first for display only; Follow keeps reading.readers as the feed gives it (#147).
   const readingRows = useMemo(() => byFirstSeen(reading.readers, firstSeen), [reading.readers, firstSeen]);
-  const readingPanel = <ReadingPanel rows={readingRows} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} onFollow={toggleFollow} />;
+  const readingPanel = <ReadingPanel rows={readingRows} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} onFollow={toggleFollow} fresh={fresh} />;
   const retrievalShare = shareLine(graph.system);
-  const agentsPanel = <AgentsPanel rows={reading.bots} count={stats.bots} onPick={pickHit} active={followed} />;
+  const agentsPanel = <AgentsPanel rows={reading.bots} count={stats.bots} onPick={pickHit} active={followed} fresh={fresh} />;
 
   const legendEl = (
       <details className={`hud legend${mobile ? "" : " bottom-left"}`} open>

@@ -1,4 +1,4 @@
-import { LIVE_POLL_MS, type BotTier, type LiveBySite, type LiveSnapshot } from '../data/live';
+import { LIVE_POLL_MS, agentRows, type BotTier, type LiveBySite, type LiveSnapshot } from '../data/live';
 import type { SiteKey, SiteMode } from '../data/types';
 
 export type ReadingRow = {
@@ -201,6 +201,30 @@ export function observeReaders(prev: FirstSeen, ids: Partial<Record<SiteKey, str
 export function byFirstSeen(rows: ReadingRow[], seen: FirstSeen): ReadingRow[] {
   const key = (r: ReadingRow) => seen.get(r.id) ?? { poll: Infinity, pos: 0 };
   return [...rows].sort((a, b) => key(b).poll - key(a).poll || key(a).pos - key(b).pos);
+}
+
+/**
+ * Every row id the live feed holds, both blogs, resolvable or not (#170): what "already
+ * observed" means for arrivals, so a blog filter or the graph loading late never makes
+ * an old row look new. Same ids as the panels' rows.
+ */
+export function feedRowIds(data: LiveBySite): string[] {
+  const readers = (Object.entries(data) as [SiteKey, LiveSnapshot | undefined][]).flatMap(([site, snap]) => (snap?.readers ?? []).map((r) => readerRowId(site, r)));
+  return [...readers, ...agentRows(data, 'both', () => true).map((r) => r.id)];
+}
+
+/** How long a newly observed row keeps its arrival cue (#170): the 1 s flicker plus a beat. */
+export const ARRIVE_MS = 1400;
+
+/** Shared empty set: no row is arriving. */
+export const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * Rows newly observed in this poll (#170): ids not in the previous poll's set. The first
+ * observation (`prev` null) has no arrivals: everything was already there when we looked.
+ */
+export function arrivals(prev: ReadonlySet<string> | null, ids: string[]): Set<string> {
+  return prev ? new Set(ids.filter((id) => !prev.has(id))) : new Set();
 }
 
 /** Rows Now reading shows at most. */

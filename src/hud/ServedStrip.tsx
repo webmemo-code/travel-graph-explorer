@@ -1,6 +1,18 @@
 import type { Ref } from 'react';
 import { PanelHead } from './PanelHead';
 import { SERVED_KEYS, type Served } from './derive';
+import { useBump } from './useBump';
+
+/** One output and its count; the count bumps when it rises (#170). */
+function Pair({ k, n }: { k: string; n: number }) {
+  const bump = useBump(n);
+  return (
+    <span className="pair">
+      {k}
+      <b key={bump} className={bump ? 'bump' : undefined}>{n}</b>
+    </span>
+  );
+}
 
 /** What the live counts cover (#170): the feed's 30-minute window, not every request. */
 const SERVED_TITLE = 'Served · last 30 min';
@@ -12,12 +24,7 @@ const SAMPLE_NOTE = 'Live sample: HTML counts tracked page views, home and archi
  * divider so it is not read as part of the live counts (#170).
  */
 export function ServedStrip({ served, share, list, ref }: { served: Served; share?: string | null; list?: boolean; ref?: Ref<HTMLElement> }) {
-  const pairs = SERVED_KEYS.map((k) => (
-    <span key={k} className="pair">
-      {k}
-      <b key={served[k]} className="flick">{served[k]}</b>
-    </span>
-  ));
+  const pairs = SERVED_KEYS.map((k) => <Pair key={k} k={k} n={served[k]} />);
   const sample = (
     <span className="sample-tag" title={SAMPLE_NOTE}>
       live sample

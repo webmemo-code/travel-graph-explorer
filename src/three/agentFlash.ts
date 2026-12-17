@@ -14,7 +14,7 @@ export const MAX_ACTIVE = 4;
 /** Seconds between two starts, so a batch (e.g. on load) flashes one after another. */
 export const STAGGER_S = 0.4;
 
-// The HUD's flick (index.css @keyframes flick): opacity steps at these fractions.
+// The HUD's former row flick (before #170): opacity steps at these fractions.
 const STEPS: [number, number][] = [[0, 0.2], [0.2, 1], [0.35, 0.45], [0.55, 1], [0.7, 0.75], [1, 1]];
 
 const smoothstep = (a: number, b: number, x: number) => {
