@@ -25,6 +25,7 @@ import { DOME_R, clearWheel, domeDirection, domeLayout, orgsOverHeadquarters, po
 import { FAMILY_PX, WHEEL_MAX, WHEEL_R, WHEEL_R0, articleRadius, familyPx, familyStats, onWheel, topicWheelLayout, wheelFar, wheelLod, wheelPoint, type WheelLod, type WheelSector } from '../data/topicWheel';
 import { buildWheelFx, type WheelFx } from './wheelV2';
 import { buildHub } from './hub';
+import { eclipsing } from './eclipse';
 import { buildSkyFog } from './skyFog';
 import { COUPLING_RADIUS, buildCouplingRing, couplingKind, couplingPoint, type CouplingKind } from './couplingRing';
 import { SERVED_KEYS, type Served } from '../hud/derive';
@@ -184,6 +185,10 @@ interface NodeView extends Box {
   key: string;
   node: GraphNode;
   pickable: boolean;
+  /** A company is selected and this is not it (#161): painted as a ghost, no live colour, still labelled if held. */
+  quiet: boolean;
+  /** Drawn on top of the selected company (#161): hidden, unlabelled and unpickable while it is selected. */
+  eclipsed: boolean;
 }
 
 export interface SceneCallbacks {
@@ -593,7 +598,7 @@ export class GraphScene {
     for (const node of this.graph.nodes) {
       const base = this.layouts.graph.get(node.key)!;
       const main = this.makeBox(node, box, edges, halo, base, hit);
-      this.views.set(node.key, { key: node.key, node, pickable: true, ...main });
+      this.views.set(node.key, { key: node.key, node, pickable: true, quiet: false, eclipsed: false, ...main });
       this.place(main);
     }
   }
@@ -862,6 +867,11 @@ export class GraphScene {
         // The cylinder shows through the skin in amber, then settles faint in the agent's colour.
         const v = this.views.get(f.key);
         if (!v) continue;
+        // Beside a selected company a topic keeps its ghost look: the end-of-flash cleanup restores it (#161).
+        if (v.quiet) {
+          shown.delete(f.key);
+          continue;
+        }
         this.flashTopics.add(f.key);
         v.detail.value = Math.max(v.detail.value, e);
         v.mesh.material.color.lerp(tint, Math.min(1, e * 1.5));
@@ -980,7 +990,10 @@ export class GraphScene {
     try {
       const hq: Record<string, Headquarters> = await fetch('identity/hq.json').then((r) => r.json());
       this.layouts.graph = orgsOverHeadquarters(this.graph, this.layouts.graph, hq);
-      if (this.view !== 'graph' || this.morph) return;
+      if (this.view !== 'graph') return;
+      // A company selected before the file arrived (a ?select= link) was framed at its old spot: frame it again (#161).
+      if (this.soloOrg() && !this.touring) this.select(this.selected);
+      if (this.morph) return;
       const from = new Map([...this.views.values()].map((v) => [v.key, { ...v.base }]));
       this.morph = { from, t0: performance.now(), ms: 1200 };
     } catch {
@@ -1103,6 +1116,34 @@ export class GraphScene {
     return this.footprintsFor(this.mode).get(n.key) ?? null;
   }
 
+  /** The selected company in the globe view, or null (#161). Articles, places and topics keep their own contextual look. */
+  private soloOrg(): string | null {
+    const n = this.selected ? this.nodes.get(this.selected) : undefined;
+    return this.view === 'graph' && n?.class === 'organizations' && this.views.has(n.key) ? n.key : null;
+  }
+
+  /** The agent colour an entity's outline takes, if any: none in How it works, or beside a selected company (#161). */
+  private liveTint(v: NodeView): string | undefined {
+    return this.view === 'graph' && !v.quiet ? this.liveEntities.get(v.key) : undefined;
+  }
+
+  /** Hide what is drawn on top of the selected company, so its logo neither shines through nor takes the click (#161). */
+  private eclipse(solo: string | null) {
+    const sel = solo ? this.views.get(solo) : undefined;
+    // Where each mark settles, not where a morph has it now: the headquarters move may still be under way.
+    const mark = (v: NodeView) => ({ key: v.key, at: this.layouts.graph.get(v.key) ?? v.mesh.position, r: v.face ? Math.max(v.face.scale.x, v.face.scale.y) / 2 : v.size / 2 });
+    const hidden = sel ? eclipsing(mark(sel), [...this.views.values()].map(mark)) : new Set<string>();
+    for (const v of this.views.values()) {
+      v.eclipsed = hidden.has(v.key);
+      if (!v.eclipsed) continue;
+      v.mesh.visible = v.outline.visible = v.halo.visible = false;
+      if (v.face) v.face.visible = false;
+      v.pickable = false;
+      v.labelled = false;
+      this.labels.set(v.key, null, this.anchor(v), v.labelPriority, {});
+    }
+  }
+
   /** Entities and articles to keep lit for the current selection. */
   private highlight(sel = this.selected): { entities: Set<string>; posts: Set<string> } | null {
     if (!sel) return null;
@@ -1165,7 +1206,7 @@ export class GraphScene {
       // With one entity selected, every other flag, logo and face steps back,
       // so a crowded shot reads (#54).
       const other = !!this.selected && this.selected !== node.key;
-      L.face = other ? 0.12 : dim || !present ? 0.2 : orphan ? 0.4 : person ? 1 : 0.7;
+      L.face = other ? 0.12 : this.soloOrg() === node.key ? 1 : dim || !present ? 0.2 : orphan ? 0.4 : person ? 1 : 0.7;
       L.faceTint.copy(person ? FACE_TINT.person : FACE_TINT.emblem);
       L.ghostFace = Math.min(L.face, GHOST_FACE);
     }
@@ -1205,8 +1246,12 @@ export class GraphScene {
           ? 1
           : 2;
 
+    // A selected company is the only coloured entity (#161): the rest, its neighbours
+    // included, paint as ghosts. Articles keep their own lit look as quieter context.
+    const solo = this.soloOrg();
     for (const node of this.graph.nodes) {
       const v = this.views.get(node.key)!;
+      v.quiet = !!solo && node.key !== solo;
       const dim = !!((hl && !hl.entities.has(node.key)) || (this.filter && !this.filter.has(node.key)));
       const s = statsFor(node, this.mode);
       // In "How it works" the mini globe is one object among the floors: its
@@ -1216,7 +1261,7 @@ export class GraphScene {
       v.pickable = (present || !dim) && !noBox;
       // A face replaces the box; an invisible box would still write depth and hide it.
       // An agent's fetch lights the outline up in its colour, even around a flag or logo.
-      const fetched = this.view === 'graph' ? this.liveEntities.get(node.key) : undefined;
+      const fetched = this.liveTint(v);
       v.mesh.visible = !v.face && !noBox;
       v.outline.visible = (!v.face || !!fetched) && !noBox;
       if (v.face) v.face.visible = !noBox;
@@ -1249,6 +1294,7 @@ export class GraphScene {
       v.labelled = !!showMain && !!text;
       v.labelPriority = priority;
     }
+    this.eclipse(solo);
     this.refreshLabels();
 
     // The grey entity links appear only with intent; trip tubes colour with their trip (spotlight()).
@@ -1306,7 +1352,7 @@ export class GraphScene {
     m.roughness = THREE.MathUtils.lerp(GHOST_ROUGH, LIT_ROUGH, s);
     m.opacity = THREE.MathUtils.lerp(L.ghostFill, L.fill, s);
     const o = v.outline.material;
-    const fetched = this.view === 'graph' ? this.liveEntities.get(v.key) : undefined;
+    const fetched = this.liveTint(v);
     if (fetched) {
       // An agent's visit keeps the outline in its tier colour (breathing, see loop).
       setBase(o, this.tmpColor2.set(fetched));
@@ -1315,7 +1361,7 @@ export class GraphScene {
       setBase(o, c);
       o.opacity = THREE.MathUtils.lerp(L.ghostLine, L.line, s);
     }
-    v.halo.visible = L.haloOn && s > 0.5;
+    v.halo.visible = L.haloOn && s > 0.5 && !v.eclipsed;
     setBase(v.halo.material, c);
     v.halo.material.opacity = L.haloOp * s;
     if (v.face) {
@@ -1339,7 +1385,8 @@ export class GraphScene {
     const eye = this.camera.position;
     for (const v of this.views.values()) {
       let target = 0;
-      if (v.hold) target = v.hold > 0 ? 1 : 0;
+      if (v.quiet) target = 0; // beside a selected company, even its neighbours stay grey (#161)
+      else if (v.hold) target = v.hold > 0 ? 1 : 0;
       else if (inside) {
         // Aim at the rendered centre: a topic stands lift units above its wheel point.
         const d = this.tmp.set(v.base.x - eye.x, v.base.y + v.lift - eye.y, v.base.z - eye.z);
@@ -1353,7 +1400,7 @@ export class GraphScene {
     const flick = this.live.group.visible && inside;
     for (const key of this.visited) {
       const v = this.views.get(key);
-      if (v) v.flick = flick ? flicker(t, hash(key)) : 0;
+      if (v) v.flick = flick && !v.quiet ? flicker(t, hash(key)) : 0;
     }
     for (const v of this.views.values()) {
       const s = Math.max(v.spot, v.flick);
@@ -2455,7 +2502,7 @@ export class GraphScene {
     if (this.live.group.visible)
       for (const key of this.liveEntities.keys()) {
         const b = this.views.get(key);
-        if (!b || b === v) continue;
+        if (!b || b === v || b.quiet) continue;
         b.outline.scale.set(b.size, b.height, b.size).multiplyScalar(1.04 * (1.05 + 0.15 * Math.sin(t * 3)));
         b.outline.material.opacity = 0.65 + 0.35 * Math.sin(t * 3);
       }
