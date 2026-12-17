@@ -367,7 +367,7 @@ export class GraphScene {
   private focusCore: THREE.LineSegments | null = null;
   private focusGlow: LineSegments2 | null = null;
   /** Camera and portrait pose the focus lines were last laid out for; unchanged means no buffer upload. */
-  private focusPose = new Float64Array(20).fill(NaN);
+  private focusPose = new Float64Array(21).fill(NaN);
   private hotLines = new THREE.Group();
   private hotMats: LineMaterial[] = [];
   /** Footprints per site mode, computed on first use. */
@@ -1689,7 +1689,8 @@ export class GraphScene {
     const face = f.b.face;
     const radius = (face.scale.y / 2) * COUPLING_RADIUS;
     // Only when the camera or the portrait moved: a still frame uploads nothing.
-    const pose = [...this.camera.matrixWorld.elements, face.position.x, face.position.y, face.position.z, radius];
+    const viewH = this.container.clientHeight;
+    const pose = [...this.camera.matrixWorld.elements, face.position.x, face.position.y, face.position.z, radius, viewH];
     if (pose.every((x, i) => x === this.focusPose[i])) return;
     this.focusPose.set(pose);
     const pos = this.focusCore.geometry.attributes.position as THREE.BufferAttribute;
@@ -1708,7 +1709,7 @@ export class GraphScene {
     (glow.array as Float32Array).set(pos.array as Float32Array);
     glow.needsUpdate = true;
     this.focusGlow.geometry.computeBoundingSphere();
-    this.couplingRing.place(face.position, radius, this.camera, used);
+    this.couplingRing.place(face.position, radius, this.camera, used, viewH);
   }
 
   // ---------- selection & camera ----------

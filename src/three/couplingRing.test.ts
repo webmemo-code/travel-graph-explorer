@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { couplingKind, couplingPoint } from './couplingRing';
+import { COUPLING_ANGLE, COUPLING_NAME, couplingKind, couplingLabelAnchor, couplingPoint, type CouplingKind } from './couplingRing';
 import { buildHub, hubFade } from './hub';
 
 const camera = (pos: [number, number, number]) => {
@@ -37,6 +37,22 @@ describe('coupling ring (#88)', () => {
     const p = couplingPoint(new THREE.Vector3(), 1, 'trips', cam);
     expect(p.x).toBeCloseTo(0, 6);
     expect(Math.hypot(p.y, p.z)).toBeCloseTo(1, 6);
+  });
+});
+
+describe('coupling point labels (#181)', () => {
+  it('names every point', () => {
+    for (const kind of Object.keys(COUPLING_ANGLE) as CouplingKind[]) expect(COUPLING_NAME[kind]).toMatch(/^[A-Z]/);
+    expect(COUPLING_NAME.articles).toBe('Articles');
+  });
+
+  it('anchors each name on the side facing the ring, so the text reads outward', () => {
+    expect(couplingLabelAnchor('trips')).toEqual([0, 0.5]); // right: text starts at its left edge
+    expect(couplingLabelAnchor('places')).toEqual([1, 0.5]); // left: text ends at its right edge
+    expect(couplingLabelAnchor('people')).toEqual([0.5, 0]); // top: text above the point
+    expect(couplingLabelAnchor('articles')).toEqual([0.5, 1]); // bottom: text below
+    expect(couplingLabelAnchor('organizations')).toEqual([0, 0]); // top-right corner
+    expect(couplingLabelAnchor('topics')).toEqual([1, 0]); // top-left corner
   });
 });
 

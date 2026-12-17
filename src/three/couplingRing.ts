@@ -6,7 +6,10 @@
 // line leaves from its kind's point: articles from the bottom (they lie on the
 // skin), places left, topics top-left, the other author top, companies
 // top-right, trips right. Nothing is a crisp line, so the fog stays.
+// Each point carries a small name outside the band (#181), so the layout needs no memory.
 import * as THREE from 'three';
+import { CLASS_NAMES } from '../data/model';
+import { makeLabel } from './label';
 
 export type CouplingKind = 'articles' | 'places' | 'topics' | 'people' | 'organizations' | 'trips';
 
@@ -26,6 +29,30 @@ export const COUPLING_RADIUS = 1.75;
 /** The kind of target a focus line runs to, from its entity class (a post key is an article). */
 export function couplingKind(cls: string | undefined): CouplingKind {
   return cls === 'places' || cls === 'topics' || cls === 'people' || cls === 'organizations' || cls === 'trips' ? cls : 'articles';
+}
+
+/** What each point's label says. */
+export const COUPLING_NAME: Record<CouplingKind, string> = {
+  articles: 'Articles',
+  places: CLASS_NAMES.places,
+  topics: CLASS_NAMES.topics,
+  people: CLASS_NAMES.people,
+  organizations: CLASS_NAMES.organizations,
+  trips: CLASS_NAMES.trips,
+};
+
+/** Label text height in pixels. */
+const LABEL_PX = 18;
+/** Below this ring radius on screen (pixels) the names would crowd the face: hide them. */
+export const LABEL_MIN_RING_PX = 45;
+
+/**
+ * Sprite anchor of `kind`'s label: the corner or edge midpoint nearest the ring, so the text
+ * reads outward from its point (right of trips, below articles, up-left of topics).
+ */
+export function couplingLabelAnchor(kind: CouplingKind): [number, number] {
+  const a = COUPLING_ANGLE[kind];
+  return [0.5 - 0.5 * Math.round(Math.cos(a)), 0.5 - 0.5 * Math.round(Math.sin(a))];
 }
 
 const right = new THREE.Vector3();
@@ -81,7 +108,8 @@ void main() {
 /** The rings and points, drawn as one soft billboard; `place` moves it each frame. */
 export function buildCouplingRing(color: THREE.ColorRepresentation, core: THREE.ColorRepresentation = '#141414'): {
   group: THREE.Group;
-  place(center: THREE.Vector3, radius: number, camera: THREE.Camera, used: Set<CouplingKind>): void;
+  /** `viewH` is the viewport height in pixels: the labels keep a constant text size. */
+  place(center: THREE.Vector3, radius: number, camera: THREE.Camera, used: Set<CouplingKind>, viewH: number): void;
 } {
   const group = new THREE.Group();
   group.visible = false;
@@ -99,19 +127,37 @@ export function buildCouplingRing(color: THREE.ColorRepresentation, core: THREE.
     m.scale.setScalar(0.34);
     m.renderOrder = 21;
     group.add(m);
-    return { kind, mat };
+    // The name sits just past the disc, anchored on its side away from the ring.
+    const label = makeLabel(COUPLING_NAME[kind], { color: '#F3E7D3', plain: true });
+    const a = COUPLING_ANGLE[kind];
+    label.position.set(Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0.002);
+    label.center.set(...couplingLabelAnchor(kind));
+    label.renderOrder = 22;
+    group.add(label);
+    return { kind, mat, label };
   });
+  const toCam = new THREE.Vector3();
   return {
     group,
-    place(center, radius, camera, used) {
+    place(center, radius, camera, used, viewH) {
       group.visible = true;
       group.position.copy(center);
       group.quaternion.copy(camera.quaternion);
       group.scale.setScalar(radius);
       // A kind with lines glows; the others stay as dim discs on the band.
+      // Labels: sizeAttenuation is off, so a sprite's world scale maps to a fixed pixel height;
+      // divide out the group's scale. Hidden while the ring is too small to hold them.
+      const p11 = camera.projectionMatrix.elements[5];
+      const dist = Math.max(toCam.setFromMatrixPosition(camera.matrixWorld).distanceTo(center), 1e-6);
+      const ringPx = ((radius * p11) / dist) * (viewH / 2);
+      const k = 2 / (p11 * Math.max(viewH, 1)) / radius;
       for (const p of points) {
-        p.mat.uniforms.uOn.value = used.has(p.kind) ? 1 : 0;
-        p.mat.uniforms.uA.value = used.has(p.kind) ? 0.85 : 0.35;
+        const on = used.has(p.kind);
+        p.mat.uniforms.uOn.value = on ? 1 : 0;
+        p.mat.uniforms.uA.value = on ? 0.85 : 0.35;
+        p.label.visible = ringPx >= LABEL_MIN_RING_PX;
+        p.label.material.opacity = on ? 0.95 : 0.45;
+        p.label.scale.set(LABEL_PX * p.label.userData.aspect * k, LABEL_PX * k, 1);
       }
     },
   };
