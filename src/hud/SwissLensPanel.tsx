@@ -3,7 +3,7 @@ import { geoMercator, geoPath } from 'd3-geo';
 import type { Atlas } from '../data/atlas';
 import type { SiteKey } from '../data/types';
 import { SWISS_NODE, type SwissLens } from './swissLens';
-import { LENS_H, LENS_W, MAP_BOX, RIM, layoutLens, type Project } from './swissLensLayout';
+import { LENS_H, LENS_W, layoutLens, lensFrame, type Project } from './swissLensLayout';
 
 interface Props {
   lens: SwissLens;
@@ -53,13 +53,15 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
   // SVG ids must be unique on the page; useId's colons are not valid in url(#…).
   const uid = `sl${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const ch = atlas.byNode.get(SWISS_NODE);
+  // Only Swiss reads: the map fills the inset; with countries abroad it sits inside their ring (#167).
+  const frame = lensFrame(lens);
   const { outline, project } = useMemo(() => {
     if (!ch) return { outline: null, project: (() => null) as Project };
-    const proj = geoMercator().fitExtent(MAP_BOX, ch);
+    const proj = geoMercator().fitExtent(frame.map, ch);
     const project: Project = (lat, lon) => proj([lon, lat]) ?? null;
     return { outline: geoPath(proj)(ch), project };
-  }, [ch]);
-  const layout = useMemo(() => layoutLens(lens, project), [lens, project]);
+  }, [ch, frame]);
+  const layout = useMemo(() => layoutLens(lens, project, frame.rim), [lens, project, frame]);
 
   // Held while the pointer or keyboard focus is inside: either one keeps the inset.
   const inside = useRef({ pointer: false, focus: false });
@@ -135,7 +137,7 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
             <path className="swiss-outline" d={outline} fill={`url(#${uid}land)`} />
           </>
         )}
-        {layout.abroad.length > 0 && <ellipse className="swiss-rim-ring" cx={RIM.cx} cy={RIM.cy} rx={RIM.rx} ry={RIM.ry} />}
+        {layout.abroad.length > 0 && <ellipse className="swiss-rim-ring" cx={frame.rim.cx} cy={frame.rim.cy} rx={frame.rim.rx} ry={frame.rim.ry} />}
         {layout.arcs.map((a, i) => {
           const w = 1.2 + 0.4 * Math.min(a.n - 1, 4);
           return (
@@ -162,7 +164,7 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
               <title>{o.city}</title>
             </circle>
             {o.label && (
-              <text className="swiss-city" x={o.x + o.r + 3} y={o.y - o.r - 2}>
+              <text className="swiss-city" x={o.lx} y={o.ly}>
                 {o.city}
               </text>
             )}

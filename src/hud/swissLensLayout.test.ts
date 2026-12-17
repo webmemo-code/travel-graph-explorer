@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ABROAD, MAX_LABELS, MIN_GAP_DEG, RIM, arcPath, layoutLens, mapBearing, spreadAngles, type Project } from './swissLensLayout';
+import { CITY_FONT, MAX_ABROAD, MAX_LABELS, MIN_GAP_DEG, RING_FRAME, CLOSE_FRAME, LABEL_GAP, LENS_H, LENS_W, lensFrame, arcPath, layoutLens, mapBearing, spreadAngles, type Project } from './swissLensLayout';
 import { SWISS_NODE, type Read, type SwissLens } from './swissLens';
 
 // A flat test projection: 10 px per degree from 45N 5E.
@@ -27,12 +27,21 @@ describe('arcPath', () => {
 describe('layoutLens (#130)', () => {
   it('places origins and rings through the projection, growing with activity', () => {
     const l = layoutLens({ ...empty, origins: [origin('bern', 47, 7, 3)], local: [read(1, 'bern'), read(1, null, SWISS_NODE, 2)] }, project);
-    expect(l.origins).toEqual([{ key: 'bern', city: 'bern', x: 20, y: 10, r: 4.5, label: true }]);
+    expect(l.origins).toEqual([{ key: 'bern', city: 'bern', x: 20, y: 10, r: 4.5, label: true, lx: 27.5, ly: 33.5 }]);
     expect(l.rings).toEqual([{ id: 'travelmemo:1', site: 'travelmemo', post: 1, x: 30, y: 20, r: 7 }]);
   });
   it('draws an arc only from a known origin', () => {
     const l = layoutLens({ ...empty, origins: [origin('bern', 47, 7)], local: [read(1, 'bern'), read(2, null)] }, project);
     expect(l.arcs.map((a) => a.id)).toEqual(['travelmemo:1:bern']);
+  });
+  it('puts a city label below its dot when above it would cross the top edge (#178)', () => {
+    // Thayngen in the Swiss-only frame projects to about y=17.6; Bern sits well below the edge.
+    const at: Project = (lat) => (lat > 47.7 ? [300, 17.6] : [250, 120]);
+    const l = layoutLens({ ...empty, origins: [origin('thayngen', 47.75, 8.7, 5), origin('bern', 46.95, 7.45, 5)] }, at);
+    const [north, bern] = l.origins;
+    expect(north.ly - CITY_FONT).toBeGreaterThanOrEqual(0); // the whole label is inside
+    expect(north.ly).toBeGreaterThan(north.y); // below the dot
+    expect(bern.ly).toBeLessThan(bern.y); // above, as always
   });
   it('labels only the busiest origins', () => {
     const origins = Array.from({ length: MAX_LABELS + 2 }, (_, i) => origin(`c${i}`, 46 + i * 0.1, 7, i + 1));
@@ -46,9 +55,9 @@ describe('layoutLens (#130)', () => {
     ];
     const l = layoutLens({ ...empty, origins: [origin('bern', 47, 7)], abroad }, project);
     const [norway, japan] = l.abroad;
-    expect(norway.y).toBeLessThan(RIM.cy - RIM.ry * 0.9); // north: top of the ring
+    expect(norway.y).toBeLessThan(RING_FRAME.rim.cy - RING_FRAME.rim.ry * 0.9); // north: top of the ring
     expect(norway.anchor).toBe('middle');
-    expect(japan.x).toBeGreaterThan(RIM.cx + RIM.rx * 0.9); // east: right of the ring
+    expect(japan.x).toBeGreaterThan(RING_FRAME.rim.cx + RING_FRAME.rim.rx * 0.9); // east: right of the ring
     expect(japan.anchor).toBe('start');
     expect(l.arcs.map((a) => a.b)).toEqual([
       [norway.x, norway.y],
@@ -101,5 +110,29 @@ describe('spreadAngles', () => {
   it('separates a full ring of countries pointing the same way', () => {
     const out = spreadAngles(Array.from({ length: MAX_ABROAD }, () => 90));
     expect(Math.min(...gaps(out))).toBeGreaterThan(MIN_GAP_DEG - 0.1);
+  });
+});
+
+describe('lensFrame (#167)', () => {
+  const area = ([[l, t], [r, b]]: [[number, number], [number, number]]) => (r - l) * (b - t);
+  it('fills the inset with the map when no country abroad is shown', () => {
+    expect(lensFrame({ abroad: [] })).toBe(CLOSE_FRAME);
+    expect(area(CLOSE_FRAME.map)).toBeGreaterThan(2.5 * area(RING_FRAME.map));
+    const [[l, t], [r, b]] = CLOSE_FRAME.map;
+    expect(l).toBeGreaterThanOrEqual(0);
+    expect(t).toBeGreaterThanOrEqual(0);
+    expect(r).toBeLessThanOrEqual(LENS_W);
+    expect(b).toBeLessThanOrEqual(LENS_H);
+  });
+  it('keeps the map inside the ring, with room for labels beside and below it', () => {
+    expect(lensFrame({ abroad: [{} as never] })).toBe(RING_FRAME);
+    const { map, rim } = RING_FRAME;
+    // Edge midpoints of the map box lie inside the ring.
+    for (const [x, y] of [[map[0][0], rim.cy], [map[1][0], rim.cy], [rim.cx, map[0][1]], [rim.cx, map[1][1]]])
+      expect(((x - rim.cx) / rim.rx) ** 2 + ((y - rim.cy) / rim.ry) ** 2).toBeLessThan(1);
+    // An east or west label as long as "United Arab Emirates" (about 125 units) and one
+    // hanging below still fit the viewBox.
+    expect(rim.cx + rim.rx + LABEL_GAP + 4 + 125).toBeLessThanOrEqual(LENS_W);
+    expect(rim.cy + rim.ry + LABEL_GAP + 4 + 10).toBeLessThanOrEqual(LENS_H);
   });
 });
