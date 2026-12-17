@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_FONT, MAX_ABROAD, MAX_LABELS, MIN_GAP_DEG, RING_FRAME, CLOSE_FRAME, LABEL_GAP, LENS_H, LENS_W, lensFrame, arcPath, layoutLens, mapBearing, ringText, spreadAngles, textBox, type Project } from './swissLensLayout';
+import { CITY_FONT, MAX_ABROAD, MAX_LABELS, MIN_GAP_DEG, RING_FRAME, CLOSE_FRAME, LABEL_GAP, LENS_H, LENS_W, lensFrame, arcPath, layoutLens, mapBearing, pressesRing, ringText, ringsAt, spreadAngles, textBox, type Project } from './swissLensLayout';
 import { SWISS_NODE, type Read, type SwissLens } from './swissLens';
 
 // A flat test projection: 10 px per degree from 45N 5E.
@@ -89,6 +89,30 @@ describe('unnamed rings stay reachable (#189)', () => {
     expect(ringText('Gstaad', 'Arnensee hike')).toBe('Gstaad · Arnensee hike');
     expect(ringText(null, 'Arnensee hike')).toBe('Arnensee hike');
     expect(ringText('Gstaad', null)).toBe('Gstaad · Article');
+  });
+});
+
+describe('rings on one spot and keys (Codex on #190)', () => {
+  it('lists both language versions of an article on one spot, whichever ring was tapped', () => {
+    // Travelmemo 12370 and Reisememo 15242 (Fluhalp) resolve to the same point.
+    const at: Project = () => [300, 200];
+    const l = layoutLens(
+      { ...empty, local: [read(12370, null, SWISS_NODE, 1, 'travelmemo', 46, 7.8, 'Zermatt'), read(15242, null, SWISS_NODE, 1, 'reisememo', 46, 7.8, 'Zermatt')] },
+      at,
+    );
+    for (const r of l.rings) expect(ringsAt(l.rings, r.id).map((x) => x.post).sort()).toEqual([12370, 15242]);
+    expect(ringsAt(l.rings, l.rings[1].id)[0].id).toBe(l.rings[1].id); // the picked one first
+  });
+  it('keeps rings apart that are not on one spot, and nothing for no pick', () => {
+    const rings = [
+      { id: 'a', x: 0, y: 0 },
+      { id: 'b', x: 30, y: 0 },
+    ];
+    expect(ringsAt(rings, 'a').map((r) => r.id)).toEqual(['a']);
+    expect(ringsAt(rings, null)).toEqual([]);
+  });
+  it('presses on Enter and Space only', () => {
+    expect(['Enter', ' ', 'Tab', 'Escape', 'a'].map(pressesRing)).toEqual([true, true, false, false, false]);
   });
 });
 

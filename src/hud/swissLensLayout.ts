@@ -126,6 +126,20 @@ type Box = [number, number, number, number];
 /** What a destination ring says when picked or read aloud (#189): "Gstaad · Arnensee hike", or the title alone. */
 export const ringText = (name: string | null, title: string | null) => [name, title ?? 'Article'].filter(Boolean).join(' · ');
 
+/**
+ * The rings a pick of `id` stands for (Codex on #190): itself and every ring whose centre lies
+ * within `near` viewBox units, so articles on one spot (the EN and DE Fluhalp posts) share one
+ * tap target and are all listed. Picked ring first, the rest in drawing order.
+ */
+export function ringsAt<T extends Pick<RingMark, 'id' | 'x' | 'y'>>(rings: T[], id: string | null, near = 6): T[] {
+  const at = rings.find((r) => r.id === id);
+  if (!at) return [];
+  return [at, ...rings.filter((r) => r !== at && Math.hypot(r.x - at.x, r.y - at.y) <= near)];
+}
+
+/** Keys that press a ring, as on any button (WAI-ARIA button pattern): Enter and Space. */
+export const pressesRing = (key: string) => key === 'Enter' || key === ' ';
+
 /** Rough text box of a label at baseline `y`: glyphs average a bit over half the font size wide. */
 export function textBox(x: number, y: number, text: string, anchor: 'start' | 'middle' | 'end'): Box {
   const w = text.length * CITY_FONT * 0.56;

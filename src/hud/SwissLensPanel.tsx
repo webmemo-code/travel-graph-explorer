@@ -3,7 +3,7 @@ import { geoMercator, geoPath } from 'd3-geo';
 import type { Atlas } from '../data/atlas';
 import type { SiteKey } from '../data/types';
 import { SWISS_NODE, type SwissLens } from './swissLens';
-import { LENS_H, LENS_W, layoutLens, lensFrame, ringText, type Project } from './swissLensLayout';
+import { LENS_H, LENS_W, layoutLens, lensFrame, pressesRing, ringText, ringsAt, type Project } from './swissLensLayout';
 
 interface Props {
   lens: SwissLens;
@@ -65,8 +65,9 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
 
   // The destination ring picked by tap, click, hover or keyboard (#189): its place and article
   // show under the map, since a ring's own label may have had no room. Gone once its ring is.
+  // A pick lists every ring on its spot (Codex on #190): one tap reaches both language versions.
   const [pickedId, setPicked] = useState<string | null>(null);
-  const picked = layout.rings.find((r) => r.id === pickedId) ?? null;
+  const picked = ringsAt(layout.rings, pickedId);
 
   // Held while the pointer or keyboard focus is inside: either one keeps the inset.
   const inside = useRef({ pointer: false, focus: false });
@@ -168,6 +169,11 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
               e.stopPropagation();
               setPicked(r.id);
             }}
+            onKeyDown={(e) => {
+              if (!pressesRing(e.key)) return;
+              e.preventDefault(); // Space would scroll the page
+              setPicked(r.id);
+            }}
           >
             <circle className="halo" cx={r.x} cy={r.y} r={r.r} filter={`url(#${uid}glow)`} />
             {/* A finger-sized target around the small ring. */}
@@ -207,9 +213,12 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
           </g>
         ))}
       </svg>
-      <p className="swiss-pick" aria-live="polite">
-        {picked ? `→ ${ringText(picked.name, titleOf(picked.site, picked.post))}` : layout.rings.length > 0 ? 'Tap or tab to a ring to see where a read lands' : ''}
-      </p>
+      {/* Full titles, wrapped: a phone has no hover to read a cut-off one (Codex on #190). */}
+      <div className="swiss-pick" aria-live="polite">
+        {picked.length > 0
+          ? picked.map((r) => <p key={r.id}>{`→ ${ringText(r.name, titleOf(r.site, r.post))}`}</p>)
+          : layout.rings.length > 0 && <p className="hint">Tap or tab to a ring to see where a read lands</p>}
+      </div>
       {/* Only what went missing: a count of 0 read like a failure next to a fully mapped map. */}
       {(lens.unknownOrigin > 0 || lens.unmapped > 0 || layout.more > 0) && (
         <div className="swiss-foot">
