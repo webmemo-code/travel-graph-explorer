@@ -5,8 +5,8 @@ import { TIER_LABELS, agentsNote, routeLabel, type ReadingRow } from './derive';
 import { AGENT_ROWS, botIcon } from '../data/live';
 
 /** AI agent fetches, newest first; each row flies to its target. */
-export function AgentsPanel({ rows, count, onPick, active, fresh }: { rows: ReadingRow[]; count: number; onPick: (key: string, row?: string) => void; active?: string | null; fresh?: ReadonlySet<string> }) {
-  const bump = useBump(count);
+export function AgentsPanel({ rows, count, onPick, active, fresh, scope }: { rows: ReadingRow[]; count: number; onPick: (key: string, row?: string) => void; active?: string | null; fresh?: ReadonlySet<string>; scope?: string }) {
+  const bump = useBump(count, scope);
   return (
     <section className="hud panel agents" aria-label="AI agents">
       <PanelHead tone="jade" label="AI agents" right={<span key={bump} className={bump ? 'bump' : undefined}>{count} {count === 1 ? 'fetch' : 'fetches'}</span>} />

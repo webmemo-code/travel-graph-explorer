@@ -17,8 +17,8 @@ function SplitBar({ split }: { split: [number, number] }) {
 const PAGE_VIEW_DEF = 'One page view is a distinct country, city and page title in GA4 Realtime over the last 30 minutes, not a person. Only views recorded while analytics is allowed count: a page opened before the visitor accepts analytics may be missing.';
 
 /** Big count of page views, what they were on, their history and the blog split (null hides the split). */
-export function ReadersPanel({ total, articles, other, split, history }: { total: number; articles: number; other: number; split: [number, number] | null; history: number[] }) {
-  const bump = useBump(total);
+export function ReadersPanel({ total, articles, other, split, history, scope }: { total: number; articles: number; other: number; split: [number, number] | null; history: number[]; scope?: string }) {
+  const bump = useBump(total, scope);
   const bars = history.slice(-BARS);
   const max = Math.max(1, ...bars);
   return (
@@ -54,8 +54,8 @@ export function ReadersPanel({ total, articles, other, split, history }: { total
 }
 
 /** One-line readers strip for phones. */
-export function ReadersStrip({ total, articles, split, ref }: { total: number; articles: number; split: [number, number] | null; ref?: Ref<HTMLElement> }) {
-  const bump = useBump(total);
+export function ReadersStrip({ total, articles, split, ref, scope }: { total: number; articles: number; split: [number, number] | null; ref?: Ref<HTMLElement>; scope?: string }) {
+  const bump = useBump(total, scope);
   return (
     <section ref={ref} className="hud readers-strip" aria-label="Page views, last 30 minutes">
       <b key={bump} className={bump ? 'bump' : undefined}>{total}</b>

@@ -4,8 +4,8 @@ import { SERVED_KEYS, type Served } from './derive';
 import { useBump } from './useBump';
 
 /** One output and its count; the count bumps when it rises (#170). */
-function Pair({ k, n }: { k: string; n: number }) {
-  const bump = useBump(n);
+function Pair({ k, n, scope }: { k: string; n: number; scope?: string }) {
+  const bump = useBump(n, scope);
   return (
     <span className="pair">
       {k}
@@ -23,8 +23,8 @@ const SAMPLE_NOTE = 'Live sample: HTML counts tracked page views, home and archi
  * `share` is the 30-day AI-crawler breakdown from system.json (#122), set apart under a
  * divider so it is not read as part of the live counts (#170).
  */
-export function ServedStrip({ served, share, list, ref }: { served: Served; share?: string | null; list?: boolean; ref?: Ref<HTMLElement> }) {
-  const pairs = SERVED_KEYS.map((k) => <Pair key={k} k={k} n={served[k]} />);
+export function ServedStrip({ served, share, list, ref, scope }: { served: Served; share?: string | null; list?: boolean; ref?: Ref<HTMLElement>; scope?: string }) {
+  const pairs = SERVED_KEYS.map((k) => <Pair key={k} k={k} n={served[k]} scope={scope} />);
   const sample = (
     <span className="sample-tag" title={SAMPLE_NOTE}>
       live sample

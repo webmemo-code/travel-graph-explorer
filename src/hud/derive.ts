@@ -220,11 +220,47 @@ export const ARRIVE_MS = 1400;
 export const NONE: ReadonlySet<string> = new Set();
 
 /**
- * Rows newly observed in this poll (#170): ids not in the previous poll's set. The first
- * observation (`prev` null) has no arrivals: everything was already there when we looked.
+ * The row ids of each healthy feed stream (#170): `<site>:readers` when that blog's readers
+ * came back ok, `<site>:bots` whenever its snapshot came back. Every row, resolvable or not,
+ * so the graph loading late never makes an old row look new. Same ids as the panels' rows.
  */
-export function arrivals(prev: ReadonlySet<string> | null, ids: string[]): Set<string> {
-  return prev ? new Set(ids.filter((id) => !prev.has(id))) : new Set();
+export function feedStreams(data: LiveBySite): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const [site, snap] of Object.entries(data) as [SiteKey, LiveSnapshot | undefined][]) {
+    if (!snap) continue;
+    if (snap.readers_status === 'ok') out.set(`${site}:readers`, snap.readers.map((r) => readerRowId(site, r)));
+    out.set(`${site}:bots`, agentRows({ [site]: snap }, site, () => true).map((r) => r.id));
+  }
+  return out;
+}
+
+/** The last healthy observation of each stream, for arrivals (#170). */
+export type FeedBaseline = ReadonlyMap<string, ReadonlySet<string>>;
+
+/**
+ * Rows newly observed in this poll (#170), per stream. A stream seen for the first time is
+ * seeded silently (everything was already there when we looked). A stream missing or in
+ * error this poll keeps its last healthy baseline, so rows coming back after an outage are
+ * not new; a row that left a healthy snapshot and returns later is.
+ */
+export function observeArrivals(prev: FeedBaseline, data: LiveBySite): { baseline: FeedBaseline; fresh: Set<string> } {
+  const baseline = new Map(prev);
+  const fresh = new Set<string>();
+  for (const [stream, ids] of feedStreams(data)) {
+    const before = prev.get(stream);
+    if (before) for (const id of ids) if (!before.has(id)) fresh.add(id);
+    baseline.set(stream, new Set(ids));
+  }
+  return { baseline, fresh };
+}
+
+/**
+ * The arrivals to cue in what is on screen now (#170): only in the scope (blog filter, view,
+ * phone cards) they were observed in, so a filter change or a remount inside the cue window
+ * never replays the animation on rows that were already there.
+ */
+export function cuedArrivals(state: { ids: ReadonlySet<string>; scope: string }, scope: string): ReadonlySet<string> {
+  return state.scope === scope ? state.ids : NONE;
 }
 
 /** Rows Now reading shows at most. */
