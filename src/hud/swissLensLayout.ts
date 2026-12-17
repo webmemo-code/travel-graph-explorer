@@ -48,6 +48,8 @@ export const LABEL_GAP = 10;
 export const MAX_ABROAD = 8;
 /** Least angle between two abroad marks, so their labels do not collide. */
 export const MIN_GAP_DEG = 20;
+/** The tallest city label, in viewBox units: .swiss-city is 19px on phones (index.css). */
+export const CITY_FONT = 19;
 /** Origin cities that carry a name label (the busiest). */
 export const MAX_LABELS = 4;
 /** Where directions are measured from: the middle of Switzerland (the globe's focus). */
@@ -63,6 +65,9 @@ export interface OriginMark {
   y: number;
   r: number;
   label: boolean;
+  /** Where the city label goes: above-right of the dot, or below it near the top edge (#178). */
+  lx: number;
+  ly: number;
 }
 export interface RingMark {
   id: string;
@@ -184,7 +189,12 @@ export function layoutLens(lens: SwissLens, project: Project, rim: Rim = lensFra
     const p = project(o.lat, o.lon);
     if (!p) continue;
     at.set(o.key, p);
-    origins.push({ key: o.key, city: o.city, x: p[0], y: p[1], r: grow(2.5, 1, o.n), label: busiest.has(o.key) });
+    const r = grow(2.5, 1, o.n);
+    // Above-right of the dot; a city so far north that its label would cross the top edge
+    // (the Swiss-only frame reaches y=14) gets it below the dot instead.
+    const above = p[1] - r - 2;
+    const ly = above - CITY_FONT < 0 ? p[1] + r + CITY_FONT : above;
+    origins.push({ key: o.key, city: o.city, x: p[0], y: p[1], r, label: busiest.has(o.key), lx: p[0] + r + 3, ly });
   }
 
   // One ring per Swiss article, grown by every row that reads it.

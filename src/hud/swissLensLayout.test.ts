@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ABROAD, MAX_LABELS, MIN_GAP_DEG, RING_FRAME, CLOSE_FRAME, LABEL_GAP, LENS_H, LENS_W, lensFrame, arcPath, layoutLens, mapBearing, spreadAngles, type Project } from './swissLensLayout';
+import { CITY_FONT, MAX_ABROAD, MAX_LABELS, MIN_GAP_DEG, RING_FRAME, CLOSE_FRAME, LABEL_GAP, LENS_H, LENS_W, lensFrame, arcPath, layoutLens, mapBearing, spreadAngles, type Project } from './swissLensLayout';
 import { SWISS_NODE, type Read, type SwissLens } from './swissLens';
 
 // A flat test projection: 10 px per degree from 45N 5E.
@@ -27,12 +27,21 @@ describe('arcPath', () => {
 describe('layoutLens (#130)', () => {
   it('places origins and rings through the projection, growing with activity', () => {
     const l = layoutLens({ ...empty, origins: [origin('bern', 47, 7, 3)], local: [read(1, 'bern'), read(1, null, SWISS_NODE, 2)] }, project);
-    expect(l.origins).toEqual([{ key: 'bern', city: 'bern', x: 20, y: 10, r: 4.5, label: true }]);
+    expect(l.origins).toEqual([{ key: 'bern', city: 'bern', x: 20, y: 10, r: 4.5, label: true, lx: 27.5, ly: 33.5 }]);
     expect(l.rings).toEqual([{ id: 'travelmemo:1', site: 'travelmemo', post: 1, x: 30, y: 20, r: 7 }]);
   });
   it('draws an arc only from a known origin', () => {
     const l = layoutLens({ ...empty, origins: [origin('bern', 47, 7)], local: [read(1, 'bern'), read(2, null)] }, project);
     expect(l.arcs.map((a) => a.id)).toEqual(['travelmemo:1:bern']);
+  });
+  it('puts a city label below its dot when above it would cross the top edge (#178)', () => {
+    // Thayngen in the Swiss-only frame projects to about y=17.6; Bern sits well below the edge.
+    const at: Project = (lat) => (lat > 47.7 ? [300, 17.6] : [250, 120]);
+    const l = layoutLens({ ...empty, origins: [origin('thayngen', 47.75, 8.7, 5), origin('bern', 46.95, 7.45, 5)] }, at);
+    const [north, bern] = l.origins;
+    expect(north.ly - CITY_FONT).toBeGreaterThanOrEqual(0); // the whole label is inside
+    expect(north.ly).toBeGreaterThan(north.y); // below the dot
+    expect(bern.ly).toBeLessThan(bern.y); // above, as always
   });
   it('labels only the busiest origins', () => {
     const origins = Array.from({ length: MAX_LABELS + 2 }, (_, i) => origin(`c${i}`, 46 + i * 0.1, 7, i + 1));

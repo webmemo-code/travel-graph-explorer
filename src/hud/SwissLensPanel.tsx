@@ -164,7 +164,7 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
               <title>{o.city}</title>
             </circle>
             {o.label && (
-              <text className="swiss-city" x={o.x + o.r + 3} y={o.y - o.r - 2}>
+              <text className="swiss-city" x={o.lx} y={o.ly}>
                 {o.city}
               </text>
             )}
