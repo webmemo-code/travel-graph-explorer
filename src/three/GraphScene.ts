@@ -29,12 +29,12 @@ import { eclipsing, type Disc } from './eclipse';
 import { buildSkyFog } from './skyFog';
 import { COUPLING_RADIUS, buildCouplingRing, couplingKind, couplingPoint, type CouplingKind } from './couplingRing';
 import { SERVED_KEYS, type Served } from '../hud/derive';
+import { destinationResolver } from '../hud/swissLens';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
 import type { Atlas } from '../data/atlas';
 import { CLASS_COLORS, GHOST_COLOR, ancestorOfType, entityColor, cooccurring, descendants, labelFor, needOf, placeTree, postsFor, postsForNeed, slugTitle, statsFor, type PlaceTree, type Vec3 } from '../data/model';
 import type { Graph, GraphNode, GraphPost, Perf, SiteMode, SiteStats } from '../data/types';
 import type { Geometry } from 'geojson';
-import { articleSpot } from '../data/atlas';
 
 const GHOST_R = DOME_R * GHOST_SHELL;
 const MAX_STEP = Math.cos((12 * Math.PI) / 180);
@@ -931,17 +931,15 @@ export class GraphScene {
     this.queueFlashes();
     this.agentKeys = agentTargets(listedFetches(this.liveData, this.mode, fetchResolver(this.postsByKey, this.nodes)));
     const data =this.liveData && this.mode !== 'both' ? { [this.mode]: this.liveData[this.mode] } : this.liveData;
+    // Where the article is set, by the Swiss lens's rule (#186): its photo point, else its named
+    // place, else its country's centroid; never its cartogram patch.
+    const resolve = this.atlas ? destinationResolver(this.postsByKey, this.nodes, this.tree, this.atlas) : null;
     this.live.set(data, {
       atlas: this.atlas,
       tile: (site, id) => this.articles.at(`post:${site}:${id}`)?.clone() ?? null,
-      // Where the article is set (articleSpot: its photos, else its country's
-      // centroid); never its cartogram patch.
       destination: (site, id) => {
-        const c = this.articles.countryOf(`post:${site}:${id}`);
-        const feat = c ? this.atlas?.byNode.get(c) : undefined;
-        if (!feat) return null;
-        const [lat, lon] = articleSpot(feat, this.postsByKey.get(`post:${site}:${id}`)?.geo);
-        return new THREE.Vector3(...domeDirection(lat, lon)).multiplyScalar(DOME_R * 1.015);
+        const d = resolve?.(site, id);
+        return d ? new THREE.Vector3(...domeDirection(d.lat, d.lon)).multiplyScalar(DOME_R * 1.015) : null;
       },
       entity: (key) => this.layouts.graph.get(key) ?? null,
       name: ({ site, post, entity }) => {

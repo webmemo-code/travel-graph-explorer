@@ -61,7 +61,7 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
     const project: Project = (lat, lon) => proj([lon, lat]) ?? null;
     return { outline: geoPath(proj)(ch), project };
   }, [ch, frame]);
-  const layout = useMemo(() => layoutLens(lens, project, frame.rim), [lens, project, frame]);
+  const layout = useMemo(() => layoutLens(lens, project, frame.rim, countryName), [lens, project, frame, countryName]);
 
   // Held while the pointer or keyboard focus is inside: either one keeps the inset.
   const inside = useRef({ pointer: false, focus: false });
@@ -155,6 +155,11 @@ export function SwissLensPanel({ lens, atlas, titleOf, countryName, onClose, not
             <circle cx={r.x} cy={r.y} r={r.r}>
               <title>{titleOf(r.site, r.post) ?? 'Article'}</title>
             </circle>
+            {r.place && (
+              <text className="swiss-dest" x={r.lx} y={r.ly} textAnchor={r.anchor}>
+                {r.place}
+              </text>
+            )}
           </g>
         ))}
         {layout.origins.map((o) => (

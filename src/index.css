@@ -504,6 +504,8 @@ a.ext:hover { text-decoration: underline; }
 .swiss-origin { fill: #c77000; stroke: var(--orange); stroke-width: 0.8; } /* READER_DIM: the globe's dots sit just under bloom */
 .swiss-origin-halo { fill: var(--orange); opacity: 0.35; }
 .swiss-city, .swiss-country { fill: var(--ink); font-size: 12px; }
+/* Where the article is set (#186): amber, like the end of its arc, so it never reads as a reader's city. */
+.swiss-dest { fill: var(--amber); font-size: 12px; paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
 .swiss-city { paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
 /* Abroad: amber marks on a faint ring, each in its direction from Switzerland. */
 .swiss-rim-ring { fill: none; stroke: var(--line); stroke-dasharray: 1 4; }
@@ -525,6 +527,6 @@ a.ext:hover { text-decoration: underline; }
 @media (max-width: 767px), (orientation: landscape) and (max-height: 520px) {
   .swiss-lens { left: 8px; right: 8px; width: auto; bottom: 8px; z-index: 5; }
   /* The map scales to ~0.6 on a phone: larger viewBox text keeps labels near 11 px. */
-  .swiss-city, .swiss-country { font-size: 19px; }
+  .swiss-city, .swiss-country, .swiss-dest { font-size: 19px; }
   .swiss-btn { padding: 6px 8px; }
 }
