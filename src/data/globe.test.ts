@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearWheel, orgsOverHeadquarters, spreadOrgs, WHEEL_CLEAR_R, WHEEL_CLEAR_Y } from './globe';
+import { clearWheel, orgOverlaps, orgsOverHeadquarters, spreadOrgs, WHEEL_CLEAR_R, WHEEL_CLEAR_Y } from './globe';
 import type { Vec3 } from './model';
 import type { Graph, GraphNode } from './types';
 
@@ -55,8 +55,13 @@ describe('companies over their headquarters (#161)', () => {
     dir(out.get('organizations/25hours')!).forEach((c, i) => expect(c).toBeCloseTo(want[i], 2));
   });
 
-  it('falls back to the nearest place when the country has none', () => {
+  it('keeps a company on its footprint when its known country has no place, rather than over a neighbour', () => {
     const out = orgsOverHeadquarters(graph, pos, { 'organizations/25hours': { city: 'Hamburg', country: 'Q999', lat: 53.55, lon: 10 } });
+    expect(out.get('organizations/25hours')).toEqual(pos.get('organizations/25hours'));
+  });
+
+  it('takes the nearest place anywhere only for a record without a country', () => {
+    const out = orgsOverHeadquarters(graph, pos, { 'organizations/25hours': { city: 'Hamburg', lat: 53.55, lon: 10 } });
     const want = dir(pos.get('places/denmark')!);
     dir(out.get('organizations/25hours')!).forEach((c, i) => expect(c).toBeCloseTo(want[i], 2));
   });
@@ -79,5 +84,19 @@ describe('companies over their headquarters (#161)', () => {
     expect(spreadOrgs(graph, apart, () => 2.2)).toEqual(apart);
     const close = new Map(pos);
     expect(spreadOrgs(graph, close, () => 2.2)).toEqual(spreadOrgs(graph, close, () => 2.2));
+  });
+
+  it('parts a dense cluster, or reports the pairs it could not', () => {
+    // Ten companies on one spot, some large: more than one place's worth of logos.
+    const many = Array.from({ length: 10 }, (_, i) => node(`organizations/o${i}`, 'organizations', 'Brand'));
+    const dense = { ...graph, nodes: many } as Graph;
+    const at = new Map(many.map((n) => [n.key, { x: 0, y: 0, z: 44 }]));
+    const size = (k: string) => (k.endsWith('0') || k.endsWith('5') ? 5.4 : 2.2);
+    expect(orgOverlaps(dense, at, size).length).toBe(45);
+    const out = spreadOrgs(dense, at, size);
+    expect(orgOverlaps(dense, out, size)).toEqual([]);
+    // Too few rounds to finish: whatever is left is named, not silently dropped.
+    const short = spreadOrgs(dense, at, size, 1);
+    expect(orgOverlaps(dense, short, size).length).toBeGreaterThan(0);
   });
 });
