@@ -1,5 +1,5 @@
 import { liveStatus } from './hud/liveStatus';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import { GraphScene, type CameraKeyframe, type View } from './three/GraphScene';
 import { Lens } from './Lens';
 import { SYSTEM_INFO } from './systemInfo';
@@ -226,11 +226,16 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [view]);
   // A live row picked in the reading lists: which origin -> destination curve to frame.
   const pairRef = useRef<string | null>(null);
+  // The live row that opened the details sheet, for focus on Close details (#170).
+  const returnRowRef = useRef<string | null>(null);
   // What the tour last selected: closing the tour on it keeps the shot instead of flying to it.
   const tourSelRef = useRef<string | null | undefined>(undefined);
+  // Close details (#170): deselect without flying home, so the camera stays on what was shown.
+  const keepShotRef = useRef(false);
   useEffect(() => {
     if (tourStep !== null) return;
-    const quiet = tourSelRef.current !== undefined && selected === tourSelRef.current;
+    const quiet = keepShotRef.current || (tourSelRef.current !== undefined && selected === tourSelRef.current);
+    keepShotRef.current = false;
     tourSelRef.current = undefined;
     sceneRef.current?.select(selected, !quiet, { pair: pairRef.current ?? undefined });
     pairRef.current = null;
@@ -466,12 +471,16 @@ function Viewer({ graph }: { graph: Graph }) {
   // Up to 4 entities and 4 articles; whichever kind is missing gives its room to the other.
   const shownHits = hits.slice(0, postHits.length ? 4 : 8);
   const shownPosts = postHits.slice(0, 8 - shownHits.length);
-  const firstHit = shownHits[0]?.key ?? (shownPosts[0] ? postKey(shownPosts[0]) : null);
+  // One list in screen order for the combobox (#170): entities, then articles.
+  const hitKeys = [...shownHits.map((n) => n.key), ...shownPosts.map(postKey)];
+  const [activeHit, setActiveHit] = useState(0);
+  useEffect(() => setActiveHit(0), [q, mode]);
   useEffect(() => {
     sceneRef.current?.setFilter(q ? new Set(hits.map((n) => n.key)) : null, hits[0]?.key ?? null);
   }, [hits, q]);
   const pickHit = (key: string, row?: string) => {
     setFollowed(null);
+    returnRowRef.current = row ?? null; // Close details puts focus back on this row (#170)
     if (row) lightFor(row); // a clicked reader turns the globe orange, a clicked agent jade (#107)
     pairRef.current = row ?? null;
     // Another row with the same destination: selected stays put, so frame it here.
@@ -567,8 +576,9 @@ function Viewer({ graph }: { graph: Graph }) {
     setSwissNote('');
   }, [swissCovers]);
   const cardsShown = mobile && noTour && !sheetOpen;
-  // Panels in the phone's swipe row: the peek and page dots only when there is more than one.
-  const cardCount = (showLive ? 3 : 0) + 1; // reading, agents, served when Live is on; the legend always
+  // Panels in the phone's swipe row, named for the tabs under them (#170); the peek and tabs only when there is more than one.
+  const cardLabels = showLive ? ['Reading', 'AI agents', 'Served', 'Legend'] : ['Legend'];
+  const cardCount = cardLabels.length;
   const servedShown = showLive && noTour && !mobile;
   // The same test as the Now reading rows: an article the graph knows (#119).
   const isArticle = useCallback<IsArticle>((site, post) => post != null && posts.has(`post:${site}:${post}`), [posts]);
@@ -591,6 +601,22 @@ function Viewer({ graph }: { graph: Graph }) {
   const servedRef = useRef<HTMLElement>(null);
   const stripRef = useRef<HTMLElement>(null);
   const cardsRef = useRef<HTMLDivElement>(null);
+  // The swipe card in view: kept here, as the cards unmount while a details sheet is open (#170).
+  const [cardIdx, setCardIdx] = useState(0);
+  const refocusRef = useRef(false);
+  const closeDetails = () => {
+    keepShotRef.current = true;
+    refocusRef.current = true;
+    setSelected(null);
+  };
+  // After Close details: focus the row that opened the sheet, else the card tab in view.
+  useEffect(() => {
+    if (sheetOpen || !refocusRef.current) return;
+    refocusRef.current = false;
+    const id = returnRowRef.current;
+    const row = id ? document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"] button`) : null;
+    (row ?? document.querySelector<HTMLElement>('.card-dots button.on'))?.focus();
+  }, [sheetOpen]);
   useEffect(() => {
     const app = appRef.current;
     if (!app) return;
@@ -631,6 +657,24 @@ function Viewer({ graph }: { graph: Graph }) {
     };
   }, [graph, mobile, landscape, showLive, sheetOpen, noTour]);
 
+  // Search as an autocomplete combobox (#170, WAI-ARIA APG): arrows move the highlight,
+  // Enter picks the highlighted result, Escape clears (and on a phone closes the search).
+  const hitsOpen = !!query.trim();
+  const optId = (i: number) => `search-opt-${i}`;
+  const option = (key: string, i: number, body: ReactNode) => (
+    <li
+      key={key}
+      id={optId(i)}
+      role="option"
+      aria-selected={i === activeHit}
+      className={i === activeHit ? 'active' : ''}
+      onMouseDown={(e) => e.preventDefault()} // keep focus in the input
+      onMouseEnter={() => setActiveHit(i)}
+      onClick={() => pickHit(key)}
+    >
+      {body}
+    </li>
+  );
   const searchEl = (
     <div className="search-box">
       <input
@@ -639,44 +683,74 @@ function Viewer({ graph }: { graph: Graph }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && firstHit) pickHit(firstHit);
-          if (e.key === 'Escape') setQuery('');
+          const n = hitKeys.length;
+          if (e.key === 'ArrowDown' && n) {
+            e.preventDefault();
+            setActiveHit((activeHit + 1) % n);
+          } else if (e.key === 'ArrowUp' && n) {
+            e.preventDefault();
+            setActiveHit((activeHit - 1 + n) % n);
+          } else if (e.key === 'Enter' && hitKeys[activeHit]) pickHit(hitKeys[activeHit]);
+          else if (e.key === 'Escape' && query) {
+            e.stopPropagation(); // the first Escape clears; the next one closes the phone search
+            setQuery('');
+          }
         }}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={hitsOpen}
+        aria-controls="search-hits"
+        aria-activedescendant={hitsOpen && hitKeys.length ? optId(activeHit) : undefined}
         aria-label="Search places, topics and articles"
       />
-      {query.trim() && (
-        <ul className="search-hits" role="listbox">
-          {shownHits.map((n) => (
-            <li key={n.key}>
-              <button onClick={() => pickHit(n.key)}>
+      {hitsOpen && (
+        <ul className="search-hits" id="search-hits" role="listbox" aria-label="Search results">
+          {shownHits.map((n, i) =>
+            option(
+              n.key,
+              i,
+              <>
                 <span className="dot" style={{ background: CLASS_COLORS[n.class] }} />
                 {labelFor(n, mode)}
                 <small>{CLASS_NAMES[n.class]}</small>
-              </button>
-            </li>
-          ))}
-          {shownPosts.map((p) => (
-            <li key={postKey(p)}>
-              <button onClick={() => pickHit(postKey(p))}>
+              </>,
+            ),
+          )}
+          {shownPosts.map((p, j) =>
+            option(
+              postKey(p),
+              shownHits.length + j,
+              <>
                 <span className="dot article" />
                 {titleOf(p)}
                 <small>{p.site === 'travelmemo' ? 'Article EN' : 'Article DE'}</small>
-              </button>
+              </>,
+            ),
+          )}
+          {!hitKeys.length && (
+            <li className="none" role="presentation">
+              No match
             </li>
-          ))}
-          {!shownHits.length && !shownPosts.length && <li className="none">No match</li>}
+          )}
         </ul>
       )}
     </div>
   );
 
+  // Every details sheet starts with an explicit close that keeps the camera where it is (#170).
+  const closeEl = (
+    <button className="sheet-close" onClick={closeDetails}>
+      <span aria-hidden>✕</span> Close details
+    </button>
+  );
   const detailsEl = noTour && (
     <>
-      {node && <Details node={node} graph={graph} mode={mode} byKey={byKey} onPick={setSelected} atlas={atlas} />}
-      {post && <Article post={post} byKey={byKey} onPick={setSelected} photo={photoSrc[selected!]} />}
-      {need && <Need cluster={need} graph={graph} mode={mode} onPick={setSelected} />}
+      {node && <Details node={node} graph={graph} mode={mode} byKey={byKey} onPick={setSelected} atlas={atlas} close={closeEl} />}
+      {post && <Article post={post} byKey={byKey} onPick={setSelected} photo={photoSrc[selected!]} close={closeEl} />}
+      {need && <Need cluster={need} graph={graph} mode={mode} onPick={setSelected} close={closeEl} />}
       {info && (
         <aside className="hud details">
+          {closeEl}
           <small style={{ color: '#FF8F00' }}>System layer</small>
           <h2>{info.title}</h2>
           <p className="lead">{info.text}</p>
@@ -858,7 +932,7 @@ function Viewer({ graph }: { graph: Graph }) {
           {legendEl}
         </div>
       )}
-      {cardsShown && <CardDots cards={cardsRef} count={cardCount} />}
+      {cardsShown && <CardDots cards={cardsRef} labels={cardLabels} active={cardIdx} onActive={setCardIdx} />}
 
       {showCredits && (
         <aside className="hud credits">
@@ -992,11 +1066,12 @@ function chipFor(n: GraphNode, label: string, onPick: (key: string) => void) {
   );
 }
 
-function Article({ post, byKey, onPick, photo }: { post: GraphPost; byKey: Map<string, GraphNode>; onPick: (key: string) => void; photo?: string }) {
+function Article({ post, byKey, onPick, photo, close }: { post: GraphPost; byKey: Map<string, GraphNode>; onPick: (key: string) => void; photo?: string; close?: ReactNode }) {
   const entities = post.entities.map((k) => byKey.get(k)).filter(Boolean) as GraphNode[];
   const view = articleView(detailOf(post), post.url);
   return (
     <aside className="hud details">
+      {close}
       {photo && <img className="hero" src={photo} alt="" loading="lazy" />}
       <small style={{ color: post.site === 'reisememo' ? '#989898' : '#FF9000' }}>Article · {SITE_NAME[post.site]}</small>
       <h2>{titleOf(post)}</h2>
@@ -1047,6 +1122,7 @@ function Details({
   byKey,
   onPick,
   atlas,
+  close,
 }: {
   node: GraphNode;
   graph: Graph;
@@ -1054,6 +1130,7 @@ function Details({
   byKey: Map<string, GraphNode>;
   onPick: (key: string) => void;
   atlas: Atlas | null;
+  close?: ReactNode;
 }) {
   // Land vs article share is an editorial-skew metric for us, not a story for readers: internal (?debug) only.
   const land = new URLSearchParams(location.search).has('debug') ? atlas?.landShare.get(node.key) : undefined;
@@ -1070,6 +1147,7 @@ function Details({
 
   return (
     <aside className="hud details">
+      {close}
       <small style={{ color: CLASS_COLORS[node.class] }}>
         {CLASS_NAMES[node.class] ?? node.class} · {node.type}
       </small>
@@ -1184,10 +1262,11 @@ function ArticleList({ posts, onPick, needs = true, expandable = false }: { post
 }
 
 /** Every article in scope whose dominant search-query cluster is `cluster` (#152). */
-function Need({ cluster, graph, mode, onPick }: { cluster: string; graph: Graph; mode: SiteMode; onPick: (key: string) => void }) {
+function Need({ cluster, graph, mode, onPick, close }: { cluster: string; graph: Graph; mode: SiteMode; onPick: (key: string) => void; close?: ReactNode }) {
   const scoped = postsForNeed(graph, mode, cluster);
   return (
     <aside className="hud details">
+      {close}
       <small>Reader need</small>
       <h2>{cluster}</h2>
       <p className="lead">Articles grouped by their primary search topic, inferred from Search Console queries or the article URL.</p>

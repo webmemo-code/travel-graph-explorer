@@ -95,7 +95,7 @@ export function ReadingPanel({
       <PanelHead tone="orange" label="Now reading" right={toggle} />
       <ul className="rows">
         {rows.slice(0, READING_MAX).map((r) => (
-          <li key={r.id} className={r.id === active ? 'flick following' : 'flick'} aria-current={r.id === active || undefined}>
+          <li key={r.id} data-row={r.id} className={r.id === active ? 'flick following' : 'flick'} aria-current={r.id === active || undefined}>
             <button onClick={() => r.pick && onPick(r.pick, r.id)} title={r.what}>
               <span className="who">{r.who}</span>
               <span className="what">→ {r.what}</span>

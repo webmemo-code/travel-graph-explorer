@@ -1,33 +1,68 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
+
+/** Which swipe card is in view: the far end counts as the last card even when it can't reach the start. */
+function cardInView(el: HTMLElement): number {
+  const first = el.firstElementChild as HTMLElement | null;
+  if (!first) return 0;
+  const step = first.offsetWidth + parseFloat(getComputedStyle(el).columnGap || '0');
+  const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+  return end ? el.children.length - 1 : Math.round(el.scrollLeft / Math.max(step, 1));
+}
+
+function scrollToCard(el: HTMLElement, i: number, smooth: boolean) {
+  const card = el.children[i] as HTMLElement | undefined;
+  const first = el.firstElementChild as HTMLElement | null;
+  if (!card || !first) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollTo({ left: card.offsetLeft - first.offsetLeft, behavior: smooth && !reduce ? 'smooth' : 'auto' });
+}
 
 /**
- * Page dots under the phone's swipeable panels: how many there are and which
- * one is in view, so the row reads as a carousel. Decorative (swipe is the
- * interaction); the panels themselves stay in the reading order.
+ * Labelled tabs under the phone's swipeable panels (#170): they say which panels
+ * there are, show the one in view, and switch by tap or keyboard as well as by swipe.
+ * `active` lives in the caller so the row comes back on the same card after a
+ * details sheet closes (the cards unmount while it is open).
  */
-export function CardDots({ cards, count }: { cards: RefObject<HTMLDivElement | null>; count: number }) {
-  const [active, setActive] = useState(0);
+export function CardDots({
+  cards,
+  labels,
+  active,
+  onActive,
+}: {
+  cards: RefObject<HTMLDivElement | null>;
+  labels: string[];
+  active: number;
+  onActive: (i: number) => void;
+}) {
+  const count = labels.length;
   useEffect(() => {
     const el = cards.current;
     if (!el) return;
-    const onScroll = () => {
-      const first = el.firstElementChild as HTMLElement | null;
-      if (!first) return;
-      const step = first.offsetWidth + parseFloat(getComputedStyle(el).columnGap || '0');
-      // At the far end the last card may not reach the start: count it as reached.
-      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
-      setActive(end ? el.children.length - 1 : Math.round(el.scrollLeft / Math.max(step, 1)));
-    };
-    onScroll();
+    // Back on the card that was in view before the cards unmounted, without an animation.
+    if (active > 0) scrollToCard(el, Math.min(active, count - 1), false);
+    const onScroll = () => onActive(cardInView(el));
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => el.removeEventListener('scroll', onScroll);
+    // Restore once per mount; `active` changes on every scroll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, count]);
   if (count < 2) return null;
   return (
-    <div className="card-dots" aria-hidden>
-      {Array.from({ length: count }, (_, i) => (
-        <i key={i} className={i === active ? 'on' : ''} />
+    <nav className="card-dots" aria-label="Panels">
+      {labels.map((l, i) => (
+        <button
+          key={l}
+          className={i === active ? 'on' : ''}
+          aria-current={i === active || undefined}
+          data-card={i}
+          onClick={() => {
+            onActive(i);
+            if (cards.current) scrollToCard(cards.current, i, true);
+          }}
+        >
+          {l}
+        </button>
       ))}
-    </div>
+    </nav>
   );
 }
