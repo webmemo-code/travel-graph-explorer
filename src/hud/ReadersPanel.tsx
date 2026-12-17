@@ -86,7 +86,7 @@ export function ReadingPanel({
     // An on/off switch (#170): the track says the state, the word stays put.
     <button className={`follow-toggle${follow ? ' on' : ''}`} onClick={onFollow} aria-pressed={follow} aria-label="Camera follows new visitors" title="Fly to each new visitor, reader or AI agent">
       <span className="switch" aria-hidden />
-      Follow
+      Camera follow
     </button>
   );
   const note = readingNote(rows.length, pageViews);
