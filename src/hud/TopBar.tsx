@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { SiteMode } from '../data/types';
 import type { LiveStatus } from './liveStatus';
+import { nextFit } from './topFit';
 
 interface Opt<K extends string> {
   key: K;
@@ -28,6 +29,18 @@ interface TopBarProps<V extends string> {
 }
 
 const SHORT: Record<SiteMode, string> = { both: 'Both', travelmemo: 'EN', reisememo: 'DE' };
+
+/**
+ * True when the row's contents reach past its edge. Brand's auto margin pushes Tour to the
+ * edge, so only real overflow counts; Tour's focus ring sits in the toolbar's padding.
+ */
+function overflows(row: HTMLElement): boolean {
+  const last = row.lastElementChild;
+  if (!last) return false;
+  if (row.scrollWidth > row.clientWidth + 0.5 || last.getBoundingClientRect().right > row.getBoundingClientRect().right + 0.5) return true;
+  // A flex item squeezed below its content (the brand or the pill) is overflow too.
+  return [...row.children].some((k) => k.scrollWidth > k.clientWidth + 0.5);
+}
 
 function Brand() {
   return (
@@ -142,6 +155,36 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
     if (open) pop.current?.querySelector('input')?.focus();
   }, [open]);
   const graph = p.view === 'graph';
+  // The phone top row measures what it holds and compacts step by step until Tour fits (#175).
+  const tbRow = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(0);
+  const [rowWidth, setRowWidth] = useState(0);
+  const content = `${graph}|${p.live}|${p.liveStatus.tiny}|${p.swiss.shown}|${p.swiss.open}`;
+  const [fitFor, setFitFor] = useState('');
+  const fitKey = `${content}|${rowWidth}`;
+  // Start again from the full row whenever its width or contents change (adjusted during render).
+  if (fitFor !== fitKey) {
+    setFitFor(fitKey);
+    setFit(0);
+  }
+  // Items that grow without the bar resizing (web fonts arriving) get a re-check too.
+  const [grew, setGrew] = useState(0);
+  useLayoutEffect(() => {
+    const row = tbRow.current;
+    if (row) setFit((f) => nextFit(f, overflows(row)));
+  }, [fit, fitKey, grew]);
+  useEffect(() => {
+    const row = tbRow.current;
+    if (!row) return;
+    const bar = new ResizeObserver(() => setRowWidth(Math.round(row.parentElement?.clientWidth ?? 0)));
+    if (row.parentElement) bar.observe(row.parentElement);
+    const items = new ResizeObserver(() => setGrew((g) => g + 1));
+    for (const k of row.children) items.observe(k);
+    return () => {
+      bar.disconnect();
+      items.disconnect();
+    };
+  }, [p.mobile, fitKey]);
   const label = (l: string) => (p.mobile ? l.replace(/^\S+\s(?=\S)/, '') : l);
   const tabs = (
     <div className="seg">
@@ -161,17 +204,19 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
       ))}
     </div>
   );
+  const swissBtn = graph && p.swiss.shown && <SwissButton open={p.swiss.open} compact={p.mobile} onClick={p.swiss.onToggle} />;
+  const swissBelow = p.mobile && fit >= 3;
   const liveBtn = graph && (
     <>
       <LivePill on={p.live} status={p.liveStatus} compact={p.mobile} onClick={p.onLive} />
-      {p.swiss.shown && <SwissButton open={p.swiss.open} compact={p.mobile} onClick={p.swiss.onToggle} />}
+      {!swissBelow && swissBtn}
     </>
   );
 
   if (p.mobile)
     return (
       <header ref={p.ref} className="hud topbar">
-        <div className="tb-row">
+        <div ref={tbRow} className={`tb-row tb-top fit-${fit}`}>
           <Brand />
           {liveBtn}
           <div className="row">
@@ -191,6 +236,7 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
           </div>
         </div>
         <div className="tb-row tb-scroll">
+          {swissBelow && swissBtn}
           {tabs}
           {modes}
         </div>
