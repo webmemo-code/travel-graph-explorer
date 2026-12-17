@@ -104,11 +104,16 @@ export type CameraHold = 'details' | 'tour' | null;
 /**
  * The Camera follow switch (#169). `checked` is the setting; `status` says what the camera
  * does now: Following, Held (open details or the tour hold it; following resumes when they
- * close) or Off. Only Following is orange.
+ * close) or Off. `shown` is the word beside the switch: none while Following, which the
+ * switch being on already says (the old label, removed on #169); screen readers get the status
+ * and note in every state.
  */
-export function followSwitch(follow: boolean, hold: CameraHold): { checked: boolean; status: 'Following' | 'Held' | 'Off'; note: string } {
-  if (!follow) return { checked: false, status: 'Off', note: 'The camera stays where you leave it' };
-  if (!hold) return { checked: true, status: 'Following', note: 'The camera flies to each new visitor, reader or AI agent' };
+export function followSwitch(
+  follow: boolean,
+  hold: CameraHold,
+): { checked: boolean; status: 'Following' | 'Held' | 'Off'; shown: string | null; note: string } {
+  if (!follow) return { checked: false, status: 'Off', shown: 'Off', note: 'The camera stays where you leave it' };
+  if (!hold) return { checked: true, status: 'Following', shown: null, note: 'The camera flies to each new visitor, reader or AI agent' };
   const until = hold === 'details' ? 'close the details' : 'end the tour';
-  return { checked: true, status: 'Held', note: `The camera stays on this shot; it follows new visitors again when you ${until}` };
+  return { checked: true, status: 'Held', shown: 'Held', note: `The camera stays on this shot; it follows new visitors again when you ${until}` };
 }
