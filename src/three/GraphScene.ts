@@ -189,6 +189,8 @@ interface NodeView extends Box {
 export interface SceneCallbacks {
   onHover: (key: string | null, x: number, y: number) => void;
   onSelect: (key: string | null) => void;
+  /** A sound cue (#170): a country's border flash starts drawing, or the camera sets off on a flight. */
+  onCue?: (cue: 'country' | 'camera') => void;
 }
 
 /** A live row's rendered curve (LiveLayer.pathOf): origin first, and the entity an agent fetched. */
@@ -198,6 +200,8 @@ type LivePath = { points: THREE.Vector3[]; interior: boolean; entity?: string; s
 /** The selection's lines behind an interior shot: faint enough that the agent's beam reads first (Codex on #142). */
 /** A landed interior shot refitted for a late HUD change (#158) moves there this fast. */
 const LATE_REFIT_MS = 600;
+/** Flights at least this long play the camera sound (#170): cuts and refit nudges stay silent. */
+const CAMERA_CUE_MS = 800;
 const INTERIOR_FOCUS_DIM = 0.25;
 
 interface InteriorShot {
@@ -268,6 +272,8 @@ export class GraphScene {
     positions: Float32Array;
     buffer: THREE.InterleavedBuffer;
     lastEye: THREE.Vector3;
+    /** The flash start the sound cue last played for (#170): one cue per flash, once it is first drawn. */
+    cuedAt: number | null;
   }>();
   /** Topics a flash showed last frame: repainted once their flash is gone. */
   private flashTopics = new Set<string>();
@@ -813,7 +819,7 @@ export class GraphScene {
           const geometry = new LineSegmentsGeometry().setPositions(positions);
           const buffer = (geometry.getAttribute('instanceStart') as THREE.InterleavedBufferAttribute).data;
           buffer.setUsage(THREE.DynamicDrawUsage);
-          fl = { line: new LineSegments2(geometry, mat), segs, mat, positions, buffer, lastEye: new THREE.Vector3() };
+          fl = { line: new LineSegments2(geometry, mat), segs, mat, positions, buffer, lastEye: new THREE.Vector3(), cuedAt: null };
           this.flashLines.set(f.key, fl);
           this.flashGroup.add(fl.line);
         }
@@ -845,6 +851,12 @@ export class GraphScene {
           fl.mat.color.copy(tint).lerp(this.tmpColor.set(0xffffff), 0.35);
           fl.mat.opacity = BORDER_PEAK * e;
           fl.line.visible = e > 0.003 && fl.line.geometry.instanceCount > 0;
+          // The sound plays when the border is first actually drawn (Codex on #174): not for a far-side
+          // country with nothing facing the eye, but when the camera turns it into view.
+          if (fl.line.visible && fl.cuedAt !== f.start) {
+            fl.cuedAt = f.start;
+            this.cb.onCue?.('country');
+          }
         }
       } else {
         // The cylinder shows through the skin in amber, then settles faint in the agent's colour.
@@ -2091,6 +2103,8 @@ export class GraphScene {
     this.controls.autoRotate = false;
     if (to !== this.homes[this.view]) this.atHome = false;
     const from = { position: this.camera.position.clone(), target: this.controls.target.clone() };
+    // A real flight, not a cut or a late refit nudge (#170).
+    if (ms >= CAMERA_CUE_MS) this.cb.onCue?.('camera');
     return new Promise((done) => {
       this.flight = { from, to, t0: performance.now(), ms, owner, path: path ?? pathPolicy(from, to, this.view === 'graph'), done };
     });

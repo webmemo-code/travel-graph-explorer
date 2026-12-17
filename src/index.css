@@ -384,6 +384,10 @@ a.ext:hover { text-decoration: underline; }
 .topbar .row button:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.28); }
 .tour-btn, .reset-btn { display: inline-flex; align-items: center; gap: 7px; }
 .reset-btn .glyph-reset { color: var(--muted); }
+/* Sound on/off (#170): the speaker in muted grey when off, orange waves when on. */
+.sound-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 32px; color: var(--muted); }
+.topbar .tb-row .sound-btn { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, 0.06); }
+.sound-btn.on { color: var(--orange-ink); }
 .tour-btn .glyph { fill: var(--orange); }
 .legend .live-legend { display: block; margin: 8px 0 2px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .legend .live-legend > div { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; }

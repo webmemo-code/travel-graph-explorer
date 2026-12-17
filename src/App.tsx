@@ -1,5 +1,5 @@
 import { liveStatus } from './hud/liveStatus';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { GraphScene, type CameraKeyframe, type View } from './three/GraphScene';
 import { Lens } from './Lens';
 import { SYSTEM_INFO } from './systemInfo';
@@ -21,6 +21,7 @@ import { LEAVE_MS, initialSwiss, rememberDismissed, swissPhase } from './hud/swi
 import { articleView, type ArticleDetail } from './hud/articleDetail';
 import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
+import { installSound, sound } from './sound';
 import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, needKey, needOf, placeTree, postsFor, postsForNeed, slugTitle, statsFor } from './data/model';
 import type { Graph, GraphNode, GraphPost, Perf, SiteKey, SiteMode, SystemNumbers } from './data/types';
 
@@ -123,6 +124,9 @@ function Viewer({ graph }: { graph: Graph }) {
   const [credits, setCredits] = useState<Record<string, Credit>>({});
   const [closeups, setCloseups] = useState<Set<string>>(new Set());
   const [showCredits, setShowCredits] = useState(false);
+  // Sound (#170): on by default, the viewer's mute remembered; clicks inside the app give one cue each.
+  const muted = useSyncExternalStore(sound.subscribe, () => sound.muted);
+  useEffect(() => installSound(document.getElementById('root') ?? document.body), []);
   // ?live turns the layer on at load; ?live=demo feeds it made-up traffic (previews, recordings);
   // ?live=demo-shots is the same traffic every load, with fixed agent fetches for camera captures (#135).
   const liveParam = new URLSearchParams(location.search).get('live');
@@ -173,6 +177,7 @@ function Viewer({ graph }: { graph: Graph }) {
         setTourStep(null);
         setSelected(key);
       },
+      onCue: (cue) => sound.play(cue),
     });
     sceneRef.current = scene;
     // Dev only: camera captures read the scene's shot report (#135, docs/screens/135).
@@ -729,7 +734,10 @@ function Viewer({ graph }: { graph: Graph }) {
           } else if (e.key === 'ArrowUp' && n) {
             e.preventDefault();
             setActiveHit((activeHit - 1 + n) % n);
-          } else if (e.key === 'Enter' && hitKeys[activeHit]) pickHit(hitKeys[activeHit]);
+          } else if (e.key === 'Enter' && hitKeys[activeHit]) {
+            sound.play('click'); // Enter picks without a click event: the same one cue (#170)
+            pickHit(hitKeys[activeHit]);
+          }
           else if (e.key === 'Escape' && query) {
             e.stopPropagation(); // the first Escape clears; the next one closes the phone search
             setQuery('');
@@ -910,6 +918,8 @@ function Viewer({ graph }: { graph: Graph }) {
 
       <TopBar
         ref={barRef}
+        soundOn={!muted}
+        onSound={() => sound.setMuted(!muted)}
         mobile={mobile}
         views={VIEWS}
         view={view}
