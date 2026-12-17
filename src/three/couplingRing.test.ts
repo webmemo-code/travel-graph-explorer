@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { COUPLING_ANGLE, COUPLING_NAME, couplingKind, couplingLabelAnchor, couplingPoint, type CouplingKind } from './couplingRing';
+import { COUPLING_ANGLE, COUPLING_NAME, couplingKind, couplingLabelAnchor, couplingPoint, placeRingLabels, type CouplingKind } from './couplingRing';
 import { buildHub, hubFade } from './hub';
 
 const camera = (pos: [number, number, number]) => {
@@ -53,6 +53,40 @@ describe('coupling point labels (#181)', () => {
     expect(couplingLabelAnchor('articles')).toEqual([0.5, 1]); // bottom: text below
     expect(couplingLabelAnchor('organizations')).toEqual([0, 0]); // top-right corner
     expect(couplingLabelAnchor('topics')).toEqual([1, 0]); // top-left corner
+  });
+});
+
+describe('ring label placement (Codex on #181)', () => {
+  const screen: [number, number, number, number] = [0, 0, 390, 600];
+  const label = (kind: CouplingKind, x: number, y: number) => ({ kind, x, y, w: 50, h: 18 });
+
+  it('puts a clear name on its outward side', () => {
+    expect(placeRingLabels([label('trips', 200, 300)], screen, []).get('trips')).toEqual([200, 291, 250, 309]);
+    expect(placeRingLabels([label('articles', 200, 300)], screen, []).get('articles')).toEqual([175, 300, 225, 318]);
+  });
+
+  it('hides a name whose point is off screen (the phone shot with Places at x = -23)', () => {
+    expect(placeRingLabels([label('places', -23, 300)], screen, []).has('places')).toBe(false);
+  });
+
+  it('slides a name inside the free area when its point is near the edge', () => {
+    const r = placeRingLabels([label('places', 20, 300)], screen, []).get('places')!;
+    expect(r[0]).toBe(0);
+    expect(r[2]).toBe(50);
+  });
+
+  it('moves People beside its point when the selected name sits above it', () => {
+    const name: [number, number, number, number] = [170, 260, 230, 290];
+    const r = placeRingLabels([label('people', 200, 300)], screen, [name]).get('people')!;
+    expect(r).toEqual([200, 291, 250, 309]); // right of the point
+  });
+
+  it('keeps names off each other and drops one with no free slot', () => {
+    const wall: [number, number, number, number] = [0, 0, 390, 600];
+    expect(placeRingLabels([label('trips', 200, 300)], screen, [wall]).size).toBe(0);
+    const two = placeRingLabels([label('trips', 200, 300), label('organizations', 190, 250)], screen, []);
+    const [a, b] = [two.get('trips')!, two.get('organizations')!];
+    expect(a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]).toBe(false);
   });
 });
 

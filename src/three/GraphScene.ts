@@ -367,7 +367,7 @@ export class GraphScene {
   private focusCore: THREE.LineSegments | null = null;
   private focusGlow: LineSegments2 | null = null;
   /** Camera and portrait pose the focus lines were last laid out for; unchanged means no buffer upload. */
-  private focusPose = new Float64Array(21).fill(NaN);
+  private focusPose = new Float64Array(20).fill(NaN);
   private hotLines = new THREE.Group();
   private hotMats: LineMaterial[] = [];
   /** Footprints per site mode, computed on first use. */
@@ -1689,8 +1689,7 @@ export class GraphScene {
     const face = f.b.face;
     const radius = (face.scale.y / 2) * COUPLING_RADIUS;
     // Only when the camera or the portrait moved: a still frame uploads nothing.
-    const viewH = this.container.clientHeight;
-    const pose = [...this.camera.matrixWorld.elements, face.position.x, face.position.y, face.position.z, radius, viewH];
+    const pose = [...this.camera.matrixWorld.elements, face.position.x, face.position.y, face.position.z, radius];
     if (pose.every((x, i) => x === this.focusPose[i])) return;
     this.focusPose.set(pose);
     const pos = this.focusCore.geometry.attributes.position as THREE.BufferAttribute;
@@ -1709,7 +1708,7 @@ export class GraphScene {
     (glow.array as Float32Array).set(pos.array as Float32Array);
     glow.needsUpdate = true;
     this.focusGlow.geometry.computeBoundingSphere();
-    this.couplingRing.place(face.position, radius, this.camera, used, viewH);
+    this.couplingRing.place(face.position, radius, this.camera, used);
   }
 
   // ---------- selection & camera ----------
@@ -2651,6 +2650,10 @@ export class GraphScene {
       for (const k of this.familyKeys) this.labels.resize(k, FAMILY_PX[0]);
       this.labels.update(this.camera, w, h, this.view, this.hideLabel, fade, this.view === 'graph' ? THREE.MathUtils.lerp(0.62, 1, this.globeDetail.value) : 1, { counts: this.budgeted, max: this.narrow ? 5 : 8 }, faces, relocate);
     }
+    // The ring's names (#181) go after the ordinary labels and keep clear of the selected name. Not of the portraits:
+    // another author's face box can sit unseen behind the selected one and would hide a name for nothing.
+    const named = this.selected ? this.labels.placed(this.selected) : null;
+    this.couplingRing.layoutLabels(this.camera, w, h, this.freeRect(w, h), named ? [named] : []);
     this.sky.position.copy(this.camera.position);
     this.bloom.composer.render();
     this.renderer.autoClear = false;
@@ -2675,6 +2678,7 @@ export class GraphScene {
     }
     for (const dot of this.flashDots.values()) dot.material.dispose();
     this.skyFog.dispose();
+    this.couplingRing.dispose();
     this.flashDotTex?.dispose();
     this.flashDotTex = null;
     this.flashGroup.clear();
