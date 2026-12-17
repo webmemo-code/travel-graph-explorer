@@ -1,6 +1,7 @@
 // Authors appear as their own faces instead of boxes: a round photo with a
 // feathered edge, drawn into a canvas once the image arrives.
 import * as THREE from 'three';
+import { visibleBounds, type Box } from './logoTrim';
 
 /** Draw order of a portrait: after the scene and after the coupling ring (20, 21). */
 export const PORTRAIT_ORDER = 30;
@@ -95,8 +96,10 @@ export function makeEmblem(url: string, kind: 'flag' | 'logo' | 'arms', rim: str
       ctx.arc(r, r, r - 8, 0, Math.PI * 2);
       ctx.fill();
       const box = (r - 8) * 1.3; // logo fits inside the disc with a margin
-      const s = Math.min(box / img.width, box / img.height);
-      ctx.drawImage(img, r - (img.width * s) / 2, r - (img.height * s) / 2, img.width * s, img.height * s);
+      // Fit what shows, not the file's empty margins (#182).
+      const c = inkOf(img);
+      const s = Math.min(box / c.w, box / c.h);
+      ctx.drawImage(img, c.x, c.y, c.w, c.h, r - (c.w * s) / 2, r - (c.h * s) / 2, c.w * s, c.h * s);
       ctx.lineWidth = 8;
       ctx.strokeStyle = rim;
       ctx.beginPath();
@@ -107,4 +110,17 @@ export function makeEmblem(url: string, kind: 'flag' | 'logo' | 'arms', rim: str
   };
   img.src = url;
   return sprite;
+}
+
+/** A loaded logo's visible part (logoTrim.ts); the whole image if its pixels cannot be read. */
+function inkOf(img: HTMLImageElement): Box {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  try {
+    const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0);
+    return visibleBounds(ctx.getImageData(0, 0, w, h).data, w, h);
+  } catch {
+    return { x: 0, y: 0, w, h }; // a cross-origin image taints the canvas
+  }
 }
