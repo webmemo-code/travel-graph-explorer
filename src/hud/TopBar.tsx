@@ -24,6 +24,9 @@ interface TopBarProps<V extends string> {
   search: ReactNode;
   onTour: () => void;
   onReset: () => void;
+  /** Sound cues on (#170), and the toggle. */
+  soundOn: boolean;
+  onSound: () => void;
   totals: { entities: number; posts: number; hubs: number; orphans: number };
 }
 
@@ -111,6 +114,18 @@ function ResetGlyph() {
   );
 }
 
+/** Sound on/off (#170): a speaker, with waves while on and a cross while muted. */
+function SoundButton({ on, onClick }: { on: boolean; onClick: () => void }) {
+  return (
+    <button className={`sound-btn${on ? ' on' : ''}`} onClick={onClick} aria-pressed={on} aria-label="Sound" title={on ? 'Sound on: click to mute' : 'Sound off: click to turn on'}>
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M2.5 6v4h2.5l3.5 3V3L5 6z" fill="currentColor" />
+        {on ? <path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.6a6 6 0 0 1 0 8.8" /> : <path d="M11 6l4 4M15 6l-4 4" />}
+      </svg>
+    </button>
+  );
+}
+
 function Stat({ n, label }: { n: number; label: string }) {
   return (
     <div className="tstat">
@@ -185,6 +200,7 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
         <div className="tb-row tb-scroll">
           {tabs}
           {modes}
+          <SoundButton on={p.soundOn} onClick={p.onSound} />
         </div>
         {open && (
           <div ref={pop} className="search-pop" onKeyDown={(e) => e.key === 'Escape' && closeSearch()}>
@@ -213,6 +229,7 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
           <ResetGlyph />
           Reset view
         </button>
+        <SoundButton on={p.soundOn} onClick={p.onSound} />
       </div>
       {liveBtn}
       <div className="topbar-stats">
