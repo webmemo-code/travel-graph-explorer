@@ -313,12 +313,16 @@ button.more:hover { color: var(--orange); }
 @media (max-width: 419px), (orientation: landscape) and (max-height: 520px) {
   .tb-row > .brand { font-size: 15px; gap: 7px; }
   .topbar .tb-row .row button { padding-left: 7px; padding-right: 7px; }
-  /* Tour becomes its play icon, like search and reset beside it. */
-  .tb-row .tour-label { display: none; }
-  .topbar .tb-row .row .tour-btn { padding-left: 9px; padding-right: 9px; }
   .tb-row .live-pill { letter-spacing: 0.02em; padding-left: 7px; padding-right: 7px; }
   .tb-row, .tb-row .row { gap: 5px; }
 }
+/* Phones say "Live" alone: brand, pill and the three buttons share one row (the pill's name and state stay in its aria). */
+.tb-row .live-pill .pill-more { display: none; }
+/* The phone top row compacts in steps while it overflows (TopBar, #175):
+   1 Tour becomes its play icon, 2 the brand its mark (the name stays for screen readers). */
+.tb-top:not(.fit-0) .tour-label { display: none; }
+.topbar .tb-top:not(.fit-0) .row .tour-btn { padding-left: 9px; padding-right: 9px; }
+.tb-top.fit-2 .brand-words, .tb-top.fit-3 .brand-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Phone on its side: every panel in the left half, the globe alone in the right half. */
 @media (orientation: landscape) and (max-height: 520px) {
   .topbar, .readers-strip { right: auto; width: calc(50% - 12px); }
