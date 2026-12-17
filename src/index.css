@@ -501,6 +501,12 @@ a.ext:hover { text-decoration: underline; }
 @keyframes swiss-flow-de { to { stroke-dashoffset: -6; } }
 .swiss-ring circle { fill: none; stroke: var(--orange); stroke-width: 1.5; }
 .swiss-ring .halo { stroke-width: 3; opacity: 0.6; }
+/* #189: rings are buttons; the hit circle is invisible but takes the tap. */
+.swiss-ring { cursor: pointer; outline: none; }
+.swiss-ring .hit { fill: transparent; stroke: none; }
+.swiss-ring.picked circle:not(.hit), .swiss-ring:focus-visible circle:not(.hit) { stroke: var(--amber); stroke-width: 3; }
+.swiss-pick { margin: 6px 0 0; min-height: 1.3em; font-size: var(--fs-label); color: var(--amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.swiss-pick:empty { display: none; }
 .swiss-origin { fill: #c77000; stroke: var(--orange); stroke-width: 0.8; } /* READER_DIM: the globe's dots sit just under bloom */
 .swiss-origin-halo { fill: var(--orange); opacity: 0.35; }
 .swiss-city, .swiss-country { fill: var(--ink); font-size: 12px; }

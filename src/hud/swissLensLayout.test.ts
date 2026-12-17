@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CITY_FONT, MAX_ABROAD, MAX_LABELS, MIN_GAP_DEG, RING_FRAME, CLOSE_FRAME, LABEL_GAP, LENS_H, LENS_W, lensFrame, arcPath, layoutLens, mapBearing, spreadAngles, textBox, type Project } from './swissLensLayout';
+import { CITY_FONT, MAX_ABROAD, MAX_LABELS, MIN_GAP_DEG, RING_FRAME, CLOSE_FRAME, LABEL_GAP, LENS_H, LENS_W, lensFrame, arcPath, layoutLens, mapBearing, ringText, spreadAngles, textBox, type Project } from './swissLensLayout';
 import { SWISS_NODE, type Read, type SwissLens } from './swissLens';
 
 // A flat test projection: 10 px per degree from 45N 5E.
@@ -73,6 +73,25 @@ describe('destination names: duplicates (#186)', () => {
   });
 });
 
+describe('unnamed rings stay reachable (#189)', () => {
+  it('keeps the place name on a ring past the label cap', () => {
+    // MAX_LABELS + 1 places far apart: the quietest goes unlabelled but keeps its name.
+    const places = Array.from({ length: MAX_LABELS + 1 }, (_, i) => `P${i}`);
+    const at: Project = (lat) => [60 + (lat - 46) * 1000, 150];
+    const local = places.map((p, i) => read(i + 1, null, SWISS_NODE, MAX_LABELS + 1 - i, 'reisememo', 46 + i * 0.1, 7, p));
+    const l = layoutLens({ ...empty, local }, at);
+    const last = l.rings.find((r) => r.post === MAX_LABELS + 1)!;
+    expect(last.place).toBeNull();
+    expect(last.name).toBe(`P${MAX_LABELS}`);
+    expect(l.rings.every((r) => r.name)).toBe(true);
+  });
+  it('reads place and title together, or what is known', () => {
+    expect(ringText('Gstaad', 'Arnensee hike')).toBe('Gstaad · Arnensee hike');
+    expect(ringText(null, 'Arnensee hike')).toBe('Arnensee hike');
+    expect(ringText('Gstaad', null)).toBe('Gstaad · Article');
+  });
+});
+
 describe('arcPath', () => {
   it('bows a quadratic curve between two points', () => {
     expect(arcPath([0, 0], [100, 0])).toBe('M0,0 Q50,-18 100,0');
@@ -86,7 +105,7 @@ describe('layoutLens (#130)', () => {
   it('places origins and rings through the projection, growing with activity', () => {
     const l = layoutLens({ ...empty, origins: [origin('bern', 47, 7, 3)], local: [read(1, 'bern'), read(1, null, SWISS_NODE, 2)] }, project);
     expect(l.origins).toEqual([{ key: 'bern', city: 'bern', x: 20, y: 10, r: 4.5, label: true, lx: 27.5, ly: 33.5 }]);
-    expect(l.rings).toEqual([{ id: 'travelmemo:1', site: 'travelmemo', post: 1, x: 30, y: 20, r: 7, place: null, lx: 0, ly: 0, anchor: 'start' }]);
+    expect(l.rings).toEqual([{ id: 'travelmemo:1', site: 'travelmemo', post: 1, x: 30, y: 20, r: 7, name: null, place: null, lx: 0, ly: 0, anchor: 'start' }]);
   });
   it('draws an arc only from a known origin', () => {
     const l = layoutLens({ ...empty, origins: [origin('bern', 47, 7)], local: [read(1, 'bern'), read(2, null)] }, project);
