@@ -60,8 +60,10 @@ describe('sectorTouchAt (#110)', () => {
     expect(sectorTouchAt(TOUCH_REDUCED_S, true)).toBe(0); // settled with the topic
   });
 
-  it('flickers with the topic when motion is allowed', () => {
-    for (const s of [0, 0.3, 1, 2, 4]) expect(sectorTouchAt(s)).toBe(touchAt(s));
+  it('swells instead of stepping with the topic, then fades with it (#193)', () => {
+    expect(sectorTouchAt(0)).toBe(0);
+    for (let s = 0.01; s < FLICKER_S; s += 0.01) expect(sectorTouchAt(s)).toBeGreaterThanOrEqual(sectorTouchAt(s - 0.01));
+    for (const s of [FLICKER_S, 2, 4]) expect(sectorTouchAt(s)).toBe(touchAt(s));
   });
 });
 

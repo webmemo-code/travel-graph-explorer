@@ -62,15 +62,24 @@ export function touchAt(s: number, reduced = false): number {
 /** Seconds a wheel sector's amber takes to come in under reduced motion. */
 export const SECTOR_ONSET_S = 0.4;
 
+/** Seconds a wheel sector's amber takes to swell in with motion (#193). */
+export const SECTOR_RISE_S = 0.25;
+
 /**
  * A wheel sector's amber weight `s` seconds after its topic's flash started (#110).
- * With motion it flickers with the topic (touchAt). Under reduced motion touchAt
- * starts at full amber, which the sector, a larger cue than the cylinder, must
- * not jump to: it fades in over SECTOR_ONSET_S, then settles with the topic.
+ * The sector is a large cue and draws the strongest of its topics' cues, so it never
+ * steps (#193): stepped cues starting 0.4-0.6 s apart added up to four rises in about
+ * a second (Codex on #191). With motion it swells in over SECTOR_RISE_S, holds while
+ * the topic flickers, then fades with it; a cue starting during another's hold adds no
+ * rise. Under reduced motion it never jumps to full amber: it comes in over
+ * SECTOR_ONSET_S and settles with the topic by TOUCH_REDUCED_S.
  */
 export function sectorTouchAt(s: number, reduced = false): number {
-  const touch = touchAt(s, reduced);
-  return reduced ? touch * smoothstep(0, SECTOR_ONSET_S, s) : touch;
+  if (s < 0) return 0;
+  // Reduced motion: up over SECTOR_ONSET_S, a short hold, down by TOUCH_REDUCED_S with the topic;
+  // the hold keeps cues 0.4 s apart from each adding a rise.
+  if (reduced) return s < SECTOR_ONSET_S ? smoothstep(0, SECTOR_ONSET_S, s) : 1 - smoothstep(SECTOR_ONSET_S + 0.2, TOUCH_REDUCED_S, s);
+  return s < FLICKER_S ? smoothstep(0, SECTOR_RISE_S, s) : touchAt(s);
 }
 
 /** Border envelope value below which a border shows its brand colour without amber. */
