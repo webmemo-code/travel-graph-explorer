@@ -30,6 +30,7 @@ import { buildSkyFog } from './skyFog';
 import { COUPLING_RADIUS, buildCouplingRing, couplingKind, couplingPoint, type CouplingKind } from './couplingRing';
 import { SERVED_KEYS, type Served } from '../hud/derive';
 import { destinationResolver } from '../hud/swissLens';
+import { visitPulse } from './visitPulse';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
 import type { Atlas } from '../data/atlas';
 import { CLASS_COLORS, GHOST_COLOR, ancestorOfType, entityColor, cooccurring, descendants, labelFor, needOf, placeTree, postsFor, postsForNeed, slugTitle, statsFor, type PlaceTree, type Vec3 } from '../data/model';
@@ -104,23 +105,6 @@ const GHOST_LINE = 0.28;
 const GHOST_FACE = 0.18;
 const GHOST_ROUGH = 0.9;
 const LIT_ROUGH = 0.3;
-
-/** Per-key stable pseudo-random in [0, 1) for a step number. */
-function stepRand(step: number, seed: number): number {
-  let h = Math.imul(step ^ Math.floor(seed * 4294967295), 0x9e3779b1);
-  h ^= h >>> 15;
-  h = Math.imul(h, 0x85ebca6b);
-  h ^= h >>> 13;
-  return (h >>> 0) / 4294967296;
-}
-
-/** Live-visit flicker: irregular on/off steps at 6-10 Hz with a soft decay, never a sine. */
-function flicker(t: number, seed: number): number {
-  const x = t * (6 + 4 * seed) + seed * 1000;
-  const step = Math.floor(x);
-  if (stepRand(step, seed) > 0.45) return 1;
-  return stepRand(step - 1, seed) > 0.45 ? (1 - (x - step)) ** 2 : 0;
-}
 
 /** A solid dot with a short soft rim, for a topic's agent flash (#80). */
 function flashDotTexture(): THREE.CanvasTexture {
@@ -1481,7 +1465,7 @@ export class GraphScene {
     const flick = this.live.group.visible && inside;
     for (const key of this.visited) {
       const v = this.views.get(key);
-      if (v) v.flick = flick && !v.quiet ? flicker(t, hash(key)) : 0;
+      if (v) v.flick = flick && !v.quiet ? visitPulse(t, hash(key), this.reduced.matches) : 0;
     }
     for (const v of this.views.values()) {
       const s = Math.max(v.spot, v.flick);
