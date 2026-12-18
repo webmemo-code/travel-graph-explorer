@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PULSE_LOW, visitPulse } from './visitPulse';
-import { envelope, FLICKER_S, FADE_S, sectorTouchAt } from './agentFlash';
+import { envelope, FLICKER_S, FADE_S, FlashQueue, REDUCED_SECTOR_PEAK, SECTOR_LIFE_S, flashOnArrival, sectorTouchAt } from './agentFlash';
 
 /** Peaks per second of `f` over `secs`, sampled at 240 Hz (a peak: higher than both neighbours by a visible step). */
 function peaksPerSecond(f: (t: number) => number, secs: number): number {
@@ -86,5 +86,39 @@ describe('wheel sector cue (#193)', () => {
     expect(sectorTouchAt(0, true)).toBe(0);
     expect(sectorTouchAt(0.2, true)).toBeLessThan(1);
     for (const gap of [0.4, 0.64, 1]) expect(maxPerSecond(rises(sector([0, 1, 2, 3].map((i) => i * gap), true), 10))).toBeLessThan(3);
+  });
+});
+
+describe('wheel sector cue through a camera landing (Codex on #194)', () => {
+  const topic = { id: 'r1', key: 'topics/hiking', kind: 'topic' as const, color: '#fff', site: 'travelmemo', age: 0 };
+  const weight = (q: FlashQueue, t: number, reduced = false) => {
+    const f = q.flashes.get('topics/hiking')!;
+    return sectorTouchAt(t - (f.sectorStart ?? f.start!), reduced);
+  };
+
+  for (const reduced of [false, true]) {
+    it(`carries on through a landing at 1.9 s, no drop and no new rise${reduced ? ' (reduced motion)' : ''}`, () => {
+      const q = new FlashQueue();
+      q.sync([topic]);
+      q.update(0);
+      const before = weight(q, 1.89, reduced);
+      expect(flashOnArrival(q, 'topics/hiking', 'done', 1.9)).toBe(true);
+      expect(q.flashes.get('topics/hiking')!.start).toBe(1.9); // the cylinder's cue restarts
+      expect(Math.abs(weight(q, 1.9, reduced) - before)).toBeLessThan(0.02);
+      for (let t = 1.91; t < 5; t += 0.01) expect(weight(q, t, reduced)).toBeLessThanOrEqual(weight(q, t - 0.01, reduced) + 1e-9);
+    });
+  }
+  it('starts a fresh swell when the landing comes after the sector cue ended', () => {
+    const q = new FlashQueue();
+    q.sync([topic]);
+    q.update(0);
+    flashOnArrival(q, 'topics/hiking', 'done', SECTOR_LIFE_S + 1);
+    expect(q.flashes.get('topics/hiking')!.sectorStart).toBe(SECTOR_LIFE_S + 1);
+  });
+  it('keeps the reduced-motion cue no brighter than before #193', () => {
+    let peak = 0;
+    for (let s = 0; s < 2; s += 0.005) peak = Math.max(peak, sectorTouchAt(s, true));
+    expect(peak).toBeLessThanOrEqual(REDUCED_SECTOR_PEAK + 1e-9);
+    expect(REDUCED_SECTOR_PEAK).toBeLessThanOrEqual(0.835); // the old curve peaked at 0.834
   });
 });

@@ -789,7 +789,7 @@ export class GraphScene {
       const touch = f.kind === 'country' ? touchTint(e, BORDER_TINT_FLOOR) : touchAt(t - f.start, this.reduced.matches);
       const tint = this.flashTint.set(color).lerp(this.touchAmber, touch);
       const sector = f.kind === 'topic' ? this.sectorOf.get(f.key) : undefined;
-      if (sector !== undefined) this.sectorTouch[sector] = Math.max(this.sectorTouch[sector], sectorTouchAt(t - f.start, this.reduced.matches));
+      if (sector !== undefined) this.sectorTouch[sector] = Math.max(this.sectorTouch[sector], sectorTouchAt(t - (f.sectorStart ?? f.start), this.reduced.matches));
       shown.add(f.key);
       if (f.kind === 'country') {
         let fl = this.flashLines.get(f.key);

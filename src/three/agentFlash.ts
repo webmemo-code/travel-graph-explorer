@@ -62,6 +62,9 @@ export function touchAt(s: number, reduced = false): number {
 /** Seconds a wheel sector's amber takes to come in under reduced motion. */
 export const SECTOR_ONSET_S = 0.4;
 
+/** The reduced-motion sector cue's peak: as bright as before #193, no brighter (Codex on #194). */
+export const REDUCED_SECTOR_PEAK = 0.83;
+
 /** Seconds a wheel sector's amber takes to swell in with motion (#193). */
 export const SECTOR_RISE_S = 0.25;
 
@@ -76,9 +79,10 @@ export const SECTOR_RISE_S = 0.25;
  */
 export function sectorTouchAt(s: number, reduced = false): number {
   if (s < 0) return 0;
-  // Reduced motion: up over SECTOR_ONSET_S, a short hold, down by TOUCH_REDUCED_S with the topic;
-  // the hold keeps cues 0.4 s apart from each adding a rise.
-  if (reduced) return s < SECTOR_ONSET_S ? smoothstep(0, SECTOR_ONSET_S, s) : 1 - smoothstep(SECTOR_ONSET_S + 0.2, TOUCH_REDUCED_S, s);
+  // Reduced motion: up to REDUCED_SECTOR_PEAK over SECTOR_ONSET_S, a short hold, down by
+  // TOUCH_REDUCED_S with the topic; the hold keeps cues 0.4 s apart from each adding a rise.
+  if (reduced)
+    return REDUCED_SECTOR_PEAK * (s < SECTOR_ONSET_S ? smoothstep(0, SECTOR_ONSET_S, s) : 1 - smoothstep(SECTOR_ONSET_S + 0.2, TOUCH_REDUCED_S, s));
   return s < FLICKER_S ? smoothstep(0, SECTOR_RISE_S, s) : touchAt(s);
 }
 
@@ -126,8 +130,17 @@ export interface Flash {
   color: string;
   siteColors: Map<string, string>;
   start: number | null;
+  /**
+   * When the wheel sector's cue started (#193): a camera landing restarts `start` for
+   * the cylinder but leaves a running sector cue alone, so the sector never snaps off
+   * and back on (Codex on #194).
+   */
+  sectorStart: number | null;
   pending: boolean;
 }
+
+/** How long a sector cue runs: swell and hold through the flicker, then the fade. */
+export const SECTOR_LIFE_S = FLICKER_S + FADE_S;
 
 /** Coalesce new rows by target, then stagger the flashes as slots free up. */
 export class FlashQueue {
@@ -156,7 +169,7 @@ export class FlashQueue {
         flash.siteColors = siteColors;
         flash.pending ||= pending;
       } else {
-        this.flashes.set(key, { key, kind, color, siteColors, start: null, pending });
+        this.flashes.set(key, { key, kind, color, siteColors, start: null, sectorStart: null, pending });
       }
     }
     this.previousRows = new Set(rows.map((row) => row.id));
@@ -171,6 +184,7 @@ export class FlashQueue {
     const f = this.flashes.get(key);
     if (!f) return false;
     f.start = now;
+    if (f.sectorStart === null || now - f.sectorStart >= SECTOR_LIFE_S) f.sectorStart = now;
     f.pending = false;
     return true;
   }
@@ -186,6 +200,7 @@ export class FlashQueue {
       if (free <= 0 || now - this.lastStart < STAGGER_S) break;
       if (!f.pending || (f.start !== null && now - f.start < FLICKER_S) || !startable(f)) continue;
       f.start = now;
+      f.sectorStart = now;
       f.pending = false;
       this.lastStart = now;
       free--;
