@@ -10,7 +10,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { withDetailFade } from './detailFade';
 import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
-import { SceneClock, easeFor, frameDue, pixelRatioFor } from './renderPacing';
+import { SceneClock, easeFor, frameDue, hiddenShift, pixelRatioFor } from './renderPacing';
 import { Labels, screenRect, type Rect } from './label';
 import { LiveLayer, SAT_HOVER, SAT_RADIUS, TIER_COLORS, TOUCH_COLOR, captionAnchor, hash } from './live';
 import { VisitorLight, type Visitor } from './visitorLight';
@@ -379,6 +379,7 @@ export class GraphScene {
   // Unattended pacing (#163): the last input anywhere on the page, and the last frame drawn.
   private inputAt = performance.now();
   private drawnAt = 0;
+  private hiddenAt: number | null = null;
   private disposed = false;
   private downAt = { x: 0, y: 0 };
   // The How it works stack turns by the camera's own auto-rotate (so labels and
@@ -536,12 +537,20 @@ export class GraphScene {
       cancelAnimationFrame(this.frame);
       this.frame = 0;
       this.clock.pause();
+      this.hiddenAt ??= performance.now();
       return;
     }
     if (this.disposed) return;
-    const gap = this.clock.resume();
-    if (this.flight) this.flight.t0 += gap;
-    if (this.morph) this.morph.t0 += gap;
+    this.clock.resume();
+    // Each by the hidden time it lived through: a live feed can start a flight while hidden, and
+    // shifting that one by the whole gap put its start in the future (Codex on #197).
+    const from = this.hiddenAt;
+    this.hiddenAt = null;
+    if (from !== null) {
+      const now = performance.now();
+      if (this.flight) this.flight.t0 += hiddenShift(this.flight.t0, from, now);
+      if (this.morph) this.morph.t0 += hiddenShift(this.morph.t0, from, now);
+    }
     this.inputAt = performance.now();
     if (!this.frame) this.frame = requestAnimationFrame(this.loop);
   };
@@ -2638,7 +2647,8 @@ export class GraphScene {
         this.camera.position.copy(this.controls.target).add(q);
       }
     }
-    this.controls.update(this.view === 'system' ? dt : undefined);
+    // Time-based in both views: per call, the spin slowed with the frame rate when idle frames are paced (Codex on #197).
+    this.controls.update(dt);
     this.layoutFocus();
     // Author names follow the camera's up, so they stay above their portraits from any angle.
     for (const v of this.views.values()) if (v.face && v.node.class === 'people') this.labels.move(v.key, this.anchor(v));

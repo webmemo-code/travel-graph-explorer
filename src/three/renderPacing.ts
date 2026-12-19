@@ -63,3 +63,12 @@ export class SceneClock {
 export function easeFor(rate: number, dt: number): number {
   return 1 - Math.pow(1 - rate, dt * 60);
 }
+
+/**
+ * How far to shift a clip started at `t0` (performance.now() ms) after the tab was hidden from
+ * `hiddenFrom` to `hiddenTo`: only by the hidden time it lived through. A clip from before the hide
+ * shifts by the whole gap; one started while hidden starts over at `hiddenTo`; a later one not at all.
+ */
+export function hiddenShift(t0: number, hiddenFrom: number, hiddenTo: number): number {
+  return Math.max(0, hiddenTo - Math.max(t0, hiddenFrom));
+}
