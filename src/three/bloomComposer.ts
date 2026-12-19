@@ -112,6 +112,7 @@ export function createBloomComposer(
     mergedConfig.radius,
     mergedConfig.threshold
   );
+  bloomPass.enabled = mergedConfig.enabled;
   composer.addPass(bloomPass);
 
   // Add output pass (final color correction)
@@ -131,6 +132,8 @@ export function createBloomComposer(
   const setConfig = (newConfig: Partial<BloomConfig>): void => {
     if (newConfig.enabled !== undefined) {
       currentConfig.enabled = newConfig.enabled;
+      // The composer skips a disabled pass: the scene and output passes still run, so colour is kept (#163).
+      bloomPass.enabled = newConfig.enabled;
     }
     if (newConfig.strength !== undefined) {
       bloomPass.strength = newConfig.strength;
