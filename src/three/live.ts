@@ -212,9 +212,14 @@ export class LiveLayer {
   }
 
   set(data: LiveBySite | null, ctx: LiveContext) {
-    this.clear();
+    // Satellites outlive a poll (#168): rebuilding them redrew each one at the origin, and its
+    // caption unplaced, until the next frame and label pass. Bots that left the feed go below.
+    this.clear(!!data);
     if (!data) return;
-    for (const [site, snap] of Object.entries(data) as [SiteKey, NonNullable<LiveBySite[SiteKey]>][]) {
+    const seen = new Set<string>();
+    for (const [site, snap] of Object.entries(data) as [SiteKey, LiveBySite[SiteKey]][]) {
+      // A blog whose poll failed comes as undefined: skip it, so its bots still leave below.
+      if (!snap) continue;
       if (ctx.atlas) for (const r of snap.readers) this.addReader(site, r.country, r.city, r.post, ctx, `r:${site}:${r.country}:${r.city}:${r.post}`);
       for (const b of snap.bots) {
         const at =
@@ -225,6 +230,7 @@ export class LiveLayer {
               : null;
         // One satellite per bot, wherever the request came from: the feed's country is not read (#154).
         const sat = this.satellite(b.bot);
+        seen.add(b.bot);
         const color = TIER_COLORS[tierOf(b.bot)];
         if (at) sat.targets.push({ at, fresh: 1 - (0.7 * Math.min(b.seconds_ago, WINDOW_S)) / WINDOW_S });
         const row = `b:${site}:${b.bot}:${b.route}:${b.post ?? b.entity}`;
@@ -237,10 +243,14 @@ export class LiveLayer {
         }
       }
     }
+    for (const [bot, s] of this.sats) if (!seen.has(bot)) this.dropSatellite(bot, s);
     this.drawDots();
     this.drawTargets();
     this.placeSatellites();
     for (const s of this.sats.values()) {
+      // A fresh geometry per poll: the beam count changes, and a kept one would hold the old buffer.
+      s.beams.geometry.dispose();
+      s.beams.geometry = new THREE.BufferGeometry();
       s.beams.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.max(1, s.targets.length) * 6), 3));
       const color = TIER_COLORS[tierOf(s.bot)];
       s.glows = s.targets.map(() => softBeam(color));
@@ -410,6 +420,11 @@ export class LiveLayer {
       const { at, operator } = agentSpot(s.bot);
       const suffix = !operator ? ' · location unknown' : operator !== botName(s.bot) ? ` · ${operator}` : '';
       s.anchor.set(...domeDirection(at[0], at[1])).multiplyScalar(DOME_R * TIER_ORBIT[tier]);
+      // A new satellite starts at its anchor, not at the origin, until tick() takes over (#168).
+      if (s.mesh.position.lengthSq() === 0) {
+        s.mesh.position.copy(s.anchor);
+        s.icon?.position.copy(s.anchor);
+      }
       this.labels.set(s.key, botName(s.bot) + suffix, toPlain(captionAnchor(s.anchor)), 6000, { px: 13, color: TIER_COLORS[tier], views: ['graph'] });
     }
   }
@@ -590,7 +605,8 @@ export class LiveLayer {
     }
   }
 
-  clear() {
+  /** Remove everything the feed drew; `keepSatellites` keeps each bot's marker and caption for the next poll (#168). */
+  clear(keepSatellites = false) {
     for (const arc of this.arcs) {
       this.readerGroup.remove(arc);
       arc.geometry.dispose();
@@ -625,24 +641,37 @@ export class LiveLayer {
     this.arcs = [];
     this.dots = [];
     this.seats.clear();
-    for (const s of this.sats.values()) {
-      this.group.remove(s.mesh, s.beams);
-      if (s.icon) {
-        this.group.remove(s.icon);
-        s.icon.material.dispose(); // the texture stays in iconTextures for the next poll
-      }
-      s.mesh.geometry.dispose();
-      s.mesh.material.dispose();
-      s.beams.geometry.dispose();
-      s.beams.material.dispose();
-      // The glows share softLine's unit beam: dispose only their materials.
-      for (const g of s.glows) {
-        this.group.remove(g);
-        g.material.dispose();
-      }
-      this.labels.set(s.key, null, toPlain(s.anchor), 0);
+    for (const [bot, s] of this.sats) {
+      if (keepSatellites) {
+        // Kept for the next poll (#168): only what the poll rebuilds goes.
+        s.targets = [];
+        this.dropGlows(s);
+      } else this.dropSatellite(bot, s);
     }
-    this.sats.clear();
+  }
+
+  private dropGlows(s: Satellite) {
+    // The glows share softLine's unit beam: dispose only their materials.
+    for (const g of s.glows) {
+      this.group.remove(g);
+      g.material.dispose();
+    }
+    s.glows = [];
+  }
+
+  private dropSatellite(bot: string, s: Satellite) {
+    this.group.remove(s.mesh, s.beams);
+    if (s.icon) {
+      this.group.remove(s.icon);
+      s.icon.material.dispose(); // the texture stays in iconTextures for the next poll
+    }
+    s.mesh.geometry.dispose();
+    s.mesh.material.dispose();
+    s.beams.geometry.dispose();
+    s.beams.material.dispose();
+    this.dropGlows(s);
+    this.labels.set(s.key, null, toPlain(s.anchor), 0);
+    this.sats.delete(bot);
   }
 }
 

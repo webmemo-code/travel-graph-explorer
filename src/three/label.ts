@@ -114,6 +114,9 @@ export class Labels {
       return;
     }
     const sprite = makeLabel(text, { color: opts.color, plain: tier > 0 });
+    // Hidden until update() first sizes and places it (#168): a new sprite sits at the origin at
+    // full scale, which drew a huge stray label for up to one label pass.
+    sprite.visible = false;
     this.group.add(sprite);
     this.items.set(key, { sprite, text, pos, priority, px: opts.px ?? 15, views: opts.views ?? [], always: !!opts.always, tier, nudge: !!opts.nudge, pivot: opts.pivot ?? null, rect: null });
   }

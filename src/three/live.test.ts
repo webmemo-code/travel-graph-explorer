@@ -84,3 +84,68 @@ describe('LiveLayer: one satellite per bot (#154)', () => {
     expect(set.get('live-bot:newbot-x')).toBe('newbot-x · location unknown');
   });
 });
+
+describe('LiveLayer: satellites outlive a poll (#168)', () => {
+  const both = {
+    travelmemo: snap([fetch('gptbot', { kind: 'entity', entity: 'organizations/aman' }, 10, 'US'), fetch('claudebot', { kind: 'entity', entity: 'places/zermatt' }, 40, 'US')]),
+  } as unknown as LiveBySite;
+  const gptOnly = { travelmemo: snap([fetch('gptbot', { kind: 'entity', entity: 'organizations/aman' }, 30, 'US')]) } as unknown as LiveBySite;
+  const centre = (pts: THREE.Vector3[]) => pts.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(pts.length);
+
+  it('keeps the marker where it is and its caption up across a feed update', () => {
+    const { labels, set } = stubLabels();
+    const dropped: string[] = [];
+    const watched = { ...labels, set: (key: string, text: string | null, ...rest: unknown[]) => {
+      if (text === null) dropped.push(key);
+      (labels.set as (...a: unknown[]) => void)(key, text, ...rest);
+    } } as unknown as Labels;
+    const layer = new LiveLayer(watched);
+    layer.set(both, ctx);
+    layer.tick(1, new THREE.Vector3(0, 0, 200));
+    const before = centre(layer.satCorners('live-bot:gptbot')!);
+    layer.set(both, ctx); // the next poll, before any frame
+    const after = centre(layer.satCorners('live-bot:gptbot')!);
+    expect(after.distanceTo(before)).toBeLessThan(1e-9);
+    expect(dropped).not.toContain('live-bot:gptbot');
+    expect(set.has('live-bot:gptbot')).toBe(true);
+  });
+
+  it('draws a new marker at its anchor before the first frame, never at the origin', () => {
+    const { labels } = stubLabels();
+    const layer = new LiveLayer(labels);
+    layer.set(both, ctx);
+    const c = centre(layer.satCorners('live-bot:gptbot')!);
+    expect(c.length()).toBeGreaterThan(50); // on its orbit, out past the dome's middle
+  });
+
+  it('removes a bot that left the feed, marker and caption', () => {
+    const { labels, set } = stubLabels();
+    const layer = new LiveLayer(labels);
+    layer.set(both, ctx);
+    layer.set(gptOnly, ctx);
+    expect(layer.satCorners('live-bot:claudebot')).toBeNull();
+    expect(set.has('live-bot:claudebot')).toBe(false);
+    expect(set.has('live-bot:gptbot')).toBe(true);
+  });
+
+  it('removes the marker when the selected blog misses a poll, and recovers after', () => {
+    const { labels, set } = stubLabels();
+    const layer = new LiveLayer(labels);
+    layer.set(gptOnly, ctx);
+    expect(() => layer.set({ travelmemo: undefined } as unknown as LiveBySite, { ...ctx, atlas: {} as LiveContext['atlas'] })).not.toThrow();
+    expect(layer.satCorners('live-bot:gptbot')).toBeNull();
+    expect(set.has('live-bot:gptbot')).toBe(false);
+    layer.set(gptOnly, ctx);
+    expect(centre(layer.satCorners('live-bot:gptbot')!).length()).toBeGreaterThan(50);
+    expect(set.has('live-bot:gptbot')).toBe(true);
+  });
+
+  it('removes every marker when live data goes away', () => {
+    const { labels, set } = stubLabels();
+    const layer = new LiveLayer(labels);
+    layer.set(both, ctx);
+    layer.set(null, ctx);
+    expect(layer.satCorners('live-bot:gptbot')).toBeNull();
+    expect([...set.keys()].some((k) => k.startsWith('live-bot:'))).toBe(false);
+  });
+});
