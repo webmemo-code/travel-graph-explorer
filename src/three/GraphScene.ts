@@ -10,6 +10,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { withDetailFade } from './detailFade';
 import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
+import { clearAndDispose } from './disposeTree';
 import { SceneClock, easeFor, frameDue, hiddenShift, pixelRatioFor } from './renderPacing';
 import { Labels, screenRect, type Rect } from './label';
 import { LiveLayer, SAT_HOVER, SAT_RADIUS, TIER_COLORS, TOUCH_COLOR, captionAnchor, hash } from './live';
@@ -1111,7 +1112,7 @@ export class GraphScene {
   /** Show the true borders as a ghost under the cartogram. */
   setAtlas(atlas: Atlas) {
     this.atlas = atlas;
-    this.ghost.clear();
+    clearAndDispose(this.ghost);
     this.articles.setAtlas(atlas);
     // No border or coast lines: the dotted land draws the map; only a selection is outlined.
     this.system.setLand(atlas.features);
@@ -1121,7 +1122,7 @@ export class GraphScene {
 
   /** The selection's country, traced in gold along its true border. */
   private refreshGhostFocus() {
-    this.ghostFocus.clear();
+    clearAndDispose(this.ghostFocus); // a new outline per selection: free the last one's buffers
     if (!this.atlas || !this.selected) return;
     const post = this.postsByKey.get(this.selected);
     const keys = post ? post.entities : [this.selected];

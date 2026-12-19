@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { createBloomComposer } from './bloomComposer';
 
@@ -33,5 +33,43 @@ describe('bloomComposer: enabled bypasses the bloom pass (#163)', () => {
   it('starts bypassed when created disabled', () => {
     const b = createBloomComposer(renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), { enabled: false });
     expect(b.bloomPass.enabled).toBe(false);
+  });
+});
+
+describe('bloomComposer: dispose frees what it made (#163)', () => {
+  it('disposes every pass and the composer, each mount and unmount', () => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+    for (let i = 0; i < 3; i++) {
+      const b = createBloomComposer(renderer, scene, camera);
+      const spies = [b.composer, ...b.composer.passes].map((x) => vi.spyOn(x, 'dispose'));
+      b.dispose();
+      spies.forEach((s) => expect(s).toHaveBeenCalledTimes(1));
+    }
+  });
+
+  it('frees every bloom render target and material exactly once, the high-pass filter included', () => {
+    const b = createBloomComposer(renderer, new THREE.Scene(), new THREE.PerspectiveCamera());
+    const p = b.bloomPass;
+    const owned: THREE.EventDispatcher<{ dispose: object }>[] = [
+      ...p.renderTargetsHorizontal, ...p.renderTargetsVertical, p.renderTargetBright,
+      ...p.separableBlurMaterials, p.compositeMaterial, p.blendMaterial, p.materialHighPassFilter,
+    ];
+    const counts = owned.map(() => 0);
+    owned.forEach((x, i) => x.addEventListener('dispose', () => counts[i]++));
+    b.dispose();
+    expect(counts).toEqual(owned.map(() => 1));
+  });
+
+  it('leaves the scene and camera it was given', () => {
+    const scene = new THREE.Scene();
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+    scene.add(mesh);
+    let freed = 0;
+    mesh.geometry.addEventListener('dispose', () => freed++);
+    mesh.material.addEventListener('dispose', () => freed++);
+    createBloomComposer(renderer, scene, new THREE.PerspectiveCamera()).dispose();
+    expect(freed).toBe(0);
+    expect(scene.children).toContain(mesh);
   });
 });

@@ -153,8 +153,16 @@ export function createBloomComposer(
   const getConfig = (): BloomConfig => ({ ...currentConfig });
 
   // Dispose all resources
+  // The composer frees only its own targets and copy pass; the passes made here are ours to free.
+  // The scene, camera and renderer are the caller's and stay (#163).
   const dispose = (): void => {
     composer.dispose();
+    renderPass.dispose();
+    bloomPass.dispose();
+    // Three r181's UnrealBloomPass.dispose() skips its high-pass material (Codex on #198). If an
+    // upgrade frees it too, the test that counts its dispose events fails and this line can go.
+    bloomPass.materialHighPassFilter.dispose();
+    outputPass.dispose();
   };
 
   return {
