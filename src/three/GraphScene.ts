@@ -10,6 +10,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { withDetailFade } from './detailFade';
 import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
+import { SceneClock, easeFor, frameDue, hiddenShift, pixelRatioFor } from './renderPacing';
 import { Labels, screenRect, type Rect } from './label';
 import { LiveLayer, SAT_HOVER, SAT_RADIUS, TIER_COLORS, TOUCH_COLOR, captionAnchor, hash } from './live';
 import { VisitorLight, type Visitor } from './visitorLight';
@@ -373,7 +374,13 @@ export class GraphScene {
   // True until the user orbits away from home; only then may a reframe move the camera.
   private atHome = true;
   private frame = 0;
-  private clock = new THREE.Clock();
+  // Pauses while the tab is hidden, so time-based animations resume where they were (#163).
+  private clock = new SceneClock();
+  // Unattended pacing (#163): the last input anywhere on the page, and the last frame drawn.
+  private inputAt = performance.now();
+  private drawnAt = 0;
+  private hiddenAt: number | null = null;
+  private disposed = false;
   private downAt = { x: 0, y: 0 };
   // The How it works stack turns by the camera's own auto-rotate (so labels and
   // picking stay attached): paused while pressed, hovering or selected, and for
@@ -427,7 +434,7 @@ export class GraphScene {
     const { clientWidth: w, clientHeight: h } = container;
     this.narrow = w < 768 || h <= 520;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(pixelRatioFor(w, h, window.devicePixelRatio));
     this.renderer.setSize(w, h);
     container.appendChild(this.renderer.domElement);
 
@@ -511,8 +518,42 @@ export class GraphScene {
     el.addEventListener('pointercancel', this.onPointerRelease);
     el.addEventListener('pointerleave', this.onPointerLeave);
     window.addEventListener('resize', this.onResize);
+    for (const type of INPUT_EVENTS) window.addEventListener(type, this.onInput, { passive: true, capture: true });
+    document.addEventListener('visibilitychange', this.onVisibility);
     this.loop();
   }
+
+  /** Any input on the page, HUD included, brings back the full frame rate. */
+  private onInput = () => {
+    this.inputAt = performance.now();
+  };
+
+  /**
+   * Hidden: stop the loop and the clock. Shown: one loop again, the clock where it stopped, and a
+   * running flight or morph shifted by the gap, so neither ends in a jump (#163).
+   */
+  private onVisibility = () => {
+    if (document.hidden) {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+      this.clock.pause();
+      this.hiddenAt ??= performance.now();
+      return;
+    }
+    if (this.disposed) return;
+    this.clock.resume();
+    // Each by the hidden time it lived through: a live feed can start a flight while hidden, and
+    // shifting that one by the whole gap put its start in the future (Codex on #197).
+    const from = this.hiddenAt;
+    this.hiddenAt = null;
+    if (from !== null) {
+      const now = performance.now();
+      if (this.flight) this.flight.t0 += hiddenShift(this.flight.t0, from, now);
+      if (this.morph) this.morph.t0 += hiddenShift(this.morph.t0, from, now);
+    }
+    this.inputAt = performance.now();
+    if (!this.frame) this.frame = requestAnimationFrame(this.loop);
+  };
 
   // ---------- construction ----------
 
@@ -713,9 +754,9 @@ export class GraphScene {
     this.wheel.traverse((c) => {
       if (c instanceof THREE.LineSegments) (c.material as THREE.LineBasicMaterial).color.copy(this.wheelColors.reader).lerp(this.wheelColors.agent, m);
     });
-    this.wheelFx?.set(m, this.reduced.matches ? 0 : this.clock.getElapsedTime());
+    this.wheelFx?.set(m, this.reduced.matches ? 0 : this.clock.elapsed());
     this.skyFog.set(m);
-    this.hub.tick(this.camera, m, this.clock.getElapsedTime(), this.reduced.matches);
+    this.hub.tick(this.camera, m, this.clock.elapsed(), this.reduced.matches);
     for (const k of SERVED_KEYS) {
       const at = this.hub.labelAt(k);
       if (at) this.labels.move(`hub:${k}`, at);
@@ -724,7 +765,7 @@ export class GraphScene {
 
   /** What was served in the live window for the blog filter `scope` (null: Live off); the hub rises and flushes with it. */
   setServed(served: Served | null, scope?: string) {
-    this.hub.setServed(served, this.clock.getElapsedTime(), scope);
+    this.hub.setServed(served, this.clock.elapsed(), scope);
     for (const k of SERVED_KEYS) {
       const at = this.hub.labelAt(k);
       this.labels.set(`hub:${k}`, served && at ? `${k} · ${served[k]}` : null, at ?? { x: 0, y: 0, z: 0 }, 2300, { px: 11, color: '#BDBDBD', views: ['graph'] });
@@ -768,7 +809,7 @@ export class GraphScene {
   private flashOnLanding(row: string, result: FlightResult) {
     const entity = this.live.pathOf(row)?.entity;
     const target = entity ? this.flashTarget(entity) : null;
-    flashOnArrival(this.flashes, target?.[0] ?? null, result, this.clock.getElapsedTime());
+    flashOnArrival(this.flashes, target?.[0] ?? null, result, this.clock.elapsed());
   }
 
   /**
@@ -1800,7 +1841,7 @@ export class GraphScene {
       const n = new THREE.Vector3(next.position.x, next.position.y, next.position.z).sub(this.controls.target);
       sign = new THREE.Vector3().crossVectors(q, n).y < 0 ? -1 : 1;
     }
-    this.drift = { kind: 'tour', sign, t0: this.clock.getElapsedTime(), applied: 0 };
+    this.drift = { kind: 'tour', sign, t0: this.clock.elapsed(), applied: 0 };
   }
 
   /**
@@ -2499,6 +2540,11 @@ export class GraphScene {
     this.narrow = w < 768 || h <= 520;
     this.applyProjection();
     this.refit();
+    const ratio = pixelRatioFor(w, h, window.devicePixelRatio);
+    if (ratio !== this.renderer.getPixelRatio()) {
+      this.renderer.setPixelRatio(ratio);
+      this.bloom.composer.setPixelRatio(ratio);
+    }
     this.renderer.setSize(w, h);
     this.bloom.updateSize(w, h);
     this.hotMats.forEach((m) => m.resolution.set(w, h));
@@ -2531,7 +2577,10 @@ export class GraphScene {
 
   private loop = () => {
     this.frame = requestAnimationFrame(this.loop);
-    const t = this.clock.getElapsedTime();
+    const now = performance.now();
+    if (!frameDue(now, this.drawnAt, this.inputAt, !!this.flight || !!this.morph || this.pressed)) return;
+    this.drawnAt = now;
+    const t = this.clock.elapsed();
     columnTime.value = this.reduced.matches ? 0 : t; // the column grain drifts; it stands still under reduced motion
     if (this.flight) {
       const f = this.flight;
@@ -2561,7 +2610,8 @@ export class GraphScene {
     }
     this.depthFade(fade);
     const sky = this.photoSky.material;
-    sky.opacity += (this.photoSkyTarget * (1 - 0.9 * this.visitorMix) - sky.opacity) * 0.04; // the photo sky recedes in the agents' near-black (V3)
+    // The photo sky recedes in the agents' near-black (V3); eased by time, as frames are paced (#163).
+    sky.opacity += (this.photoSkyTarget * (1 - 0.9 * this.visitorMix) - sky.opacity) * easeFor(0.04, Math.min(0.1, Math.max(0, t - this.lastTick)));
     const v = this.selected ? this.views.get(this.selected) : undefined;
     if (v && !v.face) {
       scaleBox(v, 1 + 0.12 * Math.sin(t * 4));
@@ -2597,7 +2647,8 @@ export class GraphScene {
         this.camera.position.copy(this.controls.target).add(q);
       }
     }
-    this.controls.update(this.view === 'system' ? dt : undefined);
+    // Time-based in both views: per call, the spin slowed with the frame rate when idle frames are paced (Codex on #197).
+    this.controls.update(dt);
     this.layoutFocus();
     // Author names follow the camera's up, so they stay above their portraits from any angle.
     for (const v of this.views.values()) if (v.face && v.node.class === 'people') this.labels.move(v.key, this.anchor(v));
@@ -2645,7 +2696,10 @@ export class GraphScene {
   };
 
   dispose() {
+    this.disposed = true;
     cancelAnimationFrame(this.frame);
+    for (const type of INPUT_EVENTS) window.removeEventListener(type, this.onInput, { capture: true });
+    document.removeEventListener('visibilitychange', this.onVisibility);
     this.cancelFlight();
     const el = this.renderer.domElement;
     el.removeEventListener('pointermove', this.onPointerMove);
@@ -2681,6 +2735,8 @@ function scaleBox(b: Box, k: number) {
 }
 
 const WHEEL_CENTRE: Vec3 = { x: 0, y: 0, z: 0 };
+/** Page input that counts as attended viewing (#163). */
+const INPUT_EVENTS = ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'] as const;
 /** From outside the globe only the wheel's family names read (#88). */
 
 /** The topic wheel's article scale: a flat disc whose bands fade in along a log10 scale (#27). */
