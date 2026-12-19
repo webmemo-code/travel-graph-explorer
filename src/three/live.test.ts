@@ -149,3 +149,65 @@ describe('LiveLayer: satellites outlive a poll (#168)', () => {
     expect([...set.keys()].some((k) => k.startsWith('live-bot:'))).toBe(false);
   });
 });
+
+describe('LiveLayer: dashed lines reuse their distance buffer (#163)', () => {
+  const two = {
+    travelmemo: snap([fetch('gptbot', { kind: 'entity', entity: 'organizations/aman' }, 10, 'US'), fetch('gptbot', { kind: 'entity', entity: 'places/zermatt' }, 20, 'US')]),
+  } as unknown as LiveBySite;
+  type Inner = {
+    sats: Map<string, { beams: THREE.LineSegments }>;
+    botPaths: Map<string, unknown>;
+    proxy: { beam: THREE.Line; link: THREE.Line } | null;
+  };
+  const dist = (g: THREE.BufferGeometry) => g.getAttribute('lineDistance') as THREE.BufferAttribute | undefined;
+
+  it('keeps one satellite beam attribute across frames, matching Three', () => {
+    const { labels } = stubLabels();
+    const layer = new LiveLayer(labels);
+    layer.set(two, ctx);
+    const inner = layer as unknown as Inner;
+    const beams = inner.sats.get('gptbot')!.beams;
+    layer.tick(0, new THREE.Vector3(0, 0, 200));
+    const attr = dist(beams.geometry)!;
+    const arr = attr.array;
+    for (let f = 1; f <= 120; f++) layer.tick(f / 60, new THREE.Vector3(0, 0, 200));
+    expect(dist(beams.geometry)).toBe(attr);
+    expect(attr.array).toBe(arr);
+    const ref = new THREE.LineSegments(beams.geometry.clone());
+    ref.computeLineDistances();
+    const want = dist(ref.geometry)!.array;
+    [...attr.array].forEach((d, i) => expect(d).toBeCloseTo(want[i], 4));
+  });
+
+  it('skips a satellite with no beams', () => {
+    const { labels } = stubLabels();
+    const layer = new LiveLayer(labels);
+    const offMap = { travelmemo: snap([fetch('gptbot', { kind: 'entity', entity: 'nowhere/x' }, 10, 'US')]) } as unknown as LiveBySite;
+    layer.set(offMap, ctx);
+    for (let f = 0; f < 3; f++) layer.tick(f / 60, new THREE.Vector3(0, 0, 200));
+    expect(dist((layer as unknown as Inner).sats.get('gptbot')!.beams.geometry)).toBeUndefined();
+  });
+
+  it('keeps the proxy beam and link attributes through its fade in and out', () => {
+    const { labels } = stubLabels();
+    const layer = new LiveLayer(labels);
+    layer.set(two, ctx);
+    const inner = layer as unknown as Inner;
+    layer.tick(0, new THREE.Vector3(0, 0, 200));
+    layer.setProxy([...inner.botPaths.keys()][0], new THREE.Vector3(5, 5, 40));
+    layer.tick(1 / 60, new THREE.Vector3(0, 0, 200));
+    const p = inner.proxy!;
+    const beam = dist(p.beam.geometry)!;
+    const link = dist(p.link.geometry)!;
+    for (let f = 2; f <= 60; f++) layer.tick(f / 60, new THREE.Vector3(0, 0, 200));
+    layer.setProxy(null);
+    for (let f = 61; f <= 70; f++) layer.tick(f / 60, new THREE.Vector3(0, 0, 200));
+    expect(inner.proxy).not.toBeNull(); // still fading out
+    expect(dist(p.beam.geometry)).toBe(beam);
+    expect(dist(p.link.geometry)).toBe(link);
+    const pos = p.beam.geometry.getAttribute('position');
+    const a = new THREE.Vector3().fromBufferAttribute(pos, 0);
+    const b = new THREE.Vector3().fromBufferAttribute(pos, 1);
+    expect(beam.getX(1)).toBeCloseTo(a.distanceTo(b), 4);
+  });
+});

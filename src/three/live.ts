@@ -21,6 +21,7 @@
 // and article within LOCAL_HOP of each other, which is most Swiss traffic)
 // draws a low hop and a small ring instead of a full arc and ping.
 import * as THREE from 'three';
+import { updateLineDistances } from './lineDistances';
 import { DOME_R, domeDirection } from '../data/globe';
 import { agentSpot, botIcon, botName, cityCentre, foldCity, countryCentre, hash, tierOf, type BotTier, type LiveBySite } from '../data/live';
 import type { Atlas } from '../data/atlas';
@@ -549,8 +550,8 @@ export class LiveLayer {
       link.setXYZ(1, p.mesh.position.x, p.mesh.position.y, p.mesh.position.z);
       link.needsUpdate = true;
     }
-    p.beam.computeLineDistances();
-    p.link.computeLineDistances();
+    updateLineDistances(p.beam.geometry, false);
+    updateLineDistances(p.link.geometry, false);
     (p.beam.userData.shift as { value: number }).value = -t * 4;
     p.beam.material.opacity = 0.85 * a;
     p.link.material.opacity = 0.3 * a;
@@ -592,7 +593,7 @@ export class LiveLayer {
         pos.setXYZ(i * 2 + 1, g.at.x, g.at.y, g.at.z);
       });
       pos.needsUpdate = true;
-      s.beams.computeLineDistances();
+      if (s.targets.length) updateLineDistances(s.beams.geometry, true); // the placeholder pair stays hidden
       (s.beams.userData.shift as { value: number }).value = -t * 4;
       s.beams.material.opacity = s.targets.length ? 0.35 + 0.5 * Math.max(...s.targets.map((g) => g.fresh)) : 0;
       s.targets.forEach((g, i) => {
