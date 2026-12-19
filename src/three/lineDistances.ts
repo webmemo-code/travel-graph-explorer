@@ -19,19 +19,24 @@ export function updateLineDistances(geometry: THREE.BufferGeometry, segments: bo
     geometry.setAttribute('lineDistance', attr);
   }
   const d = attr.array as Float32Array;
+  // Sum in a JS number, as Three does, and round to Float32 only on writing: adding to the
+  // stored Float32 values drifts the dash phase on long beams.
+  let total = 0;
   if (segments) {
     for (let i = 0; i + 1 < pos.count; i += 2) {
       a.fromBufferAttribute(pos, i);
       b.fromBufferAttribute(pos, i + 1);
-      d[i] = i === 0 ? 0 : d[i - 1];
-      d[i + 1] = d[i] + a.distanceTo(b);
+      d[i] = total;
+      total += a.distanceTo(b);
+      d[i + 1] = total;
     }
   } else {
     d[0] = 0;
     for (let i = 1; i < pos.count; i++) {
       a.fromBufferAttribute(pos, i - 1);
       b.fromBufferAttribute(pos, i);
-      d[i] = d[i - 1] + a.distanceTo(b);
+      total += a.distanceTo(b);
+      d[i] = total;
     }
   }
   attr.needsUpdate = true;

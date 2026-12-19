@@ -23,6 +23,17 @@ describe('updateLineDistances (#163)', () => {
     }
   });
 
+  it('matches Three exactly on long lines with fractional lengths', () => {
+    // 120 segments: summing in Float32 drifted up to ~0.008 units from Three here.
+    const pts: number[] = [];
+    for (let i = 0; i < 240; i++) pts.push(Math.sin(i * 1.7) * 13.37, Math.cos(i * 0.9) * 7.1, i * 0.311);
+    for (const seg of [true, false]) {
+      const g = geo([...pts]);
+      updateLineDistances(g, seg);
+      expect(distances(g)).toEqual(reference([...pts], seg));
+    }
+  });
+
   it('keeps one attribute and array while the ends move, and flags each update', () => {
     const g = geo([...pairs]);
     updateLineDistances(g, true);
