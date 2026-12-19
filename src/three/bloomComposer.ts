@@ -153,8 +153,13 @@ export function createBloomComposer(
   const getConfig = (): BloomConfig => ({ ...currentConfig });
 
   // Dispose all resources
+  // The composer frees only its own targets and copy pass; the passes made here are ours to free.
+  // The scene, camera and renderer are the caller's and stay (#163).
   const dispose = (): void => {
     composer.dispose();
+    renderPass.dispose();
+    bloomPass.dispose();
+    outputPass.dispose();
   };
 
   return {
