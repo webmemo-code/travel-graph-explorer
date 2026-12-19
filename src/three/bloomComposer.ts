@@ -159,6 +159,9 @@ export function createBloomComposer(
     composer.dispose();
     renderPass.dispose();
     bloomPass.dispose();
+    // Three r181's UnrealBloomPass.dispose() skips its high-pass material (Codex on #198). If an
+    // upgrade frees it too, the test that counts its dispose events fails and this line can go.
+    bloomPass.materialHighPassFilter.dispose();
     outputPass.dispose();
   };
 

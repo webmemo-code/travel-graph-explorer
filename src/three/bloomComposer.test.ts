@@ -48,6 +48,19 @@ describe('bloomComposer: dispose frees what it made (#163)', () => {
     }
   });
 
+  it('frees every bloom render target and material exactly once, the high-pass filter included', () => {
+    const b = createBloomComposer(renderer, new THREE.Scene(), new THREE.PerspectiveCamera());
+    const p = b.bloomPass;
+    const owned: THREE.EventDispatcher<{ dispose: object }>[] = [
+      ...p.renderTargetsHorizontal, ...p.renderTargetsVertical, p.renderTargetBright,
+      ...p.separableBlurMaterials, p.compositeMaterial, p.blendMaterial, p.materialHighPassFilter,
+    ];
+    const counts = owned.map(() => 0);
+    owned.forEach((x, i) => x.addEventListener('dispose', () => counts[i]++));
+    b.dispose();
+    expect(counts).toEqual(owned.map(() => 1));
+  });
+
   it('leaves the scene and camera it was given', () => {
     const scene = new THREE.Scene();
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
