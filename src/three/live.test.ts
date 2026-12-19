@@ -128,6 +128,18 @@ describe('LiveLayer: satellites outlive a poll (#168)', () => {
     expect(set.has('live-bot:gptbot')).toBe(true);
   });
 
+  it('removes the marker when the selected blog misses a poll, and recovers after', () => {
+    const { labels, set } = stubLabels();
+    const layer = new LiveLayer(labels);
+    layer.set(gptOnly, ctx);
+    expect(() => layer.set({ travelmemo: undefined } as unknown as LiveBySite, { ...ctx, atlas: {} as LiveContext['atlas'] })).not.toThrow();
+    expect(layer.satCorners('live-bot:gptbot')).toBeNull();
+    expect(set.has('live-bot:gptbot')).toBe(false);
+    layer.set(gptOnly, ctx);
+    expect(centre(layer.satCorners('live-bot:gptbot')!).length()).toBeGreaterThan(50);
+    expect(set.has('live-bot:gptbot')).toBe(true);
+  });
+
   it('removes every marker when live data goes away', () => {
     const { labels, set } = stubLabels();
     const layer = new LiveLayer(labels);

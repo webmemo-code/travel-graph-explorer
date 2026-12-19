@@ -217,7 +217,9 @@ export class LiveLayer {
     this.clear(!!data);
     if (!data) return;
     const seen = new Set<string>();
-    for (const [site, snap] of Object.entries(data) as [SiteKey, NonNullable<LiveBySite[SiteKey]>][]) {
+    for (const [site, snap] of Object.entries(data) as [SiteKey, LiveBySite[SiteKey]][]) {
+      // A blog whose poll failed comes as undefined: skip it, so its bots still leave below.
+      if (!snap) continue;
       if (ctx.atlas) for (const r of snap.readers) this.addReader(site, r.country, r.city, r.post, ctx, `r:${site}:${r.country}:${r.city}:${r.post}`);
       for (const b of snap.bots) {
         const at =
