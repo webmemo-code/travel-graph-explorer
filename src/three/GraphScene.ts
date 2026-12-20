@@ -330,7 +330,7 @@ export class GraphScene {
   private sectorTouch: number[] = [];
   /** What the wheel names at the camera's distance (#88). */
   private lod: WheelLod = 'inside';
-  /** Five outputs served, around the authors at the wheel's centre (#88). */
+  /** The outputs served, around the authors at the wheel's centre (#88). */
   private hub = buildHub();
   /** Two lights (#88): who arrived last colours the globe. */
   private visitor = new VisitorLight();

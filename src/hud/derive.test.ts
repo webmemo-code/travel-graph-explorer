@@ -100,7 +100,39 @@ describe('route labels and Served (#122)', () => {
         bots: [bot('entitymap.json', 'index'), bot('entitymap.html', 'index'), { ...bot('ontology', 'entity'), entity: 'places/zermatt' }],
       } as LiveSnapshot,
     };
-    expect(liveStats(data, 'both').served).toEqual({ HTML: 0, 'JSON-LD': 0, 'Entity page': 1, EntityMap: 2, 'llms.txt': 0, OKF: 0 });
+    expect(liveStats(data, 'both').served).toEqual({ HTML: 0, 'JSON-LD': 0, 'Entity page': 1, EntityMap: 2, 'llms.txt': 0, OKF: 0, Other: 0 });
+  });
+});
+
+describe('bot routes are never HTML (#192)', () => {
+  const stats = (...routes: string[]) =>
+    liveStats(
+      {
+        travelmemo: {
+          generated: '', window_minutes: 30, readers_status: 'ok', readers: [],
+          bots: routes.map((route) => ({ bot: 'gptbot', route, kind: 'index' as const, seconds_ago: 1 })),
+        } as LiveSnapshot,
+      },
+      'both',
+    ).served;
+
+  it('counts llms.txt, llms-full.txt and a category llms.txt as llms.txt, with no readers no HTML', () => {
+    expect(stats('llms.txt', 'llms-full.txt', 'switzerland/llms.txt')).toMatchObject({ HTML: 0, 'llms.txt': 3, Other: 0 });
+  });
+
+  it('counts every OKF route class as OKF: documents, root and directory indexes, aliases, moved paths, sitemap', () => {
+    expect(stats('okf', 'okf-index', 'okf-dir', 'okf-flat', 'okf-moved', 'okf-sitemap')).toMatchObject({ HTML: 0, OKF: 6, Other: 0 });
+  });
+
+  it('puts an unmapped route under Other', () => {
+    expect(stats('0123456789abcdef0123456789abcdef.txt', 'a/b/llms.txt', 'mystery')).toMatchObject({ HTML: 0, 'llms.txt': 0, Other: 3 });
+  });
+
+  it('labels the route classes for the agents panel', () => {
+    expect(routeLabel('okf-dir')).toBe('OKF');
+    expect(routeLabel('llms-full.txt')).toBe('llms.txt');
+    expect(routeLabel('reisethema/llms.txt')).toBe('llms.txt');
+    expect(routeLabel('mystery')).toBe('mystery');
   });
 });
 

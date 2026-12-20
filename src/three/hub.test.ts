@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { WHEEL_R0 } from '../data/topicWheel';
 import { HUB_R0, HUB_R1, buildHub, hubHeight, hubSlots } from './hub';
 
-const served = { HTML: 412, 'JSON-LD': 30, 'Entity page': 120, EntityMap: 55, 'llms.txt': 0, OKF: 9 };
+const served = { HTML: 412, 'JSON-LD': 30, 'Entity page': 120, EntityMap: 55, 'llms.txt': 0, OKF: 9, Other: 0 };
 
 describe('projection hub (#88)', () => {
   it('rises on a log scale, so a small output still shows beside a large one', () => {
@@ -21,10 +21,10 @@ describe('projection hub (#88)', () => {
   it('puts the largest straight behind the portraits and the smallest in front', () => {
     const s = hubSlots(served);
     expect(s.HTML).toBe(0); // back
-    expect([s['Entity page'], s.EntityMap].sort()).toEqual([1, 5]); // either side of the back
-    expect([s['JSON-LD'], s.OKF].sort()).toEqual([2, 4]); // front sides
-    expect(s['llms.txt']).toBe(3); // straight in front
-    expect(new Set(Object.values(s)).size).toBe(6); // six sectors, six slots
+    expect([s['Entity page'], s.EntityMap].sort()).toEqual([1, 6]); // either side of the back
+    expect([s['JSON-LD'], s.OKF].sort()).toEqual([2, 5]); // middle sides
+    expect([s['llms.txt'], s.Other].sort()).toEqual([3, 4]); // the two in front
+    expect(new Set(Object.values(s)).size).toBe(7); // seven sectors, seven slots
   });
 
   it('turns so the back slot faces away from the camera', () => {

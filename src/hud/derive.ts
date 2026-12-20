@@ -42,17 +42,29 @@ export const TIER_LABELS: Record<BotTier, string> = { training: 'training', sear
  * "EntityMap" is only the EntityMap file itself, which the plugin logs as entitymap.json/.html.
  */
 const ROUTE_LABELS: Record<string, string> = {
-  okf: 'OKF',
   ontology: 'Entity page',
   'entitymap.json': 'EntityMap',
   'entitymap.html': 'EntityMap',
   llms: 'llms.txt',
-  'llms.txt': 'llms.txt',
   jsonld: 'JSON-LD',
 };
-export const routeLabel = (route?: string) => (route ? (ROUTE_LABELS[route] ?? route) : '');
+/** llms.txt, llms-full.txt and a category's llms.txt (`switzerland/llms.txt`), as the plugin keys them (#192). */
+const LLMS_ROUTE = /^(?:[a-z0-9-]+\/)?llms(?:-full)?\.txt$/;
+/**
+ * A route's Served label. Every OKF route class counts as OKF (#192): `okf` (a document),
+ * `okf-index` (the root index), `okf-dir` (a directory index), `okf-flat` (a flat alias),
+ * `okf-moved` (a former path, redirected or gone) and `okf-sitemap`. An unknown route keeps its name.
+ */
+export function routeLabel(route?: string): string {
+  if (!route) return '';
+  if (route in ROUTE_LABELS) return ROUTE_LABELS[route];
+  if (route === 'okf' || route.startsWith('okf-')) return 'OKF';
+  if (LLMS_ROUTE.test(route)) return 'llms.txt';
+  return route;
+}
 
-export const SERVED_KEYS = ['HTML', 'JSON-LD', 'Entity page', 'EntityMap', 'llms.txt', 'OKF'] as const;
+/** `Other` holds bot fetches of a route the globe does not map, such as an IndexNow key file (#192). */
+export const SERVED_KEYS = ['HTML', 'JSON-LD', 'Entity page', 'EntityMap', 'llms.txt', 'OKF', 'Other'] as const;
 export type Served = Record<(typeof SERVED_KEYS)[number], number>;
 export interface LiveStats {
   /** Page views per blog: GA4 Realtime presence rows, each a distinct country, city and page title (#119). */
@@ -91,9 +103,10 @@ export function liveStats(data: LiveBySite, mode: SiteMode, isArticle: IsArticle
     for (const r of snap.readers) if (isArticle(site, r.post)) articles++;
     for (const b of snap.bots) {
       bots++;
+      // A bot fetch is never an HTML page view: the page cache serves articles without logging them,
+      // so an unmapped route goes to Other, not HTML (#192).
       const label = routeLabel(b.route);
-      if (label !== 'HTML' && label in served) served[label as keyof Served]++;
-      else served.HTML++;
+      served[label in served ? (label as keyof Served) : 'Other']++;
     }
   }
   const total = readers.travelmemo + readers.reisememo;

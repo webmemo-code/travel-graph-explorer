@@ -16,7 +16,7 @@ function Pair({ k, n, scope }: { k: string; n: number; scope?: string }) {
 
 /** What the live counts cover (#170): the feed's 30-minute window, not every request. */
 const SERVED_TITLE = 'Served · last 30 min';
-const SAMPLE_NOTE = 'Live sample: HTML counts tracked page views, home and archives included; the other outputs count the requests the live feed sees.';
+const SAMPLE_NOTE = 'Live sample: HTML counts tracked page views, home and archives included; the other outputs count the bot requests the live feed sees; Other is a route the globe does not map.';
 
 /**
  * What was served in the window, per output: a strip on desktop, a list card on phones.

@@ -1,6 +1,6 @@
-// The projection hub (#88): six raised sectors at the centre of the topic
+// The projection hub (#88): seven raised sectors at the centre of the topic
 // wheel, one per output AI agents and readers retrieve (HTML, JSON-LD,
-// Entity page, EntityMap, llms.txt, OKF; #122). Each rises and glows with what was served in the
+// Entity page, EntityMap, llms.txt, OKF; #122) and one for unmapped routes (Other; #192). Each rises and glows with what was served in the
 // live window, on a log scale so a single OKF fetch still shows beside many
 // HTML reads; a sector whose count rose since the last poll flushes amber (a
 // net rise of a rolling count, not one fetch event). The two authors sit in the
@@ -33,8 +33,10 @@ export function hubHeight(n: number, max: number): number {
  */
 export function hubSlots(served: Served): Record<(typeof SERVED_KEYS)[number], number> {
   const order = [...SERVED_KEYS].sort((a, b) => served[b] - served[a] || SERVED_KEYS.indexOf(a) - SERVED_KEYS.indexOf(b));
-  const SLOT = [0, 1, 5, 2, 4, 3]; // back, back-right, back-left, front-right, front-left, front
-  return Object.fromEntries(order.map((k, i) => [k, SLOT[i]])) as Record<(typeof SERVED_KEYS)[number], number>;
+  const n = SERVED_KEYS.length;
+  // 0, 1, n-1, 2, n-2, …: back, back-right, back-left, and so on towards the front.
+  const slot = (i: number) => (i === 0 ? 0 : i % 2 ? (i + 1) / 2 : n - i / 2);
+  return Object.fromEntries(order.map((k, i) => [k, slot(i)])) as Record<(typeof SERVED_KEYS)[number], number>;
 }
 
 /** Close up the walls would hang like curtains around the portraits: fade them out below FADE_FAR, gone at FADE_NEAR. */
