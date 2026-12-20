@@ -5,7 +5,9 @@ import { Lens } from './Lens';
 import { SYSTEM_INFO } from './systemInfo';
 import { TOUR, stopFor, tourLayout, type TourLayout } from './tour';
 import { postKey } from './data/globe';
-import { readSelect, withSelect } from './hud/deeplink';
+import { readSelect, withParam, withSelect } from './hud/deeplink';
+import { CoveragePanel } from './hud/CoveragePanel';
+import { isCoverageFilter, type CoverageFilter } from './data/coverage';
 import { loadAtlas, type Atlas } from './data/atlas';
 import { agentRows, botName, citiesReady, demoLive, fetchLive, fetchResolver, LIVE_POLL_MS, tierOf, type LiveBySite, type LiveSnapshot } from './data/live';
 import { AgentsPanel } from './hud/AgentsPanel';
@@ -103,6 +105,16 @@ function Viewer({ graph }: { graph: Graph }) {
     readSelect(location.search, (k) => Object.prototype.hasOwnProperty.call(SYSTEM_INFO, k) || graph.nodes.some((n) => n.key === k) || graph.posts.some((p) => postKey(p) === k || (p.cluster !== '_unclustered' && needKey(p.cluster) === k))),
   );
   const [hover, setHover] = useState<{ key: string; x: number; y: number } | null>(null);
+  // ?coverage[=<filter>] opens the Coverage list (#192); an unknown filter shows all.
+  const [coverage, setCoverage] = useState<CoverageFilter | null>(() => {
+    const q = new URLSearchParams(location.search);
+    if (!q.has('coverage')) return null;
+    const f = q.get('coverage');
+    return isCoverageFilter(f) ? f : 'all';
+  });
+  useEffect(() => {
+    window.history.replaceState(window.history.state, '', withParam(location.href, 'coverage', coverage));
+  }, [coverage]);
   const [query, setQuery] = useState('');
   const [, setDetailsLoaded] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
@@ -605,7 +617,8 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [swissCovers]);
   const cardsShown = mobile && noTour && !sheetOpen;
   // Panels in the phone's swipe row, named for the tabs under them (#170); the peek and tabs only when there is more than one.
-  const cardLabels = showLive ? ['Reading', 'AI agents', 'Served', 'Legend'] : ['Legend'];
+  const coverageShown = coverage !== null && view === 'graph' && noTour;
+  const cardLabels = [...(coverageShown ? ['Coverage'] : []), ...(showLive ? ['Reading', 'AI agents', 'Served', 'Legend'] : ['Legend'])];
   const cardCount = cardLabels.length;
   // What is on screen, for arrival cues (#170): the blog filter, the view and whether the phone cards are up.
   const displayScope = `${mode}|${view}|${cardsShown}`;
@@ -833,6 +846,9 @@ function Viewer({ graph }: { graph: Graph }) {
   const retrievalShare = shareLine(graph.system);
   const agentsPanel = <AgentsPanel rows={reading.bots} count={stats.bots} onPick={pickHit} active={followed} fresh={cued} scope={mode} />;
 
+  const coverageEl = coverage !== null && (
+    <CoveragePanel graph={graph} mode={mode} filter={coverage} onFilter={setCoverage} selected={selected} onPick={(key) => pickHit(key)} onClose={() => setCoverage(null)} />
+  );
   const legendEl = (
       <details className={`hud legend${mobile ? "" : " bottom-left"}`} open>
         <summary>Legend</summary>
@@ -956,14 +972,16 @@ function Viewer({ graph }: { graph: Graph }) {
           sceneRef.current?.resetView();
         }}
         totals={totals}
+        coverage={{ open: coverage !== null, onToggle: () => setCoverage(coverage === null ? 'all' : null) }}
       />
 
       {!mobile && (
         <>
           <div ref={leftRef} className="left-col">
-            {showLive && <ReadersPanel scope={mode} total={stats.total} articles={stats.articles} other={stats.other} split={split} history={series} />}
-            {showLive && readingPanel}
-            {legendEl}
+            {coverageShown && coverageEl}
+            {!coverageShown && showLive && <ReadersPanel scope={mode} total={stats.total} articles={stats.articles} other={stats.other} split={split} history={series} />}
+            {!coverageShown && showLive && readingPanel}
+            {!coverageShown && legendEl}
           </div>
           <div ref={rightRef} className="right-col">
             {showLive && agentsPanel}
@@ -981,6 +999,7 @@ function Viewer({ graph }: { graph: Graph }) {
       {mobile && detailsEl}
       {cardsShown && (
         <div ref={cardsRef} className={`hud-cards${cardCount > 1 ? ' multi' : ''}`}>
+          {coverageShown && coverageEl}
           {showLive && readingPanel}
           {showLive && agentsPanel}
           {showLive && <ServedStrip scope={mode} served={stats.served} share={retrievalShare} list />}

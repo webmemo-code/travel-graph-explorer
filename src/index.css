@@ -72,7 +72,10 @@ button, input { font: inherit; color: inherit; }
   position: absolute; top: calc(var(--bar-bottom, 68px) + 12px); bottom: 16px;
   display: flex; flex-direction: column; gap: 12px; pointer-events: none;
 }
-.left-col { left: 16px; width: 330px; }
+.left-col { left: 16px; width: var(--left-w); }
+/* The left column's width; the Coverage list widens it, and the lens insets follow (#192). */
+:root { --left-w: 330px; }
+:root:has(.left-col > .coverage) { --left-w: 420px; }
 .right-col { right: 16px; width: 380px; }
 .left-col .hud, .right-col .hud { position: relative; pointer-events: auto; }
 .left-col > .panel, .right-col > .panel { flex: none; }
@@ -161,7 +164,7 @@ button, input { font: inherit; color: inherit; }
 .agents .rows .tag-site.de { background: rgba(152, 152, 152, 0.16); color: var(--grey); }
 
 /* The served strip sits right of the legend column and spans the rest of the bottom edge; the right column ends above it (#133). */
-.served-wrap { position: absolute; left: 358px; right: 16px; bottom: 16px; display: flex; pointer-events: none; }
+.served-wrap { position: absolute; left: calc(var(--left-w) + 28px); right: 16px; bottom: 16px; display: flex; pointer-events: none; }
 .served { position: relative; flex: 1; min-width: 0; pointer-events: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 24px; padding: 10px 16px; font-family: var(--mono); font-size: var(--fs-label); }
 .has-served .right-col { bottom: calc(16px + var(--served-h, 40px) + 12px); }
 .pair { color: var(--muted); white-space: nowrap; }
@@ -393,7 +396,8 @@ a.ext:hover { text-decoration: underline; }
 .swiss-cross path { fill: #fff; }
 /* Guided tour and Reset view: the same visible button, each with its glyph (#170); only the play glyph is orange. */
 .topbar .row button:hover { color: var(--ink); border-color: rgba(255, 255, 255, 0.28); }
-.tour-btn, .reset-btn { display: inline-flex; align-items: center; gap: 7px; }
+.tour-btn, .reset-btn { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.coverage-btn { white-space: nowrap; }
 .reset-btn .glyph-reset { color: var(--muted); }
 /* Sound on/off (#170): the speaker in muted grey when off, orange waves when on. */
 .sound-btn { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 32px; color: var(--muted); }
@@ -430,7 +434,7 @@ a.ext:hover { text-decoration: underline; }
 .legend > summary:hover { color: var(--ink); }
 
 /* Place lens */
-.lens { left: 362px; right: 412px; bottom: 16px; max-height: 46vh; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.lens { left: calc(var(--left-w) + 32px); right: 412px; bottom: 16px; max-height: 46vh; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
 .lens h3 { font-family: var(--mono); font-size: var(--fs-label); font-weight: 400; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 12px 0 6px; }
 .lens-in { animation: lens-in 0.5s steps(1, end); }
 @keyframes lens-in { 0% { opacity: 0.2; } 20% { opacity: 1; } 35% { opacity: 0.45; } 55% { opacity: 1; } 70% { opacity: 0.75; } 100% { opacity: 1; } }
@@ -480,7 +484,7 @@ a.ext:hover { text-decoration: underline; }
 .topbar .row button:hover, .topbar .seg button:hover { color: var(--ink); }
 
 /* Swiss lens (#130): the place lens's frame, a 2D Switzerland inside. */
-.swiss-lens { right: auto; width: min(680px, calc(100vw - 362px - 412px)); max-height: none; }
+.swiss-lens { right: auto; width: min(680px, calc(100vw - var(--left-w) - 32px - 412px)); max-height: none; }
 .swiss-title { color: var(--ink); font-weight: 800; font-size: var(--fs-head); flex: 1; }
 .swiss-close { background: none; border: 0; padding: 0 2px; cursor: pointer; color: var(--muted); font-size: var(--fs-body); }
 .swiss-close:hover { color: var(--ink); }
@@ -538,3 +542,48 @@ a.ext:hover { text-decoration: underline; }
   .swiss-city, .swiss-country, .swiss-dest { font-size: 19px; }
   .swiss-btn { padding: 6px 8px; }
 }
+
+/* Coverage list (#192): each entity on both blogs, side by side. Status is a shape and a word;
+   the live colours stay reserved for activity. */
+.topbar .coverage-btn.on, .topbar .row .coverage-btn.on { border-color: var(--orange); color: var(--orange-ink); }
+.coverage-btn.icon { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 32px; }
+.left-col > .coverage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.coverage .close { flex: none; color: var(--muted); }
+.cov-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.cov-filters button {
+  font: inherit; font-family: var(--mono); font-size: var(--fs-label); padding: 3px 8px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap;
+}
+.cov-filters button b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.cov-filters button.on { border-color: var(--orange); color: var(--ink); }
+.cov-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: 8px; scrollbar-color: #4a4846 transparent; scrollbar-width: thin; }
+.cov-table { width: 100%; border-collapse: collapse; font-size: var(--fs-meta); }
+.cov-table thead th { position: sticky; top: 0; background: #1b1a19; text-align: left; z-index: 1; }
+.cov-table thead button {
+  background: none; border: 0; padding: 4px 2px; cursor: pointer; color: var(--muted);
+  font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.12em; text-transform: uppercase;
+}
+.cov-table th[aria-sort='ascending'] button, .cov-table th[aria-sort='descending'] button { color: var(--ink); }
+.cov-table tbody tr { border-top: 1px solid var(--line); }
+.cov-table tbody th { font-weight: 400; text-align: left; }
+.cov-table tbody th, .cov-table td { vertical-align: middle; }
+.cov-table tbody th button {
+  background: none; border: 0; padding: 5px 2px; text-align: left; cursor: pointer; color: var(--ink);
+  font-size: var(--fs-body); width: 100%; overflow-wrap: normal; hyphens: auto;
+}
+.cov-table tbody th button:hover { color: var(--orange-ink); }
+.cov-table tr[aria-current='true'] { background: var(--orange-wash); }
+.cov-cell { font-family: var(--mono); color: var(--text); white-space: nowrap; padding: 0 4px; }
+.cov-cell.none, .cov-cell.st-orphan { color: var(--muted); }
+.cov-n { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* On a phone the Coverage card takes half the screen: a list needs rows, the globe keeps the top half. */
+@media (max-width: 767px) {
+  .hud-cards > .coverage { display: flex; flex-direction: column; overflow: hidden; }
+  .hud-cards > .coverage .note { display: none; }
+}
+@media (max-width: 767px) and (orientation: portrait) {
+  .hud-cards:has(> .coverage), .hud-cards > .coverage { max-height: 50vh; }
+}
+.topbar .tb-row .coverage-btn { flex: none; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: var(--fs-meta); }
+.topbar .tb-row .coverage-btn.on { border-color: var(--orange); color: var(--orange-ink); }
+.coverage-btn.icon { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 32px; }
