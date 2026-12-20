@@ -10,4 +10,4 @@
 
 ---
 
-assignees: webmemo-code
+assignees: "webmemo-code"
