@@ -1,23 +1,31 @@
-// OKF discovery baseline (#192, section 4). For a fixed bilingual question set, walk each
-// blog's OKF bundle from /okf/index.md the way an agent with a fetch budget would: open the
-// folder index whose link best matches the question first. For each question it records
-// whether the expected document turns up, after how many fetches and bytes, and which three
-// documents match best. No model is involved, so the same bundle gives the same result.
+// OKF discovery measurement (#192, section 4): index-entry ranking. For a fixed bilingual
+// question set, walk each blog's OKF bundle from /okf/index.md the way an agent with a fetch
+// budget would, opening the folder index whose link best matches the question first. Two
+// separate readings per question (Codex on #215):
+//   first hit  fetches and bytes until the expected document's index entry first appears
+//   ranking    every document entry seen within the full budget, ranked by term match;
+//              the walk never stops early, so the answer key cannot pick the competitors
+// This ranks index entries, not passages. No model is involved: the same bundle gives the
+// same result. A question with a failed fetch is incomplete and counted apart.
 //
-//   node scripts/okf-discovery.mjs                 run, print a summary, write results/<date>.json
+//   node scripts/okf-discovery.mjs                 run, write results/<date>.m2.json
 //   node scripts/okf-discovery.mjs --budget 25     folder indexes per question (default 25)
 //   node scripts/okf-discovery.mjs --out FILE      where to write the result
 //   node scripts/okf-discovery.mjs --label TEXT    what the run measures, e.g. "after entity-map#628"
+//   node scripts/okf-discovery.mjs --force         overwrite an existing result file
 //
-// Only public bundle files are fetched: no analytics, no queries, nothing private.
+// Exit code 2 when a question is incomplete. Only public bundle files are fetched.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const SITES = { travelmemo: 'https://travelmemo.com/okf/', reisememo: 'https://reisememo.ch/okf/' };
 export const DEFAULT_BUDGET = 25;
+/** The scoring method; a result file names it, and a comparison needs the same one on both sides. */
+export const METHOD = 'okf-discovery/2 index-entry ranking, full budget';
+const METHOD_TAG = 'm2';
 
 /** Lowercase, umlauts as ae/oe/ue, other accents dropped: "Vrenelisgärtli" → "vrenelisgaertli". */
 export function fold(s) {
@@ -39,7 +47,9 @@ export function score(text, terms) {
 /**
  * The links of one bundle page, split into folder indexes to walk and documents to rank.
  * A document is a list entry linking a .md file that is not an index, a full-text companion
- * (.article.md), a collection page (destination-*.md, the Collection: line) or outside the bundle.
+ * (.article.md), a collection page (destination-*.md, the Collection: line) or outside the
+ * bundle. Collections are told apart by their links, not their text: a description may well
+ * open with a number ("10 km through the valley", Codex on #215).
  */
 export function parseLinks(md, pageUrl, root) {
   const indexes = [];
@@ -59,7 +69,7 @@ export function parseLinks(md, pageUrl, root) {
     if (url.endsWith('.article.md')) continue;
     const entry = { url, text: `${text} ${desc}`.trim() };
     if (url.endsWith('/index.md')) indexes.push(entry);
-    else if (!/\/destination-[^/]+\.md$/.test(url) && !/^\d+\s/.test(desc)) documents.push(entry);
+    else if (!/\/destination-[^/]+\.md$/.test(url)) documents.push(entry);
   }
   return { indexes, documents };
 }
@@ -75,8 +85,10 @@ const hrefTerms = (url, root) => url.slice(root.length).replace(/[/_.-]+/g, ' ')
 
 /**
  * Walk one site's bundle for one question. `fetchPage(url)` resolves to the page text or
- * null (a failed fetch is recorded, never treated as an empty page). Best-first: the
- * folder index whose link text and path match most terms opens next; ties keep link order.
+ * null (a failed fetch is recorded, never treated as an empty page). Best-first: the folder
+ * index whose link text and path match most terms opens next; ties keep link order. The walk
+ * uses the whole budget (or every reachable index) whatever it finds. A document linked from
+ * several indexes keeps its strongest entry.
  */
 export async function walk(question, root, fetchPage, budget = DEFAULT_BUDGET) {
   const queue = [{ url: `${root}index.md`, score: Infinity, order: 0 }];
@@ -86,7 +98,7 @@ export async function walk(question, root, fetchPage, budget = DEFAULT_BUDGET) {
   let fetches = 0;
   let bytes = 0;
   const failed = [];
-  let found = null;
+  let firstHit = null;
   while (queue.length && fetches < budget) {
     queue.sort((a, b) => b.score - a.score || a.order - b.order);
     const { url } = queue.shift();
@@ -99,48 +111,69 @@ export async function walk(question, root, fetchPage, budget = DEFAULT_BUDGET) {
     bytes += Buffer.byteLength(page, 'utf8');
     const { indexes, documents } = parseLinks(page, url, root);
     for (const d of documents) {
-      if (seen.has(d.url)) continue;
-      seen.set(d.url, { score: score(`${d.text} ${hrefTerms(d.url, root)}`, question.terms), order: order++ });
-      if (!found && placeOf(d.url, root).file === question.expect.file) found = { url: d.url, fetches, bytes };
+      const s = score(`${d.text} ${hrefTerms(d.url, root)}`, question.terms);
+      const prev = seen.get(d.url);
+      if (!prev) seen.set(d.url, { score: s, order: order++ });
+      else if (s > prev.score) prev.score = s;
+      if (!firstHit && placeOf(d.url, root).file === question.expect.file) firstHit = { url: d.url, fetches, bytes };
     }
     for (const i of indexes) {
       if (queued.has(i.url)) continue;
       queued.add(i.url);
       queue.push({ url: i.url, score: score(`${i.text} ${hrefTerms(i.url, root)}`, question.terms), order: order++ });
     }
-    if (found) break;
   }
   const ranked = [...seen.entries()].sort((a, b) => b[1].score - a[1].score || a[1].order - b[1].order);
+  const at = ranked.findIndex(([url]) => placeOf(url, root).file === question.expect.file);
+  const rank = at < 0 ? null : at + 1;
   const top3 = ranked.slice(0, 3).map(([url, s]) => ({ ...placeOf(url, root), score: s.score }));
-  const expectedFolder = found ? placeOf(found.url, root).folder : null;
+  const topFolder = (folder) => folder.split('/')[0];
+  const expectedTop = firstHit ? topFolder(placeOf(firstHit.url, root).folder) : null;
   return {
     id: question.id,
     site: question.site,
     kind: question.kind,
-    found: !!found,
-    path: found ? found.url.slice(root.length) : null,
-    fetches: found ? found.fetches : fetches,
-    bytes: found ? found.bytes : bytes,
+    complete: failed.length === 0,
     failed,
+    found: !!firstHit,
+    path: firstHit ? firstHit.url.slice(root.length) : null,
+    first_hit: firstHit ? { fetches: firstHit.fetches, bytes: firstHit.bytes } : null,
+    scan: { fetches, bytes, documents: seen.size },
+    rank,
+    top1: rank === 1,
+    top3_hit: rank != null && rank <= 3,
     top3,
-    // A top-three document filed under another top folder than the expected one (only knowable once found).
-    wrong_destinations: expectedFolder == null ? null : top3.filter((d) => d.folder.split('/')[0] !== expectedFolder.split('/')[0]).length,
-    top_matches_expected: expectedFolder == null ? null : top3[0]?.file === question.expect.file,
+    // Top-three entries filed under another top folder than the expected document (unknown until it is seen).
+    other_top_folder: expectedTop == null ? null : top3.filter((d) => topFolder(d.folder) !== expectedTop).length,
   };
 }
 
-/** Totals per site and kind (gap: a known index gap; control: a placement that already works). */
+/**
+ * Totals per site, per site and kind (gap: a known index gap; control: a placement that
+ * already works) and overall. Incomplete questions (a failed fetch) are counted apart:
+ * found, unanswered, top-1 and top-3 cover the evaluable ones only.
+ */
 export function summarise(results) {
   const groups = {};
   for (const r of results) {
     for (const key of [`${r.site}`, `${r.site}:${r.kind}`, 'all']) {
-      const g = (groups[key] ??= { questions: 0, found: 0, unanswered: 0, fetches: 0, bytes: 0, wrong_destinations: 0 });
+      const g = (groups[key] ??= { questions: 0, evaluable: 0, incomplete: 0, found: 0, unanswered: 0, top1: 0, top3: 0, first_hit_fetches: 0, first_hit_bytes: 0, other_top_folder: 0 });
       g.questions++;
-      if (r.found) g.found++;
-      else g.unanswered++;
-      g.fetches += r.fetches;
-      g.bytes += r.bytes;
-      g.wrong_destinations += r.wrong_destinations ?? 0;
+      if (!r.complete) {
+        g.incomplete++;
+        continue;
+      }
+      g.evaluable++;
+      if (!r.found) {
+        g.unanswered++;
+        continue;
+      }
+      g.found++;
+      if (r.top1) g.top1++;
+      if (r.top3_hit) g.top3++;
+      g.first_hit_fetches += r.first_hit.fetches;
+      g.first_hit_bytes += r.first_hit.bytes;
+      g.other_top_folder += r.other_top_folder;
     }
   }
   return groups;
@@ -174,17 +207,26 @@ async function main(argv) {
   };
   const budget = Number(arg('--budget', DEFAULT_BUDGET));
   const { questions } = JSON.parse(readFileSync(join(HERE, 'okf-discovery', 'questions.json'), 'utf8'));
+  const date = new Date().toISOString().slice(0, 10);
+  const out = arg('--out', join(HERE, 'okf-discovery', 'results', `${date}.${METHOD_TAG}.json`));
+  if (existsSync(out) && !argv.includes('--force')) throw new Error(`${out} exists: a run is kept as recorded (pass --force or --out)`);
   const fetchPage = liveFetcher();
   const results = [];
   for (const q of questions) results.push(await walk(q, SITES[q.site], fetchPage, budget));
-  const date = new Date().toISOString().slice(0, 10);
-  const out = arg('--out', join(HERE, 'okf-discovery', 'results', `${date}.json`));
   const summary = summarise(results);
-  writeFileSync(out, JSON.stringify({ schema: 'okf-discovery/result@1', run_at: new Date().toISOString(), label: arg('--label', null), budget, summary, results }, null, 2) + '\n');
-  for (const r of results)
-    console.log(`${r.found ? 'found ' : 'MISSED'} ${r.id.padEnd(22)} ${String(r.fetches).padStart(2)} fetches ${String(Math.round(r.bytes / 1024)).padStart(4)} KB  ${r.path ?? '-'}`);
-  for (const [k, g] of Object.entries(summary)) console.log(`${k.padEnd(22)} ${g.found}/${g.questions} found, ${g.fetches} fetches, ${Math.round(g.bytes / 1024)} KB, ${g.wrong_destinations} wrong in top 3`);
+  writeFileSync(out, JSON.stringify({ schema: 'okf-discovery/result@2', method: METHOD, run_at: new Date().toISOString(), label: arg('--label', null), budget, summary, results }, null, 2) + '\n');
+  for (const r of results) {
+    const state = !r.complete ? 'INCOMPLETE' : r.found ? `rank ${r.rank}` : 'MISSED';
+    const hit = r.first_hit ? `${r.first_hit.fetches} fetches ${Math.round(r.first_hit.bytes / 1024)} KB` : '-';
+    console.log(`${state.padEnd(10)} ${r.id.padEnd(22)} first hit ${hit.padEnd(20)} ${r.path ?? '-'}`);
+  }
+  for (const [k, g] of Object.entries(summary))
+    console.log(`${k.padEnd(20)} ${g.evaluable}/${g.questions} evaluable, ${g.found} found, top-1 ${g.top1}, top-3 ${g.top3}, first hit ${g.first_hit_fetches} fetches ${Math.round(g.first_hit_bytes / 1024)} KB, ${g.other_top_folder} other top folder`);
   console.log(`wrote ${out}`);
+  if (summary.all.incomplete) {
+    console.error(`WARNING: ${summary.all.incomplete} question(s) incomplete: a fetch failed, so this run is not comparable`);
+    process.exitCode = 2;
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
