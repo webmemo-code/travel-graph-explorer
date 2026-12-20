@@ -20,10 +20,16 @@ describe('traceRows (#192)', () => {
 
   it('says missing for what the snapshot lacks', () => {
     const rows = traceRows(post({ entities: [] }), { title: 'A', okf: '' });
-    expect(row(rows, 'Translation')).toMatchObject({ status: 'missing', detail: 'No translation linked' });
+    expect(row(rows, 'Translation')).toMatchObject({ status: 'missing', detail: 'No translation recorded in this snapshot' });
     expect(row(rows, 'OKF document').status).toBe('missing');
     expect(row(rows, 'Tags').status).toBe('missing');
     expect(row(rows, 'Photo location').status).toBe('missing');
+  });
+
+  it('scopes an absent location and Markdown link to the snapshot, not the photos (Codex on #214)', () => {
+    const rows = traceRows(post(), { title: 'A' });
+    expect(row(rows, 'Photo location')).toMatchObject({ status: 'missing', detail: 'No photo coordinates recorded in this snapshot' });
+    expect(row(rows, 'OKF document')).toMatchObject({ status: 'missing', detail: 'No Markdown link recorded in this snapshot' });
   });
 
   it('names a translation the snapshot does not hold', () => {
@@ -31,7 +37,9 @@ describe('traceRows (#192)', () => {
   });
 
   it('rejects an OKF link on another blog, as Read in Markdown does', () => {
-    expect(row(traceRows(post(), { title: 'A', okf: 'https://reisememo.ch/okf/a.md' }), 'OKF document').status).toBe('missing');
+    const okf = row(traceRows(post(), { title: 'A', okf: 'https://reisememo.ch/okf/a.md' }), 'OKF document');
+    expect(okf).toMatchObject({ status: 'missing', detail: 'Recorded Markdown link failed validation' });
+    expect(okf.href).toBeUndefined();
   });
 
   it('never guesses: unloaded details and unexported checks read not checked yet', () => {

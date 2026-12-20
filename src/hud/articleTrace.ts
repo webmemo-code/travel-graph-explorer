@@ -5,6 +5,9 @@
 import type { GraphPost } from '../data/types';
 import { articleView, type ArticleDetail } from './articleDetail';
 
+/** What "present" and "missing" mean: the snapshot's contents, not a live test of the links (Codex on #214). */
+export const TRACE_NOTE = 'These checks show what the snapshot contains. Links haven’t been tested live.';
+
 /** A trace line's state. The exporter's own check results (failed, stale, …) come later (entity-map). */
 export type TraceStatus = 'present' | 'missing' | 'unchecked';
 
@@ -48,24 +51,27 @@ export function traceRows(post: GraphPost, detail: ArticleDetail | undefined, pa
 
   if (pair) rows.push({ label: 'Translation', status: 'present', detail: `${SITE_NAME[pair.site]} · ${pairTitle || pair.url}`, pick: `post:${pair.site}:${pair.id}` });
   else if (post.pair) rows.push({ label: 'Translation', status: 'missing', detail: `Linked to ${post.pair}, which is not in the snapshot` });
-  else rows.push({ label: 'Translation', status: 'missing', detail: 'No translation linked' });
+  else rows.push({ label: 'Translation', status: 'missing', detail: 'No translation recorded in this snapshot' });
 
   // The same rule as "Read in Markdown": an https link on the article's own blog.
   const okf = articleView(detail, post.url).markdown;
   if (!detail) rows.push({ label: 'OKF document', status: 'unchecked', detail: 'Article details not loaded' });
   else if (okf) rows.push({ label: 'OKF document', status: 'present', detail: okf.replace(/^https:\/\//, ''), href: okf });
-  else rows.push({ label: 'OKF document', status: 'missing', detail: 'No Markdown document linked' });
+  // A recorded link that fails the rule is not the same finding as no link (Codex on #214).
+  else if (detail.okf?.trim()) rows.push({ label: 'OKF document', status: 'missing', detail: 'Recorded Markdown link failed validation' });
+  else rows.push({ label: 'OKF document', status: 'missing', detail: 'No Markdown link recorded in this snapshot' });
 
   rows.push(
     post.entities.length
       ? { label: 'Tags', status: 'present', detail: `${post.entities.length} ontology ${post.entities.length === 1 ? 'entry' : 'entries'}; expected tags not checked yet` }
-      : { label: 'Tags', status: 'missing', detail: 'No ontology entry tags this article' },
+      : { label: 'Tags', status: 'missing', detail: 'No ontology entry tags it in this snapshot' },
   );
 
   rows.push(
     post.geo
       ? { label: 'Photo location', status: 'present', detail: `${coords(post.geo)} · median of the photos’ GPS, about 1 km` }
-      : { label: 'Photo location', status: 'missing', detail: 'No GPS in the article’s photos' },
+      : // The exporter also drops geo when a fetch or match fails: absent here says nothing about the photos (Codex on #214).
+        { label: 'Photo location', status: 'missing', detail: 'No photo coordinates recorded in this snapshot' },
   );
 
   for (const [label, why] of NOT_EXPORTED) rows.push({ label, status: 'unchecked', detail: why });

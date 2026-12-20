@@ -21,7 +21,7 @@ import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
 import { LEAVE_MS, initialSwiss, rememberDismissed, swissPhase } from './hud/swissPhase';
 import { articleView, type ArticleDetail } from './hud/articleDetail';
-import { TRACE_STATUS, traceRows } from './hud/articleTrace';
+import { TRACE_NOTE, TRACE_STATUS, traceRows } from './hud/articleTrace';
 import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline, type CameraHold } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
 import { installSound, sound } from './sound';
@@ -1218,6 +1218,7 @@ function Article({ post, pair, byKey, onPick, photo, close }: { post: GraphPost;
       {/* What the snapshot shows about how this article is delivered (#192): text first, the mark repeats it. */}
       <section>
         <h3>Delivery trace</h3>
+        <p className="trace-note">{TRACE_NOTE}</p>
         <ul className="trace">
           {trace.map((r) => (
             <li key={r.label} className={`trace-${r.status}`}>
