@@ -21,6 +21,7 @@ import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
 import { LEAVE_MS, initialSwiss, rememberDismissed, swissPhase } from './hud/swissPhase';
 import { articleView, type ArticleDetail } from './hud/articleDetail';
+import { TRACE_NOTE, TRACE_STATUS, traceRows } from './hud/articleTrace';
 import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline, type CameraHold } from './hud/follow';
 import { READER_COLOR, TIER_COLORS } from './three/live';
 import { installSound, sound } from './sound';
@@ -826,7 +827,7 @@ function Viewer({ graph }: { graph: Graph }) {
   const detailsEl = noTour && (
     <>
       {node && <Details node={node} graph={graph} mode={mode} byKey={byKey} onPick={setSelected} atlas={atlas} close={closeEl} />}
-      {post && <Article post={post} byKey={byKey} onPick={setSelected} photo={photoSrc[selected!]} close={closeEl} />}
+      {post && <Article post={post} pair={post.pair ? posts.get(`post:${post.pair}`) : undefined} byKey={byKey} onPick={setSelected} photo={photoSrc[selected!]} close={closeEl} />}
       {need && <Need cluster={need} graph={graph} mode={mode} onPick={setSelected} close={closeEl} />}
       {info && (
         <aside className="hud details">
@@ -1168,9 +1169,10 @@ function chipFor(n: GraphNode, label: string, onPick: (key: string) => void) {
   );
 }
 
-function Article({ post, byKey, onPick, photo, close }: { post: GraphPost; byKey: Map<string, GraphNode>; onPick: (key: string) => void; photo?: string; close?: ReactNode }) {
+function Article({ post, pair, byKey, onPick, photo, close }: { post: GraphPost; pair?: GraphPost; byKey: Map<string, GraphNode>; onPick: (key: string) => void; photo?: string; close?: ReactNode }) {
   const entities = post.entities.map((k) => byKey.get(k)).filter(Boolean) as GraphNode[];
   const view = articleView(detailOf(post), post.url);
+  const trace = traceRows(post, detailOf(post), pair, pair && titleOf(pair));
   return (
     <aside className="hud details">
       {close}
@@ -1213,6 +1215,35 @@ function Article({ post, byKey, onPick, photo, close }: { post: GraphPost; byKey
           )}
         </section>
       )}
+      {/* What the snapshot shows about how this article is delivered (#192): text first, the mark repeats it. */}
+      <section>
+        <h3>Delivery trace</h3>
+        <p className="trace-note">{TRACE_NOTE}</p>
+        <ul className="trace">
+          {trace.map((r) => (
+            <li key={r.label} className={`trace-${r.status}`}>
+              <span className="trace-mark" aria-hidden="true">
+                {TRACE_STATUS[r.status].mark}
+              </span>
+              <span className="trace-label">{r.label}</span>
+              <span className="trace-status">{TRACE_STATUS[r.status].text}</span>
+              <span className="trace-detail">
+                {r.href ? (
+                  <a className="ext" href={r.href} target="_blank" rel="noreferrer">
+                    {r.detail} ↗
+                  </a>
+                ) : r.pick ? (
+                  <button className="linklike" onClick={() => onPick(r.pick!)}>
+                    {r.detail}
+                  </button>
+                ) : (
+                  r.detail
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </aside>
   );
 }
