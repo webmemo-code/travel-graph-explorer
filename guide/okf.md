@@ -24,8 +24,15 @@ the article it was derived from, never the article's author.
 
 Documents are filed by destination and need, for example `schweiz/hiking/`.
 `/okf/index.md` is the entry point; each folder has its own `index.md` linking
-the documents and folders inside it. `/okf/log.md` lists every document in the
-bundle, and `/okf/sitemap.xml` hands the same list to crawlers.
+the documents and folders inside it. Most documents have a full-text companion
+next to them (`….article.md`), linked from the same index entry. A document has
+one canonical place, but another folder's index can link it too: the Hiking
+index lists a winter hike filed under Dining, by its one address.
+
+`/okf/sitemap.xml` lists the folder indexes, not the documents: a crawler that
+starts there reaches each document one link further down. `/okf/log.md` is a
+dated update log, newest first, with one entry per document update and its
+full-text companion.
 
 When a document moves to a new folder, its old address answers with a
 permanent redirect to the new one. A short alias at `/okf/{slug}.md` also

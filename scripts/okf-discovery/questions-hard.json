@@ -1,0 +1,365 @@
+{
+  "schema": "okf-discovery/questions@1",
+  "note": "Harder set for #192 section 4: the same 20 documents, asked the way readers ask: the need word kept (hike, hotel, train), the place by an alias (Pontresina, Upper Engadin, Glarnerland, Central Switzerland, Estoril) and a season where the article has one. The pilot's \"also relevant\" entries with place aliases and season act on exactly this. Do not edit between a baseline and its comparison run.",
+  "questions": [
+    {
+      "id": "morteratsch-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "A winter hike to the glacier caves near Pontresina in the Upper Engadin, Switzerland?",
+      "terms": [
+        "switzerland",
+        "winter",
+        "hike",
+        "hiking",
+        "glacier",
+        "pontresina",
+        "upper engadin"
+      ],
+      "expect": {
+        "file": "morteratsch-glacier-winter-hike.md",
+        "resource": "https://travelmemo.com/switzerland/morteratsch-glacier-winter-hike"
+      }
+    },
+    {
+      "id": "morteratsch-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Eine Winterwanderung zu den Gletscherhöhlen bei Pontresina im Oberengadin, Schweiz?",
+      "terms": [
+        "schweiz",
+        "winterwanderung",
+        "wanderung",
+        "gletscher",
+        "pontresina",
+        "oberengadin"
+      ],
+      "expect": {
+        "file": "morteratschgletscher-winterwanderung.md",
+        "resource": "https://reisememo.ch/schweiz/morteratschgletscher-winterwanderung"
+      }
+    },
+    {
+      "id": "fluhalp-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "A winter hike from Sunnegga above Zermatt with Matterhorn views, Switzerland?",
+      "terms": [
+        "switzerland",
+        "winter",
+        "hike",
+        "hiking",
+        "sunnegga",
+        "zermatt",
+        "matterhorn"
+      ],
+      "expect": {
+        "file": "winter-hike-fluhalp-matterhorn.md",
+        "resource": "https://travelmemo.com/switzerland/winter-hike-fluhalp-matterhorn"
+      }
+    },
+    {
+      "id": "fluhalp-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Eine Winterwanderung ab Sunnegga oberhalb von Zermatt mit Matterhornblick, Schweiz?",
+      "terms": [
+        "schweiz",
+        "winterwanderung",
+        "wanderung",
+        "sunnegga",
+        "zermatt",
+        "matterhorn"
+      ],
+      "expect": {
+        "file": "fluhalp-winterwanderung-matterhorn.md",
+        "resource": "https://reisememo.ch/schweiz/fluhalp-winterwanderung-matterhorn"
+      }
+    },
+    {
+      "id": "weissenberge-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "A loop hike in Switzerland with a view of the Glärnisch massif?",
+      "terms": [
+        "switzerland",
+        "loop",
+        "hike",
+        "hiking",
+        "glaernisch"
+      ],
+      "expect": {
+        "file": "hiking-tour-glarus-weissenberge-staefeli.md",
+        "resource": "https://travelmemo.com/switzerland/hiking-tour-glarus-weissenberge-staefeli"
+      }
+    },
+    {
+      "id": "weissenberge-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Eine Rundwanderung in der Schweiz mit Blick auf den Glärnisch?",
+      "terms": [
+        "schweiz",
+        "rundwanderung",
+        "wanderung",
+        "glaernisch"
+      ],
+      "expect": {
+        "file": "rundwanderung-glarus-weissenberge-staefeli.md",
+        "resource": "https://reisememo.ch/schweiz/rundwanderung-glarus-weissenberge-staefeli"
+      }
+    },
+    {
+      "id": "holzflue-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "An autumn hike in the Glarnerland, Switzerland, above the fog?",
+      "terms": [
+        "switzerland",
+        "autumn",
+        "hike",
+        "hiking",
+        "glarnerland",
+        "fog"
+      ],
+      "expect": {
+        "file": "hiking-tour-glarus-ennenda-holzflue.md",
+        "resource": "https://travelmemo.com/switzerland/hiking-tour-glarus-ennenda-holzflue"
+      }
+    },
+    {
+      "id": "holzflue-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Eine Herbstwanderung im Glarnerland über dem Nebel, Schweiz?",
+      "terms": [
+        "schweiz",
+        "herbstwanderung",
+        "wanderung",
+        "glarnerland",
+        "nebel"
+      ],
+      "expect": {
+        "file": "glarus-rundwanderung-ennenda-holzflue.md",
+        "resource": "https://reisememo.ch/schweiz/glarus-rundwanderung-ennenda-holzflue"
+      }
+    },
+    {
+      "id": "mythen-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A summit hike above Schwyz in Central Switzerland?",
+      "terms": [
+        "switzerland",
+        "summit",
+        "hike",
+        "hiking",
+        "central switzerland",
+        "schwyz"
+      ],
+      "expect": {
+        "file": "climbing-grosser-mythen-hiking.md",
+        "resource": "https://travelmemo.com/switzerland/climbing-grosser-mythen-hiking"
+      }
+    },
+    {
+      "id": "mythen-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Eine Gipfelwanderung über Schwyz in der Innerschweiz?",
+      "terms": [
+        "schweiz",
+        "gipfelwanderung",
+        "wanderung",
+        "innerschweiz",
+        "schwyz"
+      ],
+      "expect": {
+        "file": "grosser-mythen-wanderung-schwyz.md",
+        "resource": "https://reisememo.ch/schweiz/grosser-mythen-wanderung-schwyz"
+      }
+    },
+    {
+      "id": "glacier-express-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A scenic train ride across the Swiss Alps in winter, from the Engadin to the Valais?",
+      "terms": [
+        "switzerland",
+        "scenic train",
+        "train",
+        "railway",
+        "winter",
+        "engadin",
+        "valais"
+      ],
+      "expect": {
+        "file": "glacier-express-stmoritz-zermatt.md",
+        "resource": "https://travelmemo.com/switzerland/glacier-express-stmoritz-zermatt"
+      }
+    },
+    {
+      "id": "glacier-express-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Eine Panoramazugfahrt im Winter quer durch die Schweizer Alpen, vom Engadin ins Wallis?",
+      "terms": [
+        "schweiz",
+        "panoramazug",
+        "zug",
+        "bahn",
+        "winter",
+        "engadin",
+        "wallis"
+      ],
+      "expect": {
+        "file": "glacier-express-stmoritz-zermatt.md",
+        "resource": "https://reisememo.ch/schweiz/glacier-express-stmoritz-zermatt"
+      }
+    },
+    {
+      "id": "gordes-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "Tips for visiting a Luberon village in summer, Provence, France?",
+      "terms": [
+        "france",
+        "tips",
+        "village",
+        "luberon",
+        "summer",
+        "provence"
+      ],
+      "expect": {
+        "file": "gordes-tips-provence.md",
+        "resource": "https://travelmemo.com/france/gordes-tips-provence"
+      }
+    },
+    {
+      "id": "gordes-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Tipps für den Besuch eines Dorfs im Luberon im Sommer, Provence, Frankreich?",
+      "terms": [
+        "frankreich",
+        "tipps",
+        "dorf",
+        "luberon",
+        "sommer",
+        "provence"
+      ],
+      "expect": {
+        "file": "gordes-tipps-provence.md",
+        "resource": "https://reisememo.ch/frankreich/gordes-tipps-provence"
+      }
+    },
+    {
+      "id": "gili-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A barefoot luxury resort in the North Malé Atoll, Maldives?",
+      "terms": [
+        "maldives",
+        "resort",
+        "luxury",
+        "barefoot",
+        "north male atoll"
+      ],
+      "expect": {
+        "file": "gili-lankanfushi-barefoot-paradise-maldives.md",
+        "resource": "https://travelmemo.com/maldives/gili-lankanfushi-barefoot-paradise-maldives"
+      }
+    },
+    {
+      "id": "gili-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Ein barfuss Luxusresort im Nord-Malé-Atoll, Malediven?",
+      "terms": [
+        "malediven",
+        "resort",
+        "luxus",
+        "barfuss",
+        "nord-male-atoll"
+      ],
+      "expect": {
+        "file": "gili-lankanfushi-barfuss-resort-malediven.md",
+        "resource": "https://reisememo.ch/malediven/gili-lankanfushi-barfuss-resort-malediven"
+      }
+    },
+    {
+      "id": "kulala-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A desert lodge near Sossusvlei in the Namib, Namibia, for the dry season?",
+      "terms": [
+        "namibia",
+        "lodge",
+        "camp",
+        "desert",
+        "sossusvlei",
+        "dry season"
+      ],
+      "expect": {
+        "file": "little-kulala-luxury-camp-namibia-desert.md",
+        "resource": "https://travelmemo.com/namibia/little-kulala-luxury-camp-namibia-desert"
+      }
+    },
+    {
+      "id": "kulala-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Eine Wüstenlodge bei Sossusvlei in der Namib, Namibia, für die Trockenzeit?",
+      "terms": [
+        "namibia",
+        "lodge",
+        "camp",
+        "wueste",
+        "sossusvlei",
+        "trockenzeit"
+      ],
+      "expect": {
+        "file": "little-kulala-wilderness-camp-namib-wueste.md",
+        "resource": "https://reisememo.ch/namibia/little-kulala-wilderness-camp-namib-wueste"
+      }
+    },
+    {
+      "id": "oitavos-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A golf hotel on the Estoril coast near Sintra, Portugal, for a spring trip?",
+      "terms": [
+        "portugal",
+        "golf hotel",
+        "golf",
+        "hotel",
+        "estoril",
+        "sintra",
+        "spring"
+      ],
+      "expect": {
+        "file": "oitavos-design-hotel-golf-cascais-lisbon.md",
+        "resource": "https://travelmemo.com/portugal/oitavos-design-hotel-golf-cascais-lisbon"
+      }
+    },
+    {
+      "id": "oitavos-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Ein Golfhotel an der Küste von Estoril bei Sintra, Portugal, für eine Frühlingsreise?",
+      "terms": [
+        "portugal",
+        "golfhotel",
+        "golf",
+        "hotel",
+        "estoril",
+        "sintra",
+        "fruehling"
+      ],
+      "expect": {
+        "file": "design-hotel-oitavos-cascais.md",
+        "resource": "https://reisememo.ch/portugal/design-hotel-oitavos-cascais"
+      }
+    }
+  ]
+}

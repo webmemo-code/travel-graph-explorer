@@ -1,0 +1,377 @@
+{
+  "schema": "okf-discovery/questions@1",
+  "note": "Fixed bilingual question set for #192 section 4. Do not edit between a baseline and its comparison run.",
+  "questions": [
+    {
+      "id": "morteratsch-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "Is there a winter hike to the Morteratsch glacier in the Engadin?",
+      "terms": [
+        "switzerland",
+        "hiking",
+        "hike",
+        "winter",
+        "glacier",
+        "morteratsch",
+        "engadin",
+        "graubuenden"
+      ],
+      "expect": {
+        "file": "morteratsch-glacier-winter-hike.md",
+        "resource": "https://travelmemo.com/switzerland/morteratsch-glacier-winter-hike"
+      }
+    },
+    {
+      "id": "morteratsch-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Gibt es eine Winterwanderung zum Morteratschgletscher im Engadin?",
+      "terms": [
+        "schweiz",
+        "hiking",
+        "wander",
+        "winter",
+        "gletscher",
+        "morteratsch",
+        "engadin",
+        "graubuenden"
+      ],
+      "expect": {
+        "file": "morteratschgletscher-winterwanderung.md",
+        "resource": "https://reisememo.ch/schweiz/morteratschgletscher-winterwanderung"
+      }
+    },
+    {
+      "id": "fluhalp-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "Where can I go on a winter hike to the Fluhalp with a view of the Matterhorn?",
+      "terms": [
+        "switzerland",
+        "hiking",
+        "hike",
+        "winter",
+        "zermatt",
+        "matterhorn",
+        "fluhalp",
+        "valais",
+        "wallis"
+      ],
+      "expect": {
+        "file": "winter-hike-fluhalp-matterhorn.md",
+        "resource": "https://travelmemo.com/switzerland/winter-hike-fluhalp-matterhorn"
+      }
+    },
+    {
+      "id": "fluhalp-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Wo gibt es eine Winterwanderung auf die Fluhalp mit Blick aufs Matterhorn?",
+      "terms": [
+        "schweiz",
+        "hiking",
+        "wander",
+        "winter",
+        "zermatt",
+        "matterhorn",
+        "fluhalp",
+        "wallis"
+      ],
+      "expect": {
+        "file": "fluhalp-winterwanderung-matterhorn.md",
+        "resource": "https://reisememo.ch/schweiz/fluhalp-winterwanderung-matterhorn"
+      }
+    },
+    {
+      "id": "weissenberge-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "Is there a circular hike in Glarus with a view of the Vrenelisgaertli?",
+      "terms": [
+        "switzerland",
+        "hiking",
+        "hike",
+        "glarus",
+        "vrenelisgaertli",
+        "weissenberge",
+        "circular",
+        "loop"
+      ],
+      "expect": {
+        "file": "hiking-tour-glarus-weissenberge-staefeli.md",
+        "resource": "https://travelmemo.com/switzerland/hiking-tour-glarus-weissenberge-staefeli"
+      }
+    },
+    {
+      "id": "weissenberge-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Gibt es eine Rundwanderung im Glarnerland mit Blick aufs Vrenelisgärtli?",
+      "terms": [
+        "schweiz",
+        "hiking",
+        "wander",
+        "glarus",
+        "glarner",
+        "vrenelisgaertli",
+        "weissenberge",
+        "rundwanderung"
+      ],
+      "expect": {
+        "file": "rundwanderung-glarus-weissenberge-staefeli.md",
+        "resource": "https://reisememo.ch/schweiz/rundwanderung-glarus-weissenberge-staefeli"
+      }
+    },
+    {
+      "id": "holzflue-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "Which autumn hike near Ennenda rises above the sea of fog?",
+      "terms": [
+        "switzerland",
+        "hiking",
+        "hike",
+        "glarus",
+        "ennenda",
+        "holzflue",
+        "autumn",
+        "fog"
+      ],
+      "expect": {
+        "file": "hiking-tour-glarus-ennenda-holzflue.md",
+        "resource": "https://travelmemo.com/switzerland/hiking-tour-glarus-ennenda-holzflue"
+      }
+    },
+    {
+      "id": "holzflue-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Welche Herbstwanderung bei Ennenda führt über das Nebelmeer?",
+      "terms": [
+        "schweiz",
+        "hiking",
+        "wander",
+        "glarus",
+        "ennenda",
+        "holzflue",
+        "herbst",
+        "nebelmeer"
+      ],
+      "expect": {
+        "file": "glarus-rundwanderung-ennenda-holzflue.md",
+        "resource": "https://reisememo.ch/schweiz/glarus-rundwanderung-ennenda-holzflue"
+      }
+    },
+    {
+      "id": "mythen-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "How hard is the hike up the Grosser Mythen?",
+      "terms": [
+        "switzerland",
+        "hiking",
+        "hike",
+        "mythen",
+        "schwyz",
+        "summit"
+      ],
+      "expect": {
+        "file": "climbing-grosser-mythen-hiking.md",
+        "resource": "https://travelmemo.com/switzerland/climbing-grosser-mythen-hiking"
+      }
+    },
+    {
+      "id": "mythen-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Wie anstrengend ist die Wanderung auf den Grossen Mythen?",
+      "terms": [
+        "schweiz",
+        "hiking",
+        "wander",
+        "mythen",
+        "schwyz",
+        "gipfel"
+      ],
+      "expect": {
+        "file": "grosser-mythen-wanderung-schwyz.md",
+        "resource": "https://reisememo.ch/schweiz/grosser-mythen-wanderung-schwyz"
+      }
+    },
+    {
+      "id": "glacier-express-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "What is the Glacier Express ride from St. Moritz to Zermatt like?",
+      "terms": [
+        "switzerland",
+        "train",
+        "railway",
+        "glacier express",
+        "moritz",
+        "zermatt"
+      ],
+      "expect": {
+        "file": "glacier-express-stmoritz-zermatt.md",
+        "resource": "https://travelmemo.com/switzerland/glacier-express-stmoritz-zermatt"
+      }
+    },
+    {
+      "id": "glacier-express-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Wie ist die Fahrt mit dem Glacier Express von St. Moritz nach Zermatt?",
+      "terms": [
+        "schweiz",
+        "zug",
+        "bahn",
+        "glacier express",
+        "moritz",
+        "zermatt"
+      ],
+      "expect": {
+        "file": "glacier-express-stmoritz-zermatt.md",
+        "resource": "https://reisememo.ch/schweiz/glacier-express-stmoritz-zermatt"
+      }
+    },
+    {
+      "id": "gordes-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "Where is the best viewpoint in Gordes, Provence, and when is the market?",
+      "terms": [
+        "france",
+        "provence",
+        "gordes",
+        "viewpoint",
+        "market"
+      ],
+      "expect": {
+        "file": "gordes-tips-provence.md",
+        "resource": "https://travelmemo.com/france/gordes-tips-provence"
+      }
+    },
+    {
+      "id": "gordes-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Wo ist der beste Aussichtspunkt in Gordes in der Provence und wann ist Markt?",
+      "terms": [
+        "frankreich",
+        "provence",
+        "gordes",
+        "aussichtspunkt",
+        "markt"
+      ],
+      "expect": {
+        "file": "gordes-tipps-provence.md",
+        "resource": "https://reisememo.ch/frankreich/gordes-tipps-provence"
+      }
+    },
+    {
+      "id": "gili-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "What is it like to stay at Gili Lankanfushi in the Maldives?",
+      "terms": [
+        "maldives",
+        "resort",
+        "gili lankanfushi",
+        "barefoot"
+      ],
+      "expect": {
+        "file": "gili-lankanfushi-barefoot-paradise-maldives.md",
+        "resource": "https://travelmemo.com/maldives/gili-lankanfushi-barefoot-paradise-maldives"
+      }
+    },
+    {
+      "id": "gili-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Wie ist ein Aufenthalt im Gili Lankanfushi auf den Malediven?",
+      "terms": [
+        "malediven",
+        "resort",
+        "gili lankanfushi",
+        "barfuss"
+      ],
+      "expect": {
+        "file": "gili-lankanfushi-barfuss-resort-malediven.md",
+        "resource": "https://reisememo.ch/malediven/gili-lankanfushi-barfuss-resort-malediven"
+      }
+    },
+    {
+      "id": "kulala-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "Is Little Kulala a good desert camp in Namibia?",
+      "terms": [
+        "namibia",
+        "lodge",
+        "camp",
+        "desert",
+        "sossusvlei",
+        "kulala"
+      ],
+      "expect": {
+        "file": "little-kulala-luxury-camp-namibia-desert.md",
+        "resource": "https://travelmemo.com/namibia/little-kulala-luxury-camp-namibia-desert"
+      }
+    },
+    {
+      "id": "kulala-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Ist Little Kulala ein gutes Camp in der Namib-Wüste?",
+      "terms": [
+        "namibia",
+        "lodge",
+        "camp",
+        "wueste",
+        "namib",
+        "kulala"
+      ],
+      "expect": {
+        "file": "little-kulala-wilderness-camp-namib-wueste.md",
+        "resource": "https://reisememo.ch/namibia/little-kulala-wilderness-camp-namib-wueste"
+      }
+    },
+    {
+      "id": "oitavos-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "Is The Oitavos in Cascais near Lisbon a good golf hotel?",
+      "terms": [
+        "portugal",
+        "hotel",
+        "golf",
+        "cascais",
+        "lisbon",
+        "oitavos"
+      ],
+      "expect": {
+        "file": "oitavos-design-hotel-golf-cascais-lisbon.md",
+        "resource": "https://travelmemo.com/portugal/oitavos-design-hotel-golf-cascais-lisbon"
+      }
+    },
+    {
+      "id": "oitavos-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Ist The Oitavos in Cascais ein gutes Golfhotel bei Lissabon?",
+      "terms": [
+        "portugal",
+        "hotel",
+        "golf",
+        "cascais",
+        "lissabon",
+        "oitavos"
+      ],
+      "expect": {
+        "file": "design-hotel-oitavos-cascais.md",
+        "resource": "https://reisememo.ch/portugal/design-hotel-oitavos-cascais"
+      }
+    }
+  ]
+}

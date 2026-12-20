@@ -28,7 +28,8 @@ Sitemap: https://travelmemo.com/okf/sitemap.xml
 - `Allow:` is **permission, not a pointer**. It says a crawler may fetch a
   path; it never tells it the path exists.
 - `Sitemap:` is the standard directive that hands over a list of URLs, and it
-  is the line crawlers demonstrably act on.
+  is the line crawlers demonstrably act on. The OKF sitemap lists the bundle's
+  folder indexes; the documents are one link below them (see [OKF](okf.md)).
 - `Content-Signal:` states how the content may be used (Cloudflare's Content
   Signals Policy).
 - `Okf:` is a convention these blogs invented. Parsers ignore what they do not
