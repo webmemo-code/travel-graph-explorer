@@ -1974,9 +1974,20 @@ export class GraphScene {
     const box = path.sat ? this.labelShare(path.sat) : undefined;
     const agentLabel = box && { w: box.w, h: box.h, at: captionAnchor(sat) };
     if (import.meta.env.DEV) this.fitGeom = { ...this.insets, cover: this.coverTop };
-    const shot = frameAgentInterior(sat, entity, { ...this.frameTans(), eye, label: this.labelShare(path.entity), agentLabel, badge: { r: SAT_RADIUS, hover: SAT_HOVER }, floor: this.coverFloor() });
+    const obstacles = this.faceObstacles(path.entity);
+    const shot = frameAgentInterior(sat, entity, { ...this.frameTans(), eye, label: this.labelShare(path.entity), agentLabel, badge: { r: SAT_RADIUS, hover: SAT_HOVER }, floor: this.coverFloor(), obstacles });
     this.interiorFitResult = shot ? 'fit' : 'none';
     return shot;
+  }
+
+  /** Every shown entity face but `except`'s, as a ball an interior shot must see past (#202): half the sprite's shorter side, so a face only grazing the sight line passes. */
+  private faceObstacles(except: string): { c: THREE.Vector3; r: number }[] {
+    const out: { c: THREE.Vector3; r: number }[] = [];
+    for (const [k, v] of this.views) {
+      if (k === except || !v.face?.visible) continue;
+      out.push({ c: v.face.getWorldPosition(new THREE.Vector3()), r: 0.5 * Math.min(v.face.scale.x, v.face.scale.y) });
+    }
+    return out;
   }
 
   /** Record the live agent shot just flown to, for a HUD change to refit (#158); null for none. */

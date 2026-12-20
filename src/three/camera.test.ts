@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DOME_R } from '../data/globe';
 import { readerArc } from './arc';
 import { CAPTION_LIFT, SAT_HOVER, SAT_RADIUS, captionAnchor } from './live';
-import { INTERIOR_BEAM_DEG, ballAbove, ballInFrame, badgeRadius, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
+import { INTERIOR_BEAM_DEG, ballAbove, ballInFrame, blocked, OBSTACLE_MAX_SHARE, badgeRadius, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
 
 const FOV = 55;
 const ASPECTS = { desktop: 16 / 10, phone: 9 / 19.5 };
@@ -651,5 +651,50 @@ describe('interior shot independent of the hover phase (#158, case 2)', () => {
 
   it('fits nothing under a tall pop-up: the caller keeps its fallback', () => {
     expect(frameAgentInterior(sat, entity, { ...tans, eye, label, agentLabel: { ...caption, at: captionAnchor(sat) }, badge, floor: 0.8 })).toBeNull();
+  });
+});
+
+describe('interior shots see past other faces (#202)', () => {
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const eyeOf = (k: CameraKeyframe) => v(k.position.x, k.position.y, k.position.z);
+  const o = { tanH: 0.5, tanV: 0.4 };
+  const eye = v(0, 0, 0);
+  const target = v(0, 0, -10);
+  const entity = v(0, 0, -20);
+
+  it('flags a face on the sight line, not one beside it or past the subject', () => {
+    expect(blocked(eye, target, entity, [{ c: v(0.5, 0, -12), r: 1 }], o)).toBe(true);
+    expect(blocked(eye, target, entity, [{ c: v(3, 0, -12), r: 1 }], o)).toBe(false);
+    expect(blocked(eye, target, entity, [{ c: v(0, 0, -19.5), r: 1 }], o)).toBe(false);
+    expect(blocked(eye, target, entity, [{ c: v(0, 0, 5), r: 1 }], o)).toBe(false);
+  });
+
+  it('flags a face just in front of the eye that fills the frame, beside the sight line too', () => {
+    // Scotland once sat behind a logo 0.6 units from the eye.
+    const z = 3;
+    const r = (OBSTACLE_MAX_SHARE + 0.1) * z * o.tanV;
+    expect(blocked(eye, target, entity, [{ c: v(r + 0.5, 0, -z), r }], o)).toBe(true);
+    expect(blocked(eye, target, entity, [{ c: v(r + 0.5, 0, -30), r }], o)).toBe(false);
+  });
+
+  it('moves the shot off a face that blocks it, or gives none when every eye is blocked', () => {
+    const sat = v(60, 70, -10);
+    const ent = v(22, 30, -30);
+    const plain = frameAgentInterior(sat, ent, o)!;
+    const e0 = eyeOf(plain.key);
+    const wall = [{ c: e0.clone().lerp(ent, 0.5), r: 1.5 }];
+    const moved = frameAgentInterior(sat, ent, { ...o, obstacles: wall });
+    expect(moved).not.toBeNull();
+    const e1 = eyeOf(moved!.key);
+    expect(e1.distanceTo(e0)).toBeGreaterThan(1);
+    expect(blocked(e1, v(moved!.key.target.x, moved!.key.target.y, moved!.key.target.z), ent, wall, o)).toBe(false);
+    // A shell of faces all round the entity hides it from every eye.
+    const shell = Array.from({ length: 200 }, (_, i) => {
+      const y = 1 - (2 * (i + 0.5)) / 200;
+      const a = i * 2.399;
+      const rr = Math.sqrt(1 - y * y);
+      return { c: ent.clone().add(v(rr * Math.cos(a), y, rr * Math.sin(a)).multiplyScalar(4)), r: 1 };
+    });
+    expect(frameAgentInterior(sat, ent, { ...o, obstacles: shell })).toBeNull();
   });
 });

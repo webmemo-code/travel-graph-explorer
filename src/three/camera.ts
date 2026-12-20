@@ -120,6 +120,11 @@ export interface FrameOpts {
    * fitted as a sphere of radius `r + hover * |anchor|`, so depth and hover are covered.
    */
   badge?: { r: number; hover: number };
+  /**
+   * Other entities' faces as balls (centre, radius) an interior shot must see past (#202): none may
+   * stand between the eye and the subject, nor sit so close in front of the eye that it fills the frame.
+   */
+  obstacles?: { c: THREE.Vector3; r: number }[];
 }
 
 export interface PairFrame {
@@ -444,6 +449,33 @@ export function ballAbove(eye: THREE.Vector3, target: THREE.Vector3, c: THREE.Ve
   return z > r && (q.dot(up) - k * z) / Math.hypot(1, k) >= r;
 }
 
+/** An obstacle whose on-screen radius exceeds this share of the frame's half-height fills too much of it (#202). */
+export const OBSTACLE_MAX_SHARE = 0.5;
+
+/**
+ * Whether another entity's face spoils an interior shot (#202): it stands between the eye and
+ * `entity` (the sight line passes within its radius, short of the subject's own last unit), or it
+ * sits in frame so near the eye that its radius covers more than OBSTACLE_MAX_SHARE of the frame's
+ * half-height. In the Swiss cluster both happen: Scotland's eye once sat 0.6 units behind a logo.
+ */
+export function blocked(eye: THREE.Vector3, target: THREE.Vector3, entity: THREE.Vector3, obstacles: { c: THREE.Vector3; r: number }[], o: FrameOpts): boolean {
+  const ray = entity.clone().sub(eye);
+  const len = ray.length();
+  ray.normalize();
+  const fwd = target.clone().sub(eye).normalize();
+  for (const b of obstacles) {
+    const q = b.c.clone().sub(eye);
+    const t = q.dot(ray);
+    if (t > 0 && t < len - 1 && q.clone().addScaledVector(ray, -t).length() < b.r) return true;
+    const z = q.dot(fwd);
+    if (z <= 0) continue;
+    const xy = frameXY(eye, target, b.c, o);
+    const share = b.r / (z * o.tanV);
+    if (xy && share > OBSTACLE_MAX_SHARE && Math.abs(xy.x) < 1 + share && Math.abs(xy.y) < 1 + share) return true;
+  }
+  return false;
+}
+
 /** frameAgentInterior over one grid of eye tilts and distances. */
 function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts, tilts: number[], dists: number[]): PairFrame | null {
   const toSat = sat.clone().sub(entity).normalize();
@@ -476,6 +508,7 @@ function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts,
         const target = eye.clone().addScaledVector(toE.add(toS).normalize(), d);
         const fit = interiorFrame(eye, target, sat, entity, o);
         if (!fit) continue;
+        if (o.obstacles && blocked(eye, target, entity, o.obstacles, o)) continue;
         const { e, s } = fit;
         // Angle and separation as on screen: each delta scaled by its half-dimension of the free
         // rectangle (tanH, tanV are proportional to them), separation over its real diagonal.
