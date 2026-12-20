@@ -1,48 +1,77 @@
-import type { Ref } from 'react';
+import { useId, useState, type Ref } from 'react';
 import { PanelHead } from './PanelHead';
-import { SERVED_KEYS, type Served } from './derive';
+import { ESTIMATE_SCOPE, SERVED_GROUPS, servedText, type Served, type ShareEstimate } from './derive';
+import { AGENT_ROWS } from '../data/live';
 import { useBump } from './useBump';
 
 /** One output and its count; the count bumps when it rises (#170). */
-function Pair({ k, n, scope }: { k: string; n: number; scope?: string }) {
+function Pair({ k, n, scope }: { k: (typeof SERVED_GROUPS)[number]['keys'][number]; n: number; scope?: string }) {
   const bump = useBump(n, scope);
   return (
     <span className="pair">
       {k}
-      <b key={bump} className={bump ? 'bump' : undefined}>{n}</b>
+      <b key={bump} className={bump ? 'bump' : undefined}>{servedText(k, n)}</b>
     </span>
   );
 }
 
 /** What the live counts cover (#170): the feed's 30-minute window, not every request. */
 const SERVED_TITLE = 'Served · last 30 min';
-const SAMPLE_NOTE = 'Live sample: HTML counts tracked page views, home and archives included; the other outputs count the bot requests the live feed sees; Other is a route the globe does not map.';
 
 /**
- * What was served in the window, per output: a strip on desktop, a list card on phones.
- * `share` is the 30-day AI-crawler breakdown from system.json (#122), set apart under a
- * divider so it is not read as part of the live counts (#170).
+ * How each figure is counted (#192): a disclosure, not a hover title, so it opens by
+ * tap and keyboard too. Only what the counts mean: no raw traffic or diagnostics.
  */
-export function ServedStrip({ served, share, list, ref, scope }: { served: Served; share?: string | null; list?: boolean; ref?: Ref<HTMLElement>; scope?: string }) {
-  const pairs = SERVED_KEYS.map((k) => <Pair key={k} k={k} n={served[k]} scope={scope} />);
-  const sample = (
-    <span className="sample-tag" title={SAMPLE_NOTE}>
-      live sample
-    </span>
+const COUNTED: [string, string][] = [
+  ['Page views (GA4)', 'Tracked HTML page views, home and archives included. Each row is a country, city and page, not a person. JSON-LD ships inside each page, so it has no count of its own.'],
+  ['Bot fetches seen', 'Distinct bot and path pairs the live feed saw: repeats collapse, at most 60 per blog. Article pages served from the page cache never reach the feed, so bots reading them are missing here.'],
+  ['Other', 'A file the globe does not map.'],
+  ['AI agents', `Lists the ${AGENT_ROWS} newest fetches that point at an article, place or topic.`],
+  ['30-day estimate', ESTIMATE_SCOPE],
+];
+
+/**
+ * What was served in the window, page views apart from bot fetches (#192): a strip on
+ * desktop, a list card on phones. `share` is the 30-day estimate from system.json (#122),
+ * set apart under a divider with its own heading so it is not read as part of the live counts.
+ */
+export function ServedStrip({ served, share, list, ref, scope }: { served: Served; share?: ShareEstimate | null; list?: boolean; ref?: Ref<HTMLElement>; scope?: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const groups = SERVED_GROUPS.map((g) => (
+    <div key={g.label} className="served-group" role="group" aria-label={g.label}>
+      <span className="group-label">{g.label}</span>
+      {g.keys.map((k) => (
+        <Pair key={k} k={k} n={served[k]} scope={scope} />
+      ))}
+    </div>
+  ));
+  const toggle = (
+    <button type="button" className="counted-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
+      How these are counted
+    </button>
   );
-  if (list)
-    return (
-      <section ref={ref} className="hud panel served-list" aria-label="Served, last 30 minutes">
-        <PanelHead tone="orange" label={SERVED_TITLE} right={sample} />
-        <div className="served-pairs">{pairs}</div>
-        {share && <p className="note share">{share}</p>}
-      </section>
-    );
+  const counted = (
+    <dl id={id} className="counted" hidden={!open}>
+      {COUNTED.map(([t, d]) => (
+        <div key={t}>
+          <dt>{t}</dt>
+          <dd>{d}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  const estimate = share && (
+    <p className="note share">
+      <b>{share.head}</b> · both blogs · images excluded: {share.parts}
+    </p>
+  );
   return (
-    <section ref={ref} className="hud served" aria-label="Served, last 30 minutes">
-      <PanelHead tone="orange" label={SERVED_TITLE} right={sample} />
-      {pairs}
-      {share && <p className="note share">{share}</p>}
+    <section ref={ref} className={list ? 'hud panel served-list' : 'hud served'} aria-label="Served, last 30 minutes">
+      <PanelHead tone="orange" label={SERVED_TITLE} right={toggle} />
+      <div className="served-pairs">{groups}</div>
+      {counted}
+      {estimate}
     </section>
   );
 }

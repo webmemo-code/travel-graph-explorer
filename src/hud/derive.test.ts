@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MAX, breakdownLine, cuedArrivals, observeArrivals, type FeedBaseline, liveStats, readerPlace, NBSP, agentsNote, readingNote, routeLabel, shareLine, type IsArticle } from './derive';
+import { READING_MAX, breakdownLine, cuedArrivals, observeArrivals, type FeedBaseline, liveStats, readerPlace, NBSP, agentsCount, agentsNote, readingNote, routeLabel, SERVED_GROUPS, servedText, shareEstimate, type IsArticle } from './derive';
 import type { LiveBySite, LiveSnapshot } from '../data/live';
 import { bumpStep } from './useBump';
 
@@ -132,6 +132,20 @@ describe('bot routes are never HTML (#192)', () => {
     expect(stats('HTML', 'OKF', 'okf-unknown', 'switzerland/llms-full.txt', 'constructor')).toMatchObject({ HTML: 0, OKF: 0, 'llms.txt': 0, Other: 5 });
   });
 
+  it('counts a jsonld route under Other: JSON-LD is never fetched on its own (Codex on #213)', () => {
+    expect(stats('jsonld')).toMatchObject({ 'JSON-LD': 0, Other: 1 });
+  });
+
+  it('shows every bot fetch in a visible bot bucket (Codex on #213)', () => {
+    const routes = ['jsonld', 'ontology', 'entitymap.json', 'llms.txt', 'okf-dir', 'mystery', 'HTML'];
+    const data: LiveBySite = {
+      travelmemo: { generated: '', window_minutes: 30, readers_status: 'ok', readers: [], bots: routes.map((route) => ({ bot: 'x', route, kind: 'index' as const, seconds_ago: 1 })) } as LiveSnapshot,
+    };
+    const s = liveStats(data, 'both');
+    const [, botGroup] = SERVED_GROUPS;
+    expect(botGroup.keys.reduce((n, k) => n + s.served[k], 0)).toBe(s.bots);
+  });
+
   it('keeps HTML equal to the scoped reader count, whatever the bot routes', () => {
     const r = { country: 'CH', city: 'Bern', post: 1 };
     const data: LiveBySite = {
@@ -150,33 +164,50 @@ describe('bot routes are never HTML (#192)', () => {
   });
 });
 
-describe('30-day share line (#122)', () => {
+describe('30-day estimate (#122, #192)', () => {
   const share = { pages: 64, ontology: 29, okf: 6, llms: 0.5, entitymap: 0.5 };
-  it('names the buckets in order, labels the window, its end, both blogs and the image exclusion', () => {
-    expect(shareLine({ as_of: '2026-12-03', window_days: 30, retrieval_share: share })).toBe(
-      `AI crawler breakdown · both blogs · 30 days through Dec 3 · images excluded: Pages${NBSP}64% · Ontology${NBSP}pages${NBSP}29% · OKF${NBSP}6% · llms.txt${NBSP}<1% · EntityMap${NBSP}<1%`,
-    );
+  const parts = `Pages${NBSP}64% · Ontology${NBSP}pages${NBSP}29% · OKF${NBSP}6% · llms.txt${NBSP}<1% · EntityMap${NBSP}<1%`;
+  it('heads the split with its window and end date, apart from the live counts (#192)', () => {
+    expect(shareEstimate({ as_of: '2026-12-03', window_days: 30, retrieval_share: share })).toEqual({ head: '30-day estimate · through Dec 3', parts });
   });
   it('tells identical splits of different dates apart (Codex on #123)', () => {
-    const oct = shareLine({ as_of: '2026-10-01', window_days: 30, retrieval_share: share });
-    expect(oct).toContain('30 days through Oct 1 ·');
-    expect(oct).not.toBe(shareLine({ as_of: '2026-12-03', window_days: 30, retrieval_share: share }));
+    expect(shareEstimate({ as_of: '2026-10-01', window_days: 30, retrieval_share: share })?.head).toBe('30-day estimate · through Oct 1');
   });
-  it('drops a missing or malformed date, not the line', () => {
-    expect(shareLine({ as_of: 'soon', window_days: 30, retrieval_share: { pages: 100 } })).toBe(`AI crawler breakdown · both blogs · 30 days · images excluded: Pages${NBSP}100%`);
+  it('drops a missing or malformed date, not the block', () => {
+    expect(shareEstimate({ as_of: 'soon', window_days: 30, retrieval_share: { pages: 100 } })).toEqual({ head: '30-day estimate', parts: `Pages${NBSP}100%` });
+    expect(shareEstimate({ retrieval_share: { pages: 100 } })?.head).toBe('Estimate');
   });
   it('writes a measured zero as 0%, not <1%', () => {
-    expect(shareLine({ window_days: 7, retrieval_share: { ...share, entitymap: 0 } })).toContain('· 7 days ·');
-    expect(shareLine({ window_days: 7, retrieval_share: { ...share, entitymap: 0 } })).toMatch(new RegExp(`EntityMap${NBSP}0%$`));
+    const e = shareEstimate({ window_days: 7, retrieval_share: { ...share, entitymap: 0 } })!;
+    expect(e.head).toBe('7-day estimate');
+    expect(e.parts).toMatch(new RegExp(`EntityMap${NBSP}0%$`));
   });
   it('hides when the field or the file is absent', () => {
-    expect(shareLine({ window_days: 30 })).toBeNull();
-    expect(shareLine(null)).toBeNull();
-    expect(shareLine(undefined)).toBeNull();
-    expect(shareLine({ window_days: 30, retrieval_share: {} })).toBeNull();
+    expect(shareEstimate({ window_days: 30 })).toBeNull();
+    expect(shareEstimate(null)).toBeNull();
+    expect(shareEstimate(undefined)).toBeNull();
+    expect(shareEstimate({ window_days: 30, retrieval_share: {} })).toBeNull();
   });
-  it('skips a bucket the file lacks', () => {
-    expect(shareLine({ window_days: 30, retrieval_share: { pages: 100 } })).toBe(`AI crawler breakdown · both blogs · 30 days · images excluded: Pages${NBSP}100%`);
+});
+
+describe('AI agents count (#192)', () => {
+  it('says how many of the fetches the list shows', () => {
+    expect(agentsCount(5, 12)).toBe('5 of 12 fetches');
+    expect(agentsCount(3, 12)).toBe('3 of 12 fetches');
+  });
+  it('keeps the plain count when the list shows all or none', () => {
+    expect(agentsCount(4, 4)).toBe('4 fetches');
+    expect(agentsCount(1, 1)).toBe('1 fetch');
+    expect(agentsCount(0, 7)).toBe('7 fetches');
+    expect(agentsCount(0, 0)).toBe('0 fetches');
+  });
+});
+
+describe('servedText (#192)', () => {
+  it('writes JSON-LD as part of the HTML, never as a zero', () => {
+    expect(servedText('JSON-LD', 0)).toBe('in HTML');
+    expect(servedText('OKF', 0)).toBe('0');
+    expect(servedText('HTML', 12)).toBe('12');
   });
 });
 

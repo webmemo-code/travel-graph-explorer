@@ -1,7 +1,7 @@
 import { PanelHead } from './PanelHead';
 import { rowClass } from './rowClass';
 import { useBump } from './useBump';
-import { TIER_LABELS, agentsNote, routeLabel, type ReadingRow } from './derive';
+import { TIER_LABELS, agentsCount, agentsNote, routeLabel, type ReadingRow } from './derive';
 import { AGENT_ROWS, botIcon } from '../data/live';
 
 /** AI agent fetches, newest first; each row flies to its target. */
@@ -9,14 +9,9 @@ export function AgentsPanel({ rows, count, onPick, active, fresh, scope }: { row
   const bump = useBump(count, scope);
   return (
     <section className="hud panel agents" aria-label="AI agents">
-      <PanelHead tone="jade" label="AI agents" right={<span key={bump} className={bump ? 'bump' : undefined}>{count} {count === 1 ? 'fetch' : 'fetches'}</span>} />
-      {/* A sample, not coverage (#122): article pages come from the page cache and never reach the live feed. */}
-      <p
-        className="note sample"
-        title="Agents reading an HTML article page get a cached copy, which never reaches the live feed, so those requests are not listed. When available, the AI crawler breakdown under Served gives the 30-day split, cached pages included."
-      >
-        Live sample · entity pages and OKF articles
-      </p>
+      <PanelHead tone="jade" label="AI agents" right={<span key={bump} className={bump ? 'bump' : undefined}>{agentsCount(Math.min(rows.length, AGENT_ROWS), count)}</span>} />
+      {/* A sample, not coverage (#122): why lives in Served's "How these are counted" (#192). */}
+      <p className="note sample">Live sample · entity pages and OKF articles</p>
       <ul className="rows">
         {rows.slice(0, AGENT_ROWS).map((r) => (
           <li key={r.id} data-row={r.id} className={rowClass(r.id, active, fresh)} aria-current={r.id === active || undefined}>
