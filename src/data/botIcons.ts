@@ -12,5 +12,6 @@ export const BOT_ICON_FILES: Record<string, string> = {
   cohere: 'cohere.png',
   duckduckgo: 'duckduckgo.png',
   commoncrawl: 'commoncrawl.png',
-  diffbot: 'diffbot.svg'
+  diffbot: 'diffbot.svg',
+  keenable: 'keenable.png'
 };

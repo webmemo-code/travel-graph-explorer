@@ -173,7 +173,7 @@ describe('agentSpot: one place per bot (#154)', () => {
   });
 
   it('parks a bot with no operator, listed or not, near the north pole at a repeatable spot', () => {
-    for (const bot of ['ccbot', 'diffbot', 'newbot-x']) {
+    for (const bot of ['ccbot', 'diffbot', 'keenablebot', 'newbot-x']) {
       const { at, operator } = agentSpot(bot);
       expect(operator, bot).toBeNull();
       expect(at[0], bot).toBeGreaterThan(80);

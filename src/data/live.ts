@@ -25,6 +25,7 @@ const TIERS: Record<string, BotTier> = {
   amazonbot: 'search',
   duckassistbot: 'search',
   diffbot: 'search',
+  keenablebot: 'search',
   'chatgpt-user': 'user',
   'claude-user': 'user',
   'perplexity-user': 'user',
@@ -51,6 +52,7 @@ const BOT_NAMES: Record<string, string> = {
   amazonbot: 'Amazonbot',
   duckassistbot: 'DuckAssistBot',
   diffbot: 'Diffbot',
+  keenablebot: 'KeenableBot',
   'cohere-ai': 'Cohere',
   'mistralai-user': 'Mistral',
 };
@@ -99,9 +101,9 @@ const BOT_OPERATOR: Record<string, keyof typeof OPERATORS> = {
   'cohere-ai': 'cohere',
   duckassistbot: 'duckduckgo',
 };
-// Whose site icon stands for a crawler (#56): its operator, plus the two
-// crawlers with no operator record above.
-const BOT_BRAND: Record<string, string> = { ccbot: 'commoncrawl', diffbot: 'diffbot' };
+// Whose site icon stands for a crawler (#56): its operator, plus the three
+// crawlers with no operator record above (Keenable's HQ is not stated with confidence).
+const BOT_BRAND: Record<string, string> = { ccbot: 'commoncrawl', diffbot: 'diffbot', keenablebot: 'keenable' };
 
 /** The crawler's site icon, as a path under public/ (bot-icons/), or null when there is none. */
 export function botIcon(bot: string): string | null {
@@ -127,6 +129,7 @@ const BRAND_COLORS: Record<string, string> = {
   duckduckgo: '#DE5833', // DuckDuckGo orange-red
   commoncrawl: '#2A6EBB', // Common Crawl blue
   diffbot: '#3BB273', // Diffbot green
+  keenable: '#1E5EFF', // Keenable blue
 };
 
 /**
