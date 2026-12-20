@@ -15,7 +15,7 @@ import { ReadersPanel, ReadersStrip, ReadingPanel } from './hud/ReadersPanel';
 import { ServedStrip } from './hud/ServedStrip';
 import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
-import { ARRIVE_MS, NONE, SPARK_BARS, byFirstSeen, cuedArrivals, observeArrivals, type FeedBaseline, demoHistory, liveStats, observeReaders, readerIds, readerPlace, readerRowId, sampleOf, shareLine, shareOf, type FirstSeen, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
+import { ARRIVE_MS, NONE, SPARK_BARS, byFirstSeen, cuedArrivals, observeArrivals, type FeedBaseline, demoHistory, liveStats, observeReaders, readerIds, readerPlace, readerRowId, sampleOf, shareEstimate, shareOf, type FirstSeen, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
 import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
@@ -857,7 +857,7 @@ function Viewer({ graph }: { graph: Graph }) {
   // Newest observed first for display only; Follow keeps reading.readers as the feed gives it (#147).
   const readingRows = useMemo(() => byFirstSeen(reading.readers, firstSeen), [reading.readers, firstSeen]);
   const readingPanel = <ReadingPanel rows={readingRows} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} hold={hold} onFollow={toggleFollow} fresh={cued} />;
-  const retrievalShare = shareLine(graph.system);
+  const retrievalShare = shareEstimate(graph.system);
   const agentsPanel = <AgentsPanel rows={reading.bots} count={stats.bots} onPick={pickHit} active={followed} fresh={cued} scope={mode} />;
 
   const coverageEl = coverage !== null && (

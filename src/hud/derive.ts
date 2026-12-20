@@ -139,26 +139,31 @@ const SHARE_BUCKETS: [string, string][] = [
   ['entitymap', 'EntityMap'],
 ];
 
+/** What the 30-day estimate counts and leaves out (#192): it answers a different question than the live counts. */
+export const ESTIMATE_SCOPE =
+  'Successful AI-crawler requests to both blogs, cache-served pages included, images excluded. Not counted: challenged or blocked requests, days without data, and people who arrive from AI tools.';
+
+/** The 30-day estimate under Served: a heading naming its window, and each bucket's share. */
+export type ShareEstimate = { head: string; parts: string };
+
 /**
- * The 30-day line under Served (#122): each bucket's share of AI-crawler requests,
+ * The 30-day block under Served (#122, #192): each bucket's share of AI-crawler requests,
  * cache-served pages included, images excluded. The exporter writes whole percents
  * and 0.5 for a positive share below one, so 0.5 reads "<1%" and a measured zero "0%".
- * The shares pool both blogs, so the line says so under a single-blog filter too.
- * It names the window's end (`as_of`) and that images are excluded, so it can't be
- * read as part of the live counts above it (Codex on #123).
+ * The heading names the window and its end (`as_of`), so identical splits of different
+ * dates read apart and the block can't pass for part of the live counts (Codex on #123).
  * Null when the field is absent (older file, offline) or holds no bucket.
  */
-export function shareLine(system?: { as_of?: string; window_days?: number; retrieval_share?: Record<string, number> } | null): string | null {
+export function shareEstimate(system?: { as_of?: string; window_days?: number; retrieval_share?: Record<string, number> } | null): ShareEstimate | null {
   const share = system?.retrieval_share;
   if (!share) return null;
   const parts = SHARE_BUCKETS.filter(([k]) => typeof share[k] === 'number').map(
     ([k, label]) => `${label.split(' ').join(NBSP)}${NBSP}${share[k] > 0 && share[k] < 1 ? '<1' : Math.round(share[k])}%`,
   );
   if (parts.length === 0) return null;
-  const days = system?.window_days ? `${system.window_days} days` : '';
   const end = asOfDay(system?.as_of);
-  const window = [days, end && `through ${end}`].filter(Boolean).join(' ');
-  return ['AI crawler breakdown', 'both blogs', window, 'images excluded'].filter(Boolean).join(' · ') + `: ${parts.join(' · ')}`;
+  const head = [system?.window_days ? `${system.window_days}-day estimate` : 'Estimate', end && `through ${end}`].filter(Boolean).join(' · ');
+  return { head, parts: parts.join(' · ') };
 }
 
 /** "Dec 3" from system.json's "2026-12-03"; empty when absent or not a date. */
@@ -177,6 +182,26 @@ export function agentsNote(rows: number, fetches: number): string | null {
   if (rows > 0) return null;
   return fetches > 0 ? 'No live fetches with a map target' : 'No live fetches seen in the last 30 min';
 }
+
+/** The AI agents panel's count (#192): "5 of 12 fetches" when the list shows fewer rows than were counted. */
+export function agentsCount(shown: number, fetches: number): string {
+  const noun = fetches === 1 ? 'fetch' : 'fetches';
+  return shown > 0 && shown < fetches ? `${shown} of ${fetches} ${noun}` : `${fetches} ${noun}`;
+}
+
+/**
+ * A Served count as the strip and hub label write it (#192): JSON-LD ships inside the
+ * HTML and is never fetched on its own, so it reads "in HTML" rather than a zero.
+ */
+export function servedText(key: (typeof SERVED_KEYS)[number], n: number): string {
+  return key === 'JSON-LD' ? 'in HTML' : String(n);
+}
+
+/** The Served groups (#192): GA4 page views apart from the bot fetches the live feed saw. */
+export const SERVED_GROUPS = [
+  { label: 'Page views (GA4)', keys: ['HTML', 'JSON-LD'] },
+  { label: 'Bot fetches seen', keys: ['Entity page', 'EntityMap', 'llms.txt', 'OKF', 'Other'] },
+] as const satisfies readonly { label: string; keys: readonly (typeof SERVED_KEYS)[number][] }[];
 
 /** A Now reading row's id: one per blog, place and article. */
 export const readerRowId = (site: SiteKey, r: { country: string; city: string; post: number | null }) => `r:${site}:${r.country}:${r.city}:${r.post}`;

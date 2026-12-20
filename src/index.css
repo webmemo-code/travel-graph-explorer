@@ -107,7 +107,6 @@ button, input { font: inherit; color: inherit; }
 /* Panel titles are headings (#170): a short underline in the panel's colour, no dot, so they don't read as controls. */
 .ph-title { margin: 0; padding-bottom: 4px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--text); white-space: nowrap; background: linear-gradient(var(--orange), var(--orange)) left bottom / 18px 2px no-repeat; }
 .ph-title.jade { background-image: linear-gradient(var(--jade), var(--jade)); }
-.sample-tag { font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--muted); border: 1px dashed rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 0 5px; cursor: help; }
 .big-row { display: flex; align-items: baseline; gap: 10px; }
 .big { font-family: var(--mono); font-size: var(--fs-big); font-weight: 800; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .big-row > span { color: var(--muted); font-size: var(--fs-meta); line-height: 1.3; }
@@ -176,6 +175,24 @@ button, input { font: inherit; color: inherit; }
 .agents .note.sample { margin: -2px 0 6px; }
 .served-pairs { display: grid; gap: 4px; font-family: var(--mono); font-size: var(--fs-meta); }
 .served-pairs .pair { display: flex; justify-content: space-between; }
+/* Page views apart from bot fetches (#192): each group under its own quiet label. */
+.served-group { display: grid; gap: 4px; }
+.served-list .served-group + .served-group { margin-top: 6px; }
+.group-label { font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); opacity: 0.8; }
+.served .served-pairs { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px 28px; font-size: inherit; }
+.served .served-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
+.served .served-pairs .pair { display: inline; }
+.counted-btn { font: inherit; font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--muted); background: none; border: 1px dashed rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 0 6px; cursor: pointer; white-space: nowrap; }
+.counted-btn:hover, .counted-btn[aria-expanded='true'] { color: var(--ink); border-style: solid; }
+.counted-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.counted { flex-basis: 100%; margin: 6px 0 0; display: grid; gap: 4px; font-size: var(--fs-meta); color: var(--muted); }
+.counted[hidden] { display: none; }
+.counted div { display: grid; grid-template-columns: 9.5em 1fr; gap: 8px; }
+.counted dt { color: var(--ink); }
+.counted dd { margin: 0; }
+.served-list .counted div { grid-template-columns: 1fr; gap: 0; }
+.served-list .counted { max-height: 40vh; overflow-y: auto; }
+.share b { font-weight: 700; color: var(--ink); }
 .has-served .lens { bottom: calc(16px + var(--served-h, 40px) + 12px); }
 
 /* A newly observed row flickers in with a wash in its panel's colour (#170), as in the

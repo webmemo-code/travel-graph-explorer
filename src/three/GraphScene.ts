@@ -30,7 +30,7 @@ import { buildHub } from './hub';
 import { eclipsing, type Disc } from './eclipse';
 import { buildSkyFog } from './skyFog';
 import { COUPLING_RADIUS, buildCouplingRing, couplingKind, couplingPoint, type CouplingKind } from './couplingRing';
-import { SERVED_KEYS, type Served } from '../hud/derive';
+import { SERVED_KEYS, servedText, type Served } from '../hud/derive';
 import { destinationResolver } from '../hud/swissLens';
 import { visitPulse } from './visitPulse';
 import { footprints, liftByCountry, type Footprint } from '../data/footprint';
@@ -769,7 +769,7 @@ export class GraphScene {
     this.hub.setServed(served, this.clock.elapsed(), scope);
     for (const k of SERVED_KEYS) {
       const at = this.hub.labelAt(k);
-      this.labels.set(`hub:${k}`, served && at ? `${k} · ${served[k]}` : null, at ?? { x: 0, y: 0, z: 0 }, 2300, { px: 11, color: '#BDBDBD', views: ['graph'] });
+      this.labels.set(`hub:${k}`, served && at ? `${k} · ${servedText(k, served[k])}` : null, at ?? { x: 0, y: 0, z: 0 }, 2300, { px: 11, color: '#BDBDBD', views: ['graph'] });
     }
   }
 
