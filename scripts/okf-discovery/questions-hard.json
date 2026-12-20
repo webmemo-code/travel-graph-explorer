@@ -1,18 +1,20 @@
 {
   "schema": "okf-discovery/questions@1",
-  "note": "Harder set for #192 section 4: the same 20 documents, asked with the country but without the need word (no hiking/wandern, hotel, restaurant, train folder names), so the need folders and their entry text decide. Do not edit between a baseline and its comparison run.",
+  "note": "Harder set for #192 section 4: the same 20 documents, asked the way readers ask: the need word kept (hike, hotel, train), the place by an alias (Pontresina, Upper Engadin, Glarnerland, Central Switzerland, Estoril) and a season where the article has one. The pilot's \"also relevant\" entries with place aliases and season act on exactly this. Do not edit between a baseline and its comparison run.",
   "questions": [
     {
       "id": "morteratsch-en",
       "site": "travelmemo",
       "kind": "gap",
-      "question": "Where in Switzerland can I walk to glacier caves at the end of a glacier in winter?",
+      "question": "A winter hike to the glacier caves near Pontresina in the Upper Engadin, Switzerland?",
       "terms": [
         "switzerland",
-        "glacier cave",
-        "glacier tongue",
         "winter",
-        "walk"
+        "hike",
+        "hiking",
+        "glacier",
+        "pontresina",
+        "upper engadin"
       ],
       "expect": {
         "file": "morteratsch-glacier-winter-hike.md",
@@ -23,13 +25,14 @@
       "id": "morteratsch-de",
       "site": "reisememo",
       "kind": "gap",
-      "question": "Wo in der Schweiz kann man im Winter zu Gletscherhöhlen am Ende eines Gletschers spazieren?",
+      "question": "Eine Winterwanderung zu den Gletscherhöhlen bei Pontresina im Oberengadin, Schweiz?",
       "terms": [
         "schweiz",
-        "gletscherhoehle",
-        "gletscherzunge",
-        "winter",
-        "spazier"
+        "winterwanderung",
+        "wanderung",
+        "gletscher",
+        "pontresina",
+        "oberengadin"
       ],
       "expect": {
         "file": "morteratschgletscher-winterwanderung.md",
@@ -40,14 +43,15 @@
       "id": "fluhalp-en",
       "site": "travelmemo",
       "kind": "gap",
-      "question": "An easy snowy walk in Switzerland to a mountain restaurant with the Matterhorn in view?",
+      "question": "A winter hike from Sunnegga above Zermatt with Matterhorn views, Switzerland?",
       "terms": [
         "switzerland",
-        "matterhorn",
-        "snow",
-        "easy",
-        "restaurant",
-        "view"
+        "winter",
+        "hike",
+        "hiking",
+        "sunnegga",
+        "zermatt",
+        "matterhorn"
       ],
       "expect": {
         "file": "winter-hike-fluhalp-matterhorn.md",
@@ -58,14 +62,14 @@
       "id": "fluhalp-de",
       "site": "reisememo",
       "kind": "gap",
-      "question": "Ein leichter Winterspaziergang in der Schweiz zu einem Bergrestaurant mit Matterhornblick?",
+      "question": "Eine Winterwanderung ab Sunnegga oberhalb von Zermatt mit Matterhornblick, Schweiz?",
       "terms": [
         "schweiz",
-        "matterhorn",
-        "schnee",
-        "leicht",
-        "restaurant",
-        "blick"
+        "winterwanderung",
+        "wanderung",
+        "sunnegga",
+        "zermatt",
+        "matterhorn"
       ],
       "expect": {
         "file": "fluhalp-winterwanderung-matterhorn.md",
@@ -76,13 +80,13 @@
       "id": "weissenberge-en",
       "site": "travelmemo",
       "kind": "gap",
-      "question": "A loop trail in Switzerland that shows the Vrenelisgärtli from behind?",
+      "question": "A loop hike in Switzerland with a view of the Glärnisch massif?",
       "terms": [
         "switzerland",
-        "vrenelisgaertli",
         "loop",
-        "circular",
-        "behind"
+        "hike",
+        "hiking",
+        "glaernisch"
       ],
       "expect": {
         "file": "hiking-tour-glarus-weissenberge-staefeli.md",
@@ -93,13 +97,12 @@
       "id": "weissenberge-de",
       "site": "reisememo",
       "kind": "gap",
-      "question": "Ein Rundweg in der Schweiz, der das Vrenelisgärtli von hinten zeigt?",
+      "question": "Eine Rundwanderung in der Schweiz mit Blick auf den Glärnisch?",
       "terms": [
         "schweiz",
-        "vrenelisgaertli",
-        "rundweg",
-        "runde",
-        "hinten"
+        "rundwanderung",
+        "wanderung",
+        "glaernisch"
       ],
       "expect": {
         "file": "rundwanderung-glarus-weissenberge-staefeli.md",
@@ -110,13 +113,14 @@
       "id": "holzflue-en",
       "site": "travelmemo",
       "kind": "gap",
-      "question": "Where in Switzerland can I walk above the sea of fog in autumn?",
+      "question": "An autumn hike in the Glarnerland, Switzerland, above the fog?",
       "terms": [
         "switzerland",
-        "sea of fog",
         "autumn",
-        "fog",
-        "above"
+        "hike",
+        "hiking",
+        "glarnerland",
+        "fog"
       ],
       "expect": {
         "file": "hiking-tour-glarus-ennenda-holzflue.md",
@@ -127,12 +131,13 @@
       "id": "holzflue-de",
       "site": "reisememo",
       "kind": "gap",
-      "question": "Wo in der Schweiz kann ich im Herbst über dem Nebelmeer spazieren?",
+      "question": "Eine Herbstwanderung im Glarnerland über dem Nebel, Schweiz?",
       "terms": [
         "schweiz",
-        "nebelmeer",
-        "herbst",
-        "ueber"
+        "herbstwanderung",
+        "wanderung",
+        "glarnerland",
+        "nebel"
       ],
       "expect": {
         "file": "glarus-rundwanderung-ennenda-holzflue.md",
@@ -143,13 +148,14 @@
       "id": "mythen-en",
       "site": "travelmemo",
       "kind": "control",
-      "question": "A steep summit trail in Switzerland with 47 hairpin bends?",
+      "question": "A summit hike above Schwyz in Central Switzerland?",
       "terms": [
         "switzerland",
-        "hairpin",
         "summit",
-        "steep",
-        "47"
+        "hike",
+        "hiking",
+        "central switzerland",
+        "schwyz"
       ],
       "expect": {
         "file": "climbing-grosser-mythen-hiking.md",
@@ -160,13 +166,13 @@
       "id": "mythen-de",
       "site": "reisememo",
       "kind": "control",
-      "question": "Ein steiler Gipfelweg in der Schweiz mit 47 Kehren?",
+      "question": "Eine Gipfelwanderung über Schwyz in der Innerschweiz?",
       "terms": [
         "schweiz",
-        "kehren",
-        "gipfel",
-        "steil",
-        "47"
+        "gipfelwanderung",
+        "wanderung",
+        "innerschweiz",
+        "schwyz"
       ],
       "expect": {
         "file": "grosser-mythen-wanderung-schwyz.md",
@@ -177,12 +183,15 @@
       "id": "glacier-express-en",
       "site": "travelmemo",
       "kind": "control",
-      "question": "What is the slowest express train in the world, through Switzerland, like?",
+      "question": "A scenic train ride across the Swiss Alps in winter, from the Engadin to the Valais?",
       "terms": [
         "switzerland",
-        "slowest",
-        "express",
-        "train"
+        "scenic train",
+        "train",
+        "railway",
+        "winter",
+        "engadin",
+        "valais"
       ],
       "expect": {
         "file": "glacier-express-stmoritz-zermatt.md",
@@ -193,12 +202,15 @@
       "id": "glacier-express-de",
       "site": "reisememo",
       "kind": "control",
-      "question": "Wie ist der langsamste Schnellzug der Welt, quer durch die Schweiz?",
+      "question": "Eine Panoramazugfahrt im Winter quer durch die Schweizer Alpen, vom Engadin ins Wallis?",
       "terms": [
         "schweiz",
-        "langsamste",
-        "schnellzug",
-        "zug"
+        "panoramazug",
+        "zug",
+        "bahn",
+        "winter",
+        "engadin",
+        "wallis"
       ],
       "expect": {
         "file": "glacier-express-stmoritz-zermatt.md",
@@ -209,14 +221,14 @@
       "id": "gordes-en",
       "site": "travelmemo",
       "kind": "control",
-      "question": "A hilltop village in the Luberon, France, with a Tuesday market?",
+      "question": "Tips for visiting a Luberon village in summer, Provence, France?",
       "terms": [
         "france",
-        "hilltop",
+        "tips",
         "village",
         "luberon",
-        "tuesday",
-        "market"
+        "summer",
+        "provence"
       ],
       "expect": {
         "file": "gordes-tips-provence.md",
@@ -227,14 +239,14 @@
       "id": "gordes-de",
       "site": "reisememo",
       "kind": "control",
-      "question": "Ein Dorf auf einem Hügel im Luberon in Frankreich mit Dienstagsmarkt?",
+      "question": "Tipps für den Besuch eines Dorfs im Luberon im Sommer, Provence, Frankreich?",
       "terms": [
         "frankreich",
-        "huegel",
+        "tipps",
         "dorf",
         "luberon",
-        "dienstag",
-        "markt"
+        "sommer",
+        "provence"
       ],
       "expect": {
         "file": "gordes-tipps-provence.md",
@@ -245,13 +257,13 @@
       "id": "gili-en",
       "site": "travelmemo",
       "kind": "control",
-      "question": "A resort in the Maldives where guests go barefoot and sleep in overwater villas?",
+      "question": "A barefoot luxury resort in the North Malé Atoll, Maldives?",
       "terms": [
         "maldives",
+        "resort",
+        "luxury",
         "barefoot",
-        "overwater",
-        "villa",
-        "resort"
+        "north male atoll"
       ],
       "expect": {
         "file": "gili-lankanfushi-barefoot-paradise-maldives.md",
@@ -262,13 +274,13 @@
       "id": "gili-de",
       "site": "reisememo",
       "kind": "control",
-      "question": "Ein Resort auf den Malediven, in dem man barfuss geht und in Wasservillen schläft?",
+      "question": "Ein barfuss Luxusresort im Nord-Malé-Atoll, Malediven?",
       "terms": [
         "malediven",
+        "resort",
+        "luxus",
         "barfuss",
-        "wasservilla",
-        "villa",
-        "resort"
+        "nord-male-atoll"
       ],
       "expect": {
         "file": "gili-lankanfushi-barfuss-resort-malediven.md",
@@ -279,14 +291,14 @@
       "id": "kulala-en",
       "site": "travelmemo",
       "kind": "control",
-      "question": "A luxury camp in Namibia near the Sossusvlei dunes where you sleep under the stars?",
+      "question": "A desert lodge near Sossusvlei in the Namib, Namibia, for the dry season?",
       "terms": [
         "namibia",
-        "luxury",
+        "lodge",
         "camp",
+        "desert",
         "sossusvlei",
-        "dune",
-        "stars"
+        "dry season"
       ],
       "expect": {
         "file": "little-kulala-luxury-camp-namibia-desert.md",
@@ -297,14 +309,14 @@
       "id": "kulala-de",
       "site": "reisememo",
       "kind": "control",
-      "question": "Ein Luxuscamp in Namibia bei den Dünen von Sossusvlei mit Übernachtung unter Sternen?",
+      "question": "Eine Wüstenlodge bei Sossusvlei in der Namib, Namibia, für die Trockenzeit?",
       "terms": [
         "namibia",
-        "luxus",
+        "lodge",
         "camp",
+        "wueste",
         "sossusvlei",
-        "duene",
-        "sterne"
+        "trockenzeit"
       ],
       "expect": {
         "file": "little-kulala-wilderness-camp-namib-wueste.md",
@@ -315,13 +327,15 @@
       "id": "oitavos-en",
       "site": "travelmemo",
       "kind": "control",
-      "question": "A design hotel in Portugal with its own golf course on the Atlantic coast west of Lisbon?",
+      "question": "A golf hotel on the Estoril coast near Sintra, Portugal, for a spring trip?",
       "terms": [
         "portugal",
-        "design hotel",
+        "golf hotel",
         "golf",
-        "atlantic",
-        "coast"
+        "hotel",
+        "estoril",
+        "sintra",
+        "spring"
       ],
       "expect": {
         "file": "oitavos-design-hotel-golf-cascais-lisbon.md",
@@ -332,13 +346,15 @@
       "id": "oitavos-de",
       "site": "reisememo",
       "kind": "control",
-      "question": "Ein Designhotel in Portugal mit eigenem Golfplatz an der Atlantikküste westlich von Lissabon?",
+      "question": "Ein Golfhotel an der Küste von Estoril bei Sintra, Portugal, für eine Frühlingsreise?",
       "terms": [
         "portugal",
-        "designhotel",
+        "golfhotel",
         "golf",
-        "atlantik",
-        "kueste"
+        "hotel",
+        "estoril",
+        "sintra",
+        "fruehling"
       ],
       "expect": {
         "file": "design-hotel-oitavos-cascais.md",
