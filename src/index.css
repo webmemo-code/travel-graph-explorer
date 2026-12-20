@@ -179,8 +179,9 @@ button, input { font: inherit; color: inherit; }
 .served-group { display: grid; gap: 4px; }
 .served-list .served-group + .served-group { margin-top: 6px; }
 .group-label { font-size: var(--fs-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); opacity: 0.8; }
-.served .served-pairs { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px 28px; font-size: inherit; }
-.served .served-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
+/* The counts wrap under the heading once the strip is narrower than heading plus counts, then stack their groups (Codex on #213). */
+.served .served-pairs { display: flex; flex: 1 1 520px; max-width: 100%; flex-wrap: wrap; align-items: center; gap: 6px 28px; font-size: inherit; }
+.served .served-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; max-width: 100%; }
 .served .served-pairs .pair { display: inline; }
 .counted-btn { font: inherit; font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--muted); background: none; border: 1px dashed rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 0 6px; cursor: pointer; white-space: nowrap; }
 .counted-btn:hover, .counted-btn[aria-expanded='true'] { color: var(--ink); border-style: solid; }
@@ -192,6 +193,8 @@ button, input { font: inherit; color: inherit; }
 .counted dd { margin: 0; }
 .served-list .counted div { grid-template-columns: 1fr; gap: 0; }
 .served-list .counted { max-height: 40vh; overflow-y: auto; }
+/* Open, the strip grows upward: the explanation scrolls so the toggle stays below the top bar (Codex on #213). */
+.served .counted { max-height: max(96px, calc(100vh - 420px)); overflow-y: auto; }
 .share b { font-weight: 700; color: var(--ink); }
 .has-served .lens { bottom: calc(16px + var(--served-h, 40px) + 12px); }
 

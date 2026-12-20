@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MAX, breakdownLine, cuedArrivals, observeArrivals, type FeedBaseline, liveStats, readerPlace, NBSP, agentsCount, agentsNote, readingNote, routeLabel, servedText, shareEstimate, type IsArticle } from './derive';
+import { READING_MAX, breakdownLine, cuedArrivals, observeArrivals, type FeedBaseline, liveStats, readerPlace, NBSP, agentsCount, agentsNote, readingNote, routeLabel, SERVED_GROUPS, servedText, shareEstimate, type IsArticle } from './derive';
 import type { LiveBySite, LiveSnapshot } from '../data/live';
 import { bumpStep } from './useBump';
 
@@ -130,6 +130,20 @@ describe('bot routes are never HTML (#192)', () => {
 
   it('counts only routes the plugin defines, not ones that look like a label (Codex on #208)', () => {
     expect(stats('HTML', 'OKF', 'okf-unknown', 'switzerland/llms-full.txt', 'constructor')).toMatchObject({ HTML: 0, OKF: 0, 'llms.txt': 0, Other: 5 });
+  });
+
+  it('counts a jsonld route under Other: JSON-LD is never fetched on its own (Codex on #213)', () => {
+    expect(stats('jsonld')).toMatchObject({ 'JSON-LD': 0, Other: 1 });
+  });
+
+  it('shows every bot fetch in a visible bot bucket (Codex on #213)', () => {
+    const routes = ['jsonld', 'ontology', 'entitymap.json', 'llms.txt', 'okf-dir', 'mystery', 'HTML'];
+    const data: LiveBySite = {
+      travelmemo: { generated: '', window_minutes: 30, readers_status: 'ok', readers: [], bots: routes.map((route) => ({ bot: 'x', route, kind: 'index' as const, seconds_ago: 1 })) } as LiveSnapshot,
+    };
+    const s = liveStats(data, 'both');
+    const [, botGroup] = SERVED_GROUPS;
+    expect(botGroup.keys.reduce((n, k) => n + s.served[k], 0)).toBe(s.bots);
   });
 
   it('keeps HTML equal to the scoped reader count, whatever the bot routes', () => {

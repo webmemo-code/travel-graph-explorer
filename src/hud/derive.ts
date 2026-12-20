@@ -40,8 +40,11 @@ export const TIER_LABELS: Record<BotTier, string> = { training: 'training', sear
 /** `Other` holds bot fetches of a route the plugin does not define, such as an IndexNow key file (#192). */
 export const SERVED_KEYS = ['HTML', 'JSON-LD', 'Entity page', 'EntityMap', 'llms.txt', 'OKF', 'Other'] as const;
 export type Served = Record<(typeof SERVED_KEYS)[number], number>;
-/** What a bot fetch counts as: any output but HTML, which counts GA4 page views only (#192). */
-export type BotServed = Exclude<(typeof SERVED_KEYS)[number], 'HTML'>;
+/**
+ * What a bot fetch counts as (#192): any output but HTML, which counts GA4 page views only,
+ * and JSON-LD, which ships inside the HTML and is never fetched on its own.
+ */
+export type BotServed = Exclude<(typeof SERVED_KEYS)[number], 'HTML' | 'JSON-LD'>;
 
 /**
  * Live feed route → output (#122, #192), the route keys the plugin logs. `ontology` is a fetch of an
@@ -56,7 +59,6 @@ const BOT_ROUTES: Record<string, BotServed> = {
   llms: 'llms.txt',
   'llms.txt': 'llms.txt',
   'llms-full.txt': 'llms.txt',
-  jsonld: 'JSON-LD',
   okf: 'OKF',
   'okf-index': 'OKF',
   'okf-dir': 'OKF',
