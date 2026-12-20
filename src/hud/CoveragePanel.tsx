@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, type KeyboardEvent } from 'react';
 import { COVERAGE_FILTERS, STATUS_MARK, coverageRows, filterCounts, filterRows, sortRows, type CoverageFilter, type CoverageSort } from '../data/coverage';
 import type { Graph, SiteMode, SiteStats } from '../data/types';
 import { PanelHead } from './PanelHead';
@@ -28,23 +28,27 @@ const COLUMNS: { key: CoverageSort; label: string }[] = [
  * side, filterable and sortable. Picking a row selects the entity on the globe, which flies
  * there and opens the details panel. Arrow keys move between rows; Enter picks.
  */
-export function CoveragePanel({ graph, mode, filter, onFilter, selected, onPick, onClose }: {
+export type CoverageOrder = { by: CoverageSort; dir: 'asc' | 'desc' };
+
+export function CoveragePanel({ graph, mode, filter, onFilter, sort, onSort: setSort, selected, onPick, onClose }: {
   graph: Graph;
   mode: SiteMode;
   filter: CoverageFilter;
   onFilter: (f: CoverageFilter) => void;
+  /** Kept by the caller, so it survives the panel unmounting under a phone's details sheet. */
+  sort: CoverageOrder;
+  onSort: (s: CoverageOrder) => void;
   selected: string | null;
   onPick: (key: string) => void;
   onClose: () => void;
 }) {
   const lang = mode === 'reisememo' ? 'de' : 'en';
-  const [sort, setSort] = useState<{ by: CoverageSort; dir: 'asc' | 'desc' }>({ by: 'entity', dir: 'asc' });
   const all = useMemo(() => coverageRows(graph), [graph]);
   const counts = useMemo(() => filterCounts(all), [all]);
   const rows = useMemo(() => sortRows(filterRows(all, filter), sort.by, sort.dir, lang), [all, filter, sort, lang]);
   const body = useRef<HTMLTableSectionElement>(null);
 
-  const onSort = (by: CoverageSort) => setSort((s) => ({ by, dir: s.by === by && s.dir === 'asc' ? 'desc' : 'asc' }));
+  const onSort = (by: CoverageSort) => setSort({ by, dir: sort.by === by && sort.dir === 'asc' ? 'desc' : 'asc' });
   const onKey = (e: KeyboardEvent<HTMLTableSectionElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
     const buttons = [...(body.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
@@ -90,7 +94,7 @@ export function CoveragePanel({ graph, mode, filter, onFilter, selected, onPick,
           </thead>
           <tbody ref={body} onKeyDown={onKey}>
             {rows.map((r) => (
-              <tr key={r.node.key} aria-current={r.node.key === selected || undefined}>
+              <tr key={r.node.key} data-cov={r.node.key} aria-current={r.node.key === selected || undefined}>
                 <th scope="row">
                   <button onClick={() => onPick(r.node.key)}>{r.node.label[lang] || r.node.label.en}</button>
                 </th>
