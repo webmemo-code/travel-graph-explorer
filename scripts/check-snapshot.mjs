@@ -12,7 +12,8 @@
 //
 // Usage: node scripts/check-snapshot.mjs [graph.json] [headings.json] [--baseline DIR | --no-baseline]
 // Defaults: public/graph.json, the headings.json beside the graph, and public/
-// as the baseline. Checking public/ itself skips the comparison.
+// as the baseline. Checking public/ itself (both files) skips the comparison;
+// a missing baseline fails unless --no-baseline is given.
 // Exit 1 with every problem listed; exit 0 with the per-blog post counts.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -37,15 +38,23 @@ const headings = read(headingsPath);
 const errors = validateSnapshot(graph, headings);
 let compared = '';
 const baseGraph = join(baselineDir, 'graph.json');
-if (!errors.length && !noBaseline && baseGraph !== graphPath && existsSync(baseGraph)) {
-  const removalsPath = join(root, 'scripts/snapshot-removals.json');
-  const removals = existsSync(removalsPath) ? read(removalsPath) : { removals: [] };
-  const listErrors = validateRemovals(removals);
-  errors.push(...listErrors);
-  if (!listErrors.length) {
-    const base = { graph: read(baseGraph), headings: read(join(baselineDir, 'headings.json')) };
-    errors.push(...completenessLosses(base, { graph, headings }, removals));
-    compared = `, complete against ${baselineDir}`;
+const baseHeadings = join(baselineDir, 'headings.json');
+// Only a check of the baseline itself (both files) skips the comparison; a missing
+// baseline is an error, not a silent pass: --no-baseline is the one opt-out (Codex on #210).
+const selfCheck = graphPath === baseGraph && headingsPath === baseHeadings;
+if (!errors.length && !noBaseline && !selfCheck) {
+  const missing = [baseGraph, baseHeadings].filter((f) => !existsSync(f));
+  if (missing.length) errors.push(`baseline missing: ${missing.join(', ')} (pass --no-baseline to skip the comparison)`);
+  else {
+    const removalsPath = join(root, 'scripts/snapshot-removals.json');
+    const removals = existsSync(removalsPath) ? read(removalsPath) : { removals: [] };
+    const listErrors = validateRemovals(removals);
+    errors.push(...listErrors);
+    if (!listErrors.length) {
+      const base = { graph: read(baseGraph), headings: read(baseHeadings) };
+      errors.push(...completenessLosses(base, { graph, headings }, removals));
+      compared = `, complete against ${baselineDir}`;
+    }
   }
 }
 if (errors.length) {
