@@ -103,6 +103,65 @@ export function validateSnapshot(graph, headings) {
   return errors;
 }
 
+/** Items a nightly export can lose for one article while its post stays (#192). */
+export const COMPLETENESS_ITEMS = {
+  okf: { label: 'Markdown link', has: (_post, heading) => Boolean(heading?.okf) },
+  geo: { label: 'coordinates', has: (post) => post?.geo != null },
+};
+/** A blog may lose this many of one item before the snapshot is rejected: the larger of `min` and `share`. */
+export const LOSS_LIMIT = { min: 5, share: 0.02 };
+
+/**
+ * Problems in a reviewed-removals list (scripts/snapshot-removals.json): each entry names a
+ * post (`site:id`), the items it may lose, a reason and the issue that reviewed it.
+ */
+export function validateRemovals(list) {
+  if (!Array.isArray(list?.removals)) return ['snapshot-removals.json: expected { "removals": [...] }'];
+  const errors = [];
+  list.removals.forEach((r, i) => {
+    const at = `snapshot-removals.json removals[${i}]`;
+    if (!/^[a-z]+:\d+$/.test(r?.post ?? '')) errors.push(`${at}: post must be "site:id"`);
+    if (!Array.isArray(r?.items) || r.items.length === 0 || r.items.some((x) => !(x in COMPLETENESS_ITEMS)))
+      errors.push(`${at}: items must list ${Object.keys(COMPLETENESS_ITEMS).join(' and/or ')}`);
+    if (!r?.reason) errors.push(`${at}: reason is required`);
+    if (!Number.isInteger(r?.issue)) errors.push(`${at}: issue number is required`);
+  });
+  return errors;
+}
+
+/**
+ * Per-blog completeness against the committed snapshot (#192): articles in both snapshots that
+ * lost an item (a Markdown link, coordinates) the baseline had. A deleted article does not count;
+ * the post-count guard in entity-map covers those. Reviewed removals are left out. A blog whose
+ * losses of one item exceed LOSS_LIMIT fails, with up to five examples. Rejecting is all this does:
+ * it never restores an item from the baseline.
+ */
+export function completenessLosses(base, next, removals = { removals: [] }, limit = LOSS_LIMIT) {
+  const accepted = new Set(removals.removals.flatMap((r) => r.items.map((item) => `${r.post}|${item}`)));
+  const nextPosts = new Map(next.graph.posts.map((p) => [postKey(p), p]));
+  const errors = [];
+  for (const site of REQUIRED_SITES) {
+    for (const [item, { label, has }] of Object.entries(COMPLETENESS_ITEMS)) {
+      let had = 0;
+      const lost = [];
+      for (const p of base.graph.posts) {
+        if (p.site !== site) continue;
+        const k = postKey(p);
+        if (!has(p, base.headings.posts[k])) continue;
+        had++;
+        const now = nextPosts.get(k);
+        if (now && !has(now, next.headings.posts[k]) && !accepted.has(`${k}|${item}`)) lost.push(k);
+      }
+      const allowed = Math.max(limit.min, Math.floor(had * limit.share));
+      if (lost.length > allowed) {
+        const shown = lost.slice(0, 5).join(', ') + (lost.length > 5 ? ', …' : '');
+        errors.push(`${site}: ${lost.length} of ${had} articles lost their ${label} (limit ${allowed}): ${shown}`);
+      }
+    }
+  }
+  return errors;
+}
+
 /**
  * The article index: per blog, one group per country the article is about
  * (an article about two countries is listed under both), then a group for
