@@ -97,7 +97,7 @@ export const TOUR: TourStop[] = [
   },
   {
     title: 'Every theme starts with the two of us',
-    text: 'At the centre of the wheel are the two authors who write both blogs. Every article is signed by one of us, with the same identity on both sites. Switch on Live visitors and seven columns ring us: HTML, JSON-LD, entity pages, EntityMap, llms.txt, OKF and other files, each taller the more AI agents and readers retrieved it.',
+    text: 'At the centre of the wheel are the two authors who write both blogs. Every article is signed by one of us, with the same identity on both sites. With Live visitors on, seven columns surround us. Their heights show tracked HTML page views and the bot activity observed for each file type, including unmapped routes under Other.',
     // Over the wheel, looking down at the faces in the hub (same side as the wheel shot).
     camera: cam([-6, 7, -14], [0, 1.5, 0]),
     // Upright phone: further back and aimed below the hub, so the faces and the
