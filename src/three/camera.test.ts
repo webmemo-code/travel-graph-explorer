@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DOME_R } from '../data/globe';
 import { readerArc } from './arc';
 import { CAPTION_LIFT, SAT_HOVER, SAT_RADIUS, captionAnchor } from './live';
-import { INTERIOR_BEAM_DEG, ballAbove, ballInFrame, blocked, OBSTACLE_MAX_SHARE, badgeRadius, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
+import { INTERIOR_BEAM_DEG, ballAbove, ballInFrame, blocked, OBSTACLE_MAX_SHARE, rimBackdrop, badgeRadius, placePlan, INTERIOR_MIN_SEPARATION, beamToSkin, frameAgent, frameAgentInterior, frameInward, framePair, outranks, pathAt, pathPolicy, proxyAnchor, visibleFrom, kf, type CameraKeyframe } from './camera';
 
 const FOV = 55;
 const ASPECTS = { desktop: 16 / 10, phone: 9 / 19.5 };
@@ -704,5 +704,47 @@ describe('interior shots see past other faces (#202)', () => {
       return { c: ent.clone().add(v(rr * Math.cos(a), y, rr * Math.sin(a)).multiplyScalar(4)), r: 1 };
     });
     expect(frameAgentInterior(sat, ent, { ...o, obstacles: shell })).toBeNull();
+  });
+});
+
+describe('the wheel rim as a backdrop to an interior shot (#206)', () => {
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const eyeOf = (k: CameraKeyframe) => v(k.position.x, k.position.y, k.position.z);
+  const tgtOf = (k: CameraKeyframe) => v(k.target.x, k.target.y, k.target.z);
+  // Desktop 1600 x 1000 with the HUD's side panels.
+  const t = Math.tan(THREE.MathUtils.degToRad(FOV) / 2);
+  const o = { tanV: (t * (1000 - 70 - 80)) / 1000, tanH: (t * (1600 - 340 - 380)) / 1000 };
+  // An organization in the outer shell, its agent low on the far side.
+  const sat = v(-70, 40, 60);
+  const ent = v(10, 6, -38);
+
+  it('sees the rim below the subject, not when the frame looks up past it or the rim crosses it', () => {
+    const k = frameAgentInterior(sat, ent, o)!.key;
+    expect(rimBackdrop(eyeOf(k), tgtOf(k), ent, o)).toBe(true);
+    // Level with the subject, looking steeply up: the rim falls below the frame.
+    expect(rimBackdrop(v(10, 6, -48), v(10, 30, -38), ent, o)).toBe(false);
+    // The rim runs between the eye and a subject inside the wheel, across it.
+    expect(rimBackdrop(v(0, 2, -45), v(0, 0, -20), v(0, 0, -25), o)).toBe(false);
+  });
+
+  it("counts Walter's reference pose on Scotland: just under the rim plane, looking up", () => {
+    const h = Math.tan(THREE.MathUtils.degToRad(FOV) / 2);
+    const scr = { tanV: (h * (937 - 110)) / 937, tanH: (h * 1082) / 937 };
+    expect(rimBackdrop(v(-11.9, -1.4, -38.6), v(6.3, 6.9, -37.4), v(5, 7.5, -39), scr)).toBe(true);
+  });
+
+  it('prefers the lower shot with the rim behind the subject, keeping the agent in frame', () => {
+    const k = frameAgentInterior(sat, ent, o)!.key;
+    expect(rimBackdrop(eyeOf(k), tgtOf(k), ent, o)).toBe(true);
+    expect(eyeOf(k).y).toBeLessThan(8);
+    expect(ballInFrame(eyeOf(k), tgtOf(k), sat, 0.1, o)).toBe(true);
+  });
+
+  it('gives the rim shot up for a clear one when a face blocks it', () => {
+    const k = frameAgentInterior(sat, ent, o)!.key;
+    const wall = [{ c: eyeOf(k).lerp(ent, 0.5), r: 1.5 }];
+    const moved = frameAgentInterior(sat, ent, { ...o, obstacles: wall })!.key;
+    expect(eyeOf(moved).distanceTo(eyeOf(k))).toBeGreaterThan(1);
+    expect(blocked(eyeOf(moved), tgtOf(moved), ent, wall, o)).toBe(false);
   });
 });
