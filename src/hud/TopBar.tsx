@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { SiteMode } from '../data/types';
 import type { LiveStatus } from './liveStatus';
-import { nextFit } from './topFit';
+import { DESKTOP_FIT_STEPS, FIT_STEPS, nextFit } from './topFit';
 
 interface Opt<K extends string> {
   key: K;
@@ -182,10 +182,17 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
   }, [open]);
   const graph = p.view === 'graph';
   // The phone top row measures what it holds and compacts step by step until Tour fits (#175).
-  const tbRow = useRef<HTMLDivElement>(null);
+  // The row that must fit: the phone's top row, or the whole desktop bar (#192).
+  const tbRow = useRef<HTMLElement | null>(null);
+  const setHeader = (el: HTMLElement | null) => {
+    if (!p.mobile) tbRow.current = el;
+    if (typeof p.ref === 'function') p.ref(el);
+    else if (p.ref) (p.ref as { current: HTMLElement | null }).current = el;
+  };
   const [fit, setFit] = useState(0);
+  const maxFit = p.mobile ? FIT_STEPS : DESKTOP_FIT_STEPS;
   const [rowWidth, setRowWidth] = useState(0);
-  const content = `${graph}|${p.live}|${p.liveStatus.tiny}|${p.swiss.shown}|${p.swiss.open}`;
+  const content = `${p.mobile}|${graph}|${p.live}|${p.liveStatus.tiny}|${p.liveStatus.short}|${p.swiss.shown}|${p.swiss.open}`;
   const [fitFor, setFitFor] = useState('');
   const fitKey = `${content}|${rowWidth}`;
   // Start again from the full row whenever its width or contents change (adjusted during render).
@@ -197,8 +204,8 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
   const [grew, setGrew] = useState(0);
   useLayoutEffect(() => {
     const row = tbRow.current;
-    if (row) setFit((f) => nextFit(f, overflows(row)));
-  }, [fit, fitKey, grew]);
+    if (row) setFit((f) => nextFit(f, overflows(row), maxFit));
+  }, [fit, fitKey, grew, maxFit]);
   useEffect(() => {
     const row = tbRow.current;
     if (!row) return;
@@ -211,7 +218,10 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
       items.disconnect();
     };
   }, [p.mobile, fitKey]);
-  const label = (l: string) => (p.mobile ? l.replace(/^\S+\s(?=\S)/, '') : l);
+  const label = (l: string) => (p.mobile || fit >= 1 ? l.replace(/^\S+\s(?=\S)/, '') : l);
+  const shortModes = p.mobile || fit >= 2;
+  const iconActions = !p.mobile && fit >= 3;
+  const compactPills = p.mobile || fit >= 4;
   const tabs = (
     <div className="seg">
       {p.views.map((v) => (
@@ -224,8 +234,8 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
   const modes = graph && (
     <div className="seg">
       {p.modes.map((m) => (
-        <button key={m.key} className={p.mode === m.key ? 'on' : ''} aria-pressed={p.mode === m.key} aria-label={p.mobile ? m.label : undefined} onClick={() => p.onMode(m.key)}>
-          {p.mobile ? SHORT[m.key] : m.label}
+        <button key={m.key} className={p.mode === m.key ? 'on' : ''} aria-pressed={p.mode === m.key} aria-label={shortModes && m.key !== 'both' ? m.label : undefined} onClick={() => p.onMode(m.key)}>
+          {shortModes ? SHORT[m.key] : m.label}
         </button>
       ))}
     </div>
@@ -242,19 +252,19 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
       {p.mobile ? 'Coverage' : <CoverageGlyph />}
     </button>
   );
-  const swissBtn = graph && p.swiss.shown && <SwissButton open={p.swiss.open} compact={p.mobile} onClick={p.swiss.onToggle} />;
+  const swissBtn = graph && p.swiss.shown && <SwissButton open={p.swiss.open} compact={compactPills} onClick={p.swiss.onToggle} />;
   const swissBelow = p.mobile && fit >= 3;
   const liveBtn = graph && (
     <>
-      <LivePill on={p.live} status={p.liveStatus} compact={p.mobile} onClick={p.onLive} />
+      <LivePill on={p.live} status={p.liveStatus} compact={compactPills} onClick={p.onLive} />
       {!swissBelow && swissBtn}
     </>
   );
 
   if (p.mobile)
     return (
-      <header ref={p.ref} className="hud topbar">
-        <div ref={tbRow} className={`tb-row tb-top fit-${fit}`}>
+      <header ref={setHeader} className="hud topbar">
+        <div ref={(el) => { tbRow.current = el; }} className={`tb-row tb-top fit-${fit}`}>
           <Brand />
           {liveBtn}
           <div className="row">
@@ -292,20 +302,20 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
     );
 
   return (
-    <header ref={p.ref} className="hud topbar">
+    <header ref={setHeader} className={`hud topbar fit-${fit}`}>
       <Brand />
       {tabs}
       {modes}
       {p.search}
       <div className="row actions">
         {/* One button treatment for both actions, each with its glyph (#170). */}
-        <button className="tour-btn" onClick={p.onTour}>
+        <button className="tour-btn" onClick={p.onTour} aria-label={iconActions ? 'Guided tour' : undefined} title={iconActions ? 'Guided tour' : undefined}>
           <PlayGlyph />
-          Guided tour
+          {!iconActions && 'Guided tour'}
         </button>
-        <button className="reset-btn" onClick={p.onReset}>
+        <button className="reset-btn" onClick={p.onReset} aria-label={iconActions ? 'Reset view' : undefined} title={iconActions ? 'Reset view' : undefined}>
           <ResetGlyph />
-          Reset view
+          {!iconActions && 'Reset view'}
         </button>
         {coverageBtn}
         <SoundButton on={p.soundOn} onClick={p.onSound} />

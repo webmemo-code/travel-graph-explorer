@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIT_STEPS, nextFit } from './topFit';
+import { DESKTOP_FIT_STEPS, FIT_STEPS, nextFit } from './topFit';
 
 describe('nextFit', () => {
   it('takes one more step while the row overflows', () => {
@@ -12,5 +12,12 @@ describe('nextFit', () => {
   });
   it('stops at the last step', () => {
     expect(nextFit(FIT_STEPS, true)).toBe(FIT_STEPS);
+  });
+});
+
+describe('nextFit on desktop (#192)', () => {
+  it('goes up to the desktop steps when given its maximum', () => {
+    expect(nextFit(FIT_STEPS, true, DESKTOP_FIT_STEPS)).toBe(FIT_STEPS + 1);
+    expect(nextFit(DESKTOP_FIT_STEPS, true, DESKTOP_FIT_STEPS)).toBe(DESKTOP_FIT_STEPS);
   });
 });
