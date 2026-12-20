@@ -31,6 +31,7 @@ const TIERS: Record<string, BotTier> = {
   'perplexity-user': 'user',
   'meta-externalfetcher': 'user',
   'mistralai-user': 'user',
+  'keenable-user': 'user',
 };
 export const tierOf = (bot: string): BotTier => TIERS[bot] ?? 'other';
 
@@ -55,6 +56,7 @@ const BOT_NAMES: Record<string, string> = {
   keenablebot: 'KeenableBot',
   'cohere-ai': 'Cohere',
   'mistralai-user': 'Mistral',
+  'keenable-user': 'Keenable',
 };
 export const botName = (bot: string) => BOT_NAMES[bot] ?? bot;
 /** Every crawler the live layer names. */
@@ -81,6 +83,7 @@ const OPERATORS: Record<string, Operator> = {
   mistral: { name: 'Mistral AI', hq: [48.87, 2.33] }, // Paris
   cohere: { name: 'Cohere', hq: [43.65, -79.38] }, // Toronto
   duckduckgo: { name: 'DuckDuckGo', hq: [40.04, -75.49] }, // Paoli, Pennsylvania
+  keenable: { name: 'Keenable', hq: [37.39, -122.11] }, // Los Altos, California (keenable.ai/about)
 };
 const BOT_OPERATOR: Record<string, keyof typeof OPERATORS> = {
   gptbot: 'openai',
@@ -100,10 +103,12 @@ const BOT_OPERATOR: Record<string, keyof typeof OPERATORS> = {
   'mistralai-user': 'mistral',
   'cohere-ai': 'cohere',
   duckassistbot: 'duckduckgo',
+  keenablebot: 'keenable',
+  'keenable-user': 'keenable',
 };
-// Whose site icon stands for a crawler (#56): its operator, plus the three
-// crawlers with no operator record above (Keenable's HQ is not stated with confidence).
-const BOT_BRAND: Record<string, string> = { ccbot: 'commoncrawl', diffbot: 'diffbot', keenablebot: 'keenable' };
+// Whose site icon stands for a crawler (#56): its operator, plus the two
+// crawlers with no operator record above.
+const BOT_BRAND: Record<string, string> = { ccbot: 'commoncrawl', diffbot: 'diffbot' };
 
 /** The crawler's site icon, as a path under public/ (bot-icons/), or null when there is none. */
 export function botIcon(bot: string): string | null {
