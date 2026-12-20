@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildArticleIndex, parseFrontMatter, renderMarkdown, validateSnapshot } from './lib.mjs';
+import { buildArticleIndex, completenessLosses, parseFrontMatter, renderMarkdown, validateRemovals, validateSnapshot } from './lib.mjs';
 
 const snapshot = () => ({
   schema: 'ontology-cube/graph@1',
@@ -124,5 +124,57 @@ describe('markdown', () => {
     expect(html).toContain('<h2 id="places-and-paths">');
     expect(html).toContain('href="okf.html#the-directory-tree"');
     expect(html).toContain('href="https://llmstxt.org/x.md"');
+  });
+});
+
+describe('completenessLosses (#192)', () => {
+  // One blog of `n` articles, each with a Markdown link and coordinates.
+  const blog = (n) => {
+    const posts = Array.from({ length: n }, (_, i) => ({ site: 'reisememo', id: i + 1, url: `https://reisememo.ch/p${i + 1}`, entities: [], geo: { lat: 46, lon: 7 } }));
+    const heads = Object.fromEntries(posts.map((p) => [`reisememo:${p.id}`, { title: `P${p.id}`, okf: `https://reisememo.ch/okf/p${p.id}.md` }]));
+    return { graph: { posts }, headings: { posts: heads } };
+  };
+  const strip = (snap, item, every) => {
+    const s = structuredClone(snap);
+    s.graph.posts.forEach((p, i) => {
+      if (i % every) return;
+      if (item === 'geo') delete p.geo;
+      else s.headings.posts[`reisememo:${p.id}`].okf = '';
+    });
+    return s;
+  };
+
+  it('rejects unchanged post totals with half the document fetches failing', () => {
+    const base = blog(696);
+    const errors = completenessLosses(base, strip(base, 'okf', 2));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^reisememo: 348 of 696 articles lost their Markdown link \(limit 13\): reisememo:1, reisememo:3/);
+  });
+
+  it('rejects lost coordinates on their own', () => {
+    const base = blog(600);
+    expect(completenessLosses(base, strip(base, 'geo', 3)).join('\n')).toMatch(/200 of 600 articles lost their coordinates/);
+  });
+
+  it('accepts a loss within the limit and a deleted article', () => {
+    const base = blog(100);
+    const next = strip(base, 'okf', 25); // 4 lost, limit 5
+    next.graph.posts.pop(); // deleted, not lost
+    expect(completenessLosses(base, next)).toEqual([]);
+  });
+
+  it('leaves reviewed removals out, per item', () => {
+    const base = blog(10);
+    const next = strip(strip(base, 'geo', 1), 'okf', 1); // all 10 lose both
+    const removals = { removals: base.graph.posts.map((p) => ({ post: `reisememo:${p.id}`, items: ['geo'], reason: 'withdrawn', issue: 1 })) };
+    const errors = completenessLosses(base, next, removals);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/Markdown link/);
+  });
+
+  it('checks the removals list', () => {
+    expect(validateRemovals({ removals: [] })).toEqual([]);
+    expect(validateRemovals({})).toHaveLength(1);
+    expect(validateRemovals({ removals: [{ post: 'reisememo:1', items: ['title'], reason: '', issue: 'x' }] })).toHaveLength(3);
   });
 });

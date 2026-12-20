@@ -5,25 +5,61 @@
 // before copying them into public/; the Pages build runs the same
 // validateSnapshot again on what was committed.
 //
-// Usage: node scripts/check-snapshot.mjs [graph.json] [headings.json]
-// Defaults: public/graph.json and the headings.json beside the graph.
+// It also compares each blog's completeness with the committed snapshot in
+// public/ (#192): an export that keeps every article but loses many Markdown
+// links or coordinates is rejected, so the last complete release stays online.
+// Reviewed removals are listed in scripts/snapshot-removals.json.
+//
+// Usage: node scripts/check-snapshot.mjs [graph.json] [headings.json] [--baseline DIR | --no-baseline]
+// Defaults: public/graph.json, the headings.json beside the graph, and public/
+// as the baseline. Checking public/ itself (both files) skips the comparison;
+// a missing baseline fails unless --no-baseline is given.
 // Exit 1 with every problem listed; exit 0 with the per-blog post counts.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateSnapshot } from './guide/lib.mjs';
+import { completenessLosses, validateRemovals, validateSnapshot } from './guide/lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const graphPath = resolve(process.argv[2] ?? join(root, 'public/graph.json'));
-const headingsPath = resolve(process.argv[3] ?? join(dirname(graphPath), 'headings.json'));
-const graph = JSON.parse(readFileSync(graphPath, 'utf8'));
-const headings = JSON.parse(readFileSync(headingsPath, 'utf8'));
+const args = process.argv.slice(2);
+const flag = (name) => {
+  const i = args.indexOf(name);
+  return i < 0 ? undefined : args.splice(i, 2)[1];
+};
+const noBaseline = args.includes('--no-baseline') && args.splice(args.indexOf('--no-baseline'), 1);
+const baselineDir = resolve(flag('--baseline') ?? join(root, 'public'));
+const graphPath = resolve(args[0] ?? join(root, 'public/graph.json'));
+const headingsPath = resolve(args[1] ?? join(dirname(graphPath), 'headings.json'));
+const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
+const graph = read(graphPath);
+const headings = read(headingsPath);
 
 const errors = validateSnapshot(graph, headings);
+let compared = '';
+const baseGraph = join(baselineDir, 'graph.json');
+const baseHeadings = join(baselineDir, 'headings.json');
+// Only a check of the baseline itself (both files) skips the comparison; a missing
+// baseline is an error, not a silent pass: --no-baseline is the one opt-out (Codex on #210).
+const selfCheck = graphPath === baseGraph && headingsPath === baseHeadings;
+if (!errors.length && !noBaseline && !selfCheck) {
+  const missing = [baseGraph, baseHeadings].filter((f) => !existsSync(f));
+  if (missing.length) errors.push(`baseline missing: ${missing.join(', ')} (pass --no-baseline to skip the comparison)`);
+  else {
+    const removalsPath = join(root, 'scripts/snapshot-removals.json');
+    const removals = existsSync(removalsPath) ? read(removalsPath) : { removals: [] };
+    const listErrors = validateRemovals(removals);
+    errors.push(...listErrors);
+    if (!listErrors.length) {
+      const base = { graph: read(baseGraph), headings: read(baseHeadings) };
+      errors.push(...completenessLosses(base, { graph, headings }, removals));
+      compared = `, complete against ${baselineDir}`;
+    }
+  }
+}
 if (errors.length) {
   console.error(`check-snapshot: ${graphPath} failed ${errors.length} check(s).`);
   for (const e of errors) console.error(`  ${e}`);
   process.exit(1);
 }
-console.log(`check-snapshot: ok, ${graph.sites.map((s) => `${s.key} ${s.posts}`).join(', ')} posts`);
+console.log(`check-snapshot: ok, ${graph.sites.map((s) => `${s.key} ${s.posts}`).join(', ')} posts${compared}`);
