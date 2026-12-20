@@ -677,6 +677,14 @@ describe('interior shots see past other faces (#202)', () => {
     expect(blocked(eye, target, entity, [{ c: v(r + 0.5, 0, -30), r }], o)).toBe(false);
   });
 
+  it('measures a near face against each edge in its own axis (Codex on #205)', () => {
+    const face = (x: number) => [{ c: v(x, 0, -3), r: 0.72 }];
+    // Narrow opening: the face overlaps the right edge by 0.27 world units.
+    expect(blocked(eye, target, entity, face(1.05), { tanH: 0.2, tanV: 0.4 })).toBe(true);
+    // Wide screen: the face clears the right edge by 0.18 world units.
+    expect(blocked(eye, target, entity, face(3.3), { tanH: 0.8, tanV: 0.4 })).toBe(false);
+  });
+
   it('moves the shot off a face that blocks it, or gives none when every eye is blocked', () => {
     const sat = v(60, 70, -10);
     const ent = v(22, 30, -30);

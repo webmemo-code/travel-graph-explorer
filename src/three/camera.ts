@@ -469,9 +469,11 @@ export function blocked(eye: THREE.Vector3, target: THREE.Vector3, entity: THREE
     if (t > 0 && t < len - 1 && q.clone().addScaledVector(ray, -t).length() < b.r) return true;
     const z = q.dot(fwd);
     if (z <= 0) continue;
-    const xy = frameXY(eye, target, b.c, o);
+    // Size against the frame's height; overlap per axis, each in its own half-extent (Codex on #205).
     const share = b.r / (z * o.tanV);
-    if (xy && share > OBSTACLE_MAX_SHARE && Math.abs(xy.x) < 1 + share && Math.abs(xy.y) < 1 + share) return true;
+    if (share <= OBSTACLE_MAX_SHARE) continue;
+    const xy = frameXY(eye, target, b.c, o);
+    if (xy && Math.abs(xy.x) < 1 + b.r / (z * o.tanH) && Math.abs(xy.y) < 1 + share) return true;
   }
   return false;
 }
