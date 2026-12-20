@@ -1,0 +1,349 @@
+{
+  "schema": "okf-discovery/questions@1",
+  "note": "Harder set for #192 section 4: the same 20 documents, asked with the country but without the need word (no hiking/wandern, hotel, restaurant, train folder names), so the need folders and their entry text decide. Do not edit between a baseline and its comparison run.",
+  "questions": [
+    {
+      "id": "morteratsch-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "Where in Switzerland can I walk to glacier caves at the end of a glacier in winter?",
+      "terms": [
+        "switzerland",
+        "glacier cave",
+        "glacier tongue",
+        "winter",
+        "walk"
+      ],
+      "expect": {
+        "file": "morteratsch-glacier-winter-hike.md",
+        "resource": "https://travelmemo.com/switzerland/morteratsch-glacier-winter-hike"
+      }
+    },
+    {
+      "id": "morteratsch-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Wo in der Schweiz kann man im Winter zu Gletscherhöhlen am Ende eines Gletschers spazieren?",
+      "terms": [
+        "schweiz",
+        "gletscherhoehle",
+        "gletscherzunge",
+        "winter",
+        "spazier"
+      ],
+      "expect": {
+        "file": "morteratschgletscher-winterwanderung.md",
+        "resource": "https://reisememo.ch/schweiz/morteratschgletscher-winterwanderung"
+      }
+    },
+    {
+      "id": "fluhalp-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "An easy snowy walk in Switzerland to a mountain restaurant with the Matterhorn in view?",
+      "terms": [
+        "switzerland",
+        "matterhorn",
+        "snow",
+        "easy",
+        "restaurant",
+        "view"
+      ],
+      "expect": {
+        "file": "winter-hike-fluhalp-matterhorn.md",
+        "resource": "https://travelmemo.com/switzerland/winter-hike-fluhalp-matterhorn"
+      }
+    },
+    {
+      "id": "fluhalp-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Ein leichter Winterspaziergang in der Schweiz zu einem Bergrestaurant mit Matterhornblick?",
+      "terms": [
+        "schweiz",
+        "matterhorn",
+        "schnee",
+        "leicht",
+        "restaurant",
+        "blick"
+      ],
+      "expect": {
+        "file": "fluhalp-winterwanderung-matterhorn.md",
+        "resource": "https://reisememo.ch/schweiz/fluhalp-winterwanderung-matterhorn"
+      }
+    },
+    {
+      "id": "weissenberge-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "A loop trail in Switzerland that shows the Vrenelisgärtli from behind?",
+      "terms": [
+        "switzerland",
+        "vrenelisgaertli",
+        "loop",
+        "circular",
+        "behind"
+      ],
+      "expect": {
+        "file": "hiking-tour-glarus-weissenberge-staefeli.md",
+        "resource": "https://travelmemo.com/switzerland/hiking-tour-glarus-weissenberge-staefeli"
+      }
+    },
+    {
+      "id": "weissenberge-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Ein Rundweg in der Schweiz, der das Vrenelisgärtli von hinten zeigt?",
+      "terms": [
+        "schweiz",
+        "vrenelisgaertli",
+        "rundweg",
+        "runde",
+        "hinten"
+      ],
+      "expect": {
+        "file": "rundwanderung-glarus-weissenberge-staefeli.md",
+        "resource": "https://reisememo.ch/schweiz/rundwanderung-glarus-weissenberge-staefeli"
+      }
+    },
+    {
+      "id": "holzflue-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "question": "Where in Switzerland can I walk above the sea of fog in autumn?",
+      "terms": [
+        "switzerland",
+        "sea of fog",
+        "autumn",
+        "fog",
+        "above"
+      ],
+      "expect": {
+        "file": "hiking-tour-glarus-ennenda-holzflue.md",
+        "resource": "https://travelmemo.com/switzerland/hiking-tour-glarus-ennenda-holzflue"
+      }
+    },
+    {
+      "id": "holzflue-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "question": "Wo in der Schweiz kann ich im Herbst über dem Nebelmeer spazieren?",
+      "terms": [
+        "schweiz",
+        "nebelmeer",
+        "herbst",
+        "ueber"
+      ],
+      "expect": {
+        "file": "glarus-rundwanderung-ennenda-holzflue.md",
+        "resource": "https://reisememo.ch/schweiz/glarus-rundwanderung-ennenda-holzflue"
+      }
+    },
+    {
+      "id": "mythen-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A steep summit trail in Switzerland with 47 hairpin bends?",
+      "terms": [
+        "switzerland",
+        "hairpin",
+        "summit",
+        "steep",
+        "47"
+      ],
+      "expect": {
+        "file": "climbing-grosser-mythen-hiking.md",
+        "resource": "https://travelmemo.com/switzerland/climbing-grosser-mythen-hiking"
+      }
+    },
+    {
+      "id": "mythen-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Ein steiler Gipfelweg in der Schweiz mit 47 Kehren?",
+      "terms": [
+        "schweiz",
+        "kehren",
+        "gipfel",
+        "steil",
+        "47"
+      ],
+      "expect": {
+        "file": "grosser-mythen-wanderung-schwyz.md",
+        "resource": "https://reisememo.ch/schweiz/grosser-mythen-wanderung-schwyz"
+      }
+    },
+    {
+      "id": "glacier-express-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "What is the slowest express train in the world, through Switzerland, like?",
+      "terms": [
+        "switzerland",
+        "slowest",
+        "express",
+        "train"
+      ],
+      "expect": {
+        "file": "glacier-express-stmoritz-zermatt.md",
+        "resource": "https://travelmemo.com/switzerland/glacier-express-stmoritz-zermatt"
+      }
+    },
+    {
+      "id": "glacier-express-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Wie ist der langsamste Schnellzug der Welt, quer durch die Schweiz?",
+      "terms": [
+        "schweiz",
+        "langsamste",
+        "schnellzug",
+        "zug"
+      ],
+      "expect": {
+        "file": "glacier-express-stmoritz-zermatt.md",
+        "resource": "https://reisememo.ch/schweiz/glacier-express-stmoritz-zermatt"
+      }
+    },
+    {
+      "id": "gordes-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A hilltop village in the Luberon, France, with a Tuesday market?",
+      "terms": [
+        "france",
+        "hilltop",
+        "village",
+        "luberon",
+        "tuesday",
+        "market"
+      ],
+      "expect": {
+        "file": "gordes-tips-provence.md",
+        "resource": "https://travelmemo.com/france/gordes-tips-provence"
+      }
+    },
+    {
+      "id": "gordes-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Ein Dorf auf einem Hügel im Luberon in Frankreich mit Dienstagsmarkt?",
+      "terms": [
+        "frankreich",
+        "huegel",
+        "dorf",
+        "luberon",
+        "dienstag",
+        "markt"
+      ],
+      "expect": {
+        "file": "gordes-tipps-provence.md",
+        "resource": "https://reisememo.ch/frankreich/gordes-tipps-provence"
+      }
+    },
+    {
+      "id": "gili-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A resort in the Maldives where guests go barefoot and sleep in overwater villas?",
+      "terms": [
+        "maldives",
+        "barefoot",
+        "overwater",
+        "villa",
+        "resort"
+      ],
+      "expect": {
+        "file": "gili-lankanfushi-barefoot-paradise-maldives.md",
+        "resource": "https://travelmemo.com/maldives/gili-lankanfushi-barefoot-paradise-maldives"
+      }
+    },
+    {
+      "id": "gili-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Ein Resort auf den Malediven, in dem man barfuss geht und in Wasservillen schläft?",
+      "terms": [
+        "malediven",
+        "barfuss",
+        "wasservilla",
+        "villa",
+        "resort"
+      ],
+      "expect": {
+        "file": "gili-lankanfushi-barfuss-resort-malediven.md",
+        "resource": "https://reisememo.ch/malediven/gili-lankanfushi-barfuss-resort-malediven"
+      }
+    },
+    {
+      "id": "kulala-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A luxury camp in Namibia near the Sossusvlei dunes where you sleep under the stars?",
+      "terms": [
+        "namibia",
+        "luxury",
+        "camp",
+        "sossusvlei",
+        "dune",
+        "stars"
+      ],
+      "expect": {
+        "file": "little-kulala-luxury-camp-namibia-desert.md",
+        "resource": "https://travelmemo.com/namibia/little-kulala-luxury-camp-namibia-desert"
+      }
+    },
+    {
+      "id": "kulala-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Ein Luxuscamp in Namibia bei den Dünen von Sossusvlei mit Übernachtung unter Sternen?",
+      "terms": [
+        "namibia",
+        "luxus",
+        "camp",
+        "sossusvlei",
+        "duene",
+        "sterne"
+      ],
+      "expect": {
+        "file": "little-kulala-wilderness-camp-namib-wueste.md",
+        "resource": "https://reisememo.ch/namibia/little-kulala-wilderness-camp-namib-wueste"
+      }
+    },
+    {
+      "id": "oitavos-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "question": "A design hotel in Portugal with its own golf course on the Atlantic coast west of Lisbon?",
+      "terms": [
+        "portugal",
+        "design hotel",
+        "golf",
+        "atlantic",
+        "coast"
+      ],
+      "expect": {
+        "file": "oitavos-design-hotel-golf-cascais-lisbon.md",
+        "resource": "https://travelmemo.com/portugal/oitavos-design-hotel-golf-cascais-lisbon"
+      }
+    },
+    {
+      "id": "oitavos-de",
+      "site": "reisememo",
+      "kind": "control",
+      "question": "Ein Designhotel in Portugal mit eigenem Golfplatz an der Atlantikküste westlich von Lissabon?",
+      "terms": [
+        "portugal",
+        "designhotel",
+        "golf",
+        "atlantik",
+        "kueste"
+      ],
+      "expect": {
+        "file": "design-hotel-oitavos-cascais.md",
+        "resource": "https://reisememo.ch/portugal/design-hotel-oitavos-cascais"
+      }
+    }
+  ]
+}

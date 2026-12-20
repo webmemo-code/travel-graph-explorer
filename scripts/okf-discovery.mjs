@@ -13,6 +13,7 @@
 //   node scripts/okf-discovery.mjs --out FILE      where to write the result
 //   node scripts/okf-discovery.mjs --label TEXT    what the run measures, e.g. "after entity-map#628"
 //   node scripts/okf-discovery.mjs --force         overwrite an existing result file
+//   node scripts/okf-discovery.mjs --set hard      questions-hard.json, written to <date>.m2.hard.json
 //
 // Exit code 2 when a question is incomplete. Only public bundle files are fetched.
 
@@ -206,15 +207,17 @@ async function main(argv) {
     return i >= 0 ? argv[i + 1] : fallback;
   };
   const budget = Number(arg('--budget', DEFAULT_BUDGET));
-  const { questions } = JSON.parse(readFileSync(join(HERE, 'okf-discovery', 'questions.json'), 'utf8'));
+  const set = arg('--set', null);
+  if (set != null && !/^[a-z0-9-]+$/.test(set)) throw new Error(`--set takes a short name, got ${set}`);
+  const { questions } = JSON.parse(readFileSync(join(HERE, 'okf-discovery', set ? `questions-${set}.json` : 'questions.json'), 'utf8'));
   const date = new Date().toISOString().slice(0, 10);
-  const out = arg('--out', join(HERE, 'okf-discovery', 'results', `${date}.${METHOD_TAG}.json`));
+  const out = arg('--out', join(HERE, 'okf-discovery', 'results', `${date}.${METHOD_TAG}${set ? `.${set}` : ''}.json`));
   if (existsSync(out) && !argv.includes('--force')) throw new Error(`${out} exists: a run is kept as recorded (pass --force or --out)`);
   const fetchPage = liveFetcher();
   const results = [];
   for (const q of questions) results.push(await walk(q, SITES[q.site], fetchPage, budget));
   const summary = summarise(results);
-  writeFileSync(out, JSON.stringify({ schema: 'okf-discovery/result@2', method: METHOD, run_at: new Date().toISOString(), label: arg('--label', null), budget, summary, results }, null, 2) + '\n');
+  writeFileSync(out, JSON.stringify({ schema: 'okf-discovery/result@2', method: METHOD, set: set ?? 'default', run_at: new Date().toISOString(), label: arg('--label', null), budget, summary, results }, null, 2) + '\n');
   for (const r of results) {
     const state = !r.complete ? 'INCOMPLETE' : r.found ? `rank ${r.rank}` : 'MISSED';
     const hit = r.first_hit ? `${r.first_hit.fetches} fetches ${Math.round(r.first_hit.bytes / 1024)} KB` : '-';
