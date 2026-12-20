@@ -478,6 +478,49 @@ export function blocked(eye: THREE.Vector3, target: THREE.Vector3, entity: THREE
   return false;
 }
 
+/**
+ * A composition preference, not a rule (#206): below the rising-beam bonus, and never for a wheel
+ * topic, whose far-side framing stands. It tips a close call between valid shots toward one with
+ * the wheel rim behind the subject, never a fit from the wider grid over one from the first.
+ */
+export const WHEEL_BACKDROP_BONUS = 0.25;
+/** Rim points sampled by rimBackdrop, and the share of the frame's width their arc must span. */
+const RIM_SAMPLES = 48;
+const RIM_MIN_SPAN = 0.3;
+/** The extra candidate eye's height, just under the rim plane (#206; Walter's reference pose sat at -1.4). */
+const RIM_EYE_Y = -1.5;
+/** Half the subject's extent on screen, as a share of the frame: a rim point in front of it inside this crosses it. */
+const RIM_SUBJECT_SHARE = 0.15;
+
+/**
+ * Whether the wheel rim reads as a backdrop to `entity` (#206): rim points in the free rectangle and
+ * clear below the subject on screen, at any depth, spanning at least RIM_MIN_SPAN of the frame's
+ * width, above an open pop-up's edge (`floor`); and no rim point in front of the subject crossing it. A point peeking in at an edge, or the rim
+ * as a strip across the subject, does not count.
+ */
+export function rimBackdrop(eye: THREE.Vector3, target: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts): boolean {
+  const fwd = target.clone().sub(eye).normalize();
+  const e = frameXY(eye, target, entity, o);
+  if (!e) return false;
+  const ze = entity.clone().sub(eye).dot(fwd);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < RIM_SAMPLES; i++) {
+    const a = (i / RIM_SAMPLES) * Math.PI * 2;
+    const p = new THREE.Vector3(WHEEL_R * Math.cos(a), 0, WHEEL_R * Math.sin(a));
+    const xy = frameXY(eye, target, p, o);
+    if (!xy) continue;
+    const z = p.sub(eye).dot(fwd);
+    if (z < ze && Math.abs(xy.x - e.x) < RIM_SUBJECT_SHARE && Math.abs(xy.y - e.y) < RIM_SUBJECT_SHARE) return false;
+    // Scenery may sit in the margin, which only keeps subjects off the edge.
+    // Under an open pop-up only the rim above its edge shows (Codex on #207).
+    if (Math.abs(xy.x) > 1 || Math.abs(xy.y) > 1 || xy.y < (o.floor ?? -1) || xy.y > e.y - RIM_SUBJECT_SHARE) continue;
+    lo = Math.min(lo, xy.x);
+    hi = Math.max(hi, xy.x);
+  }
+  return hi - lo >= 2 * RIM_MIN_SPAN;
+}
+
 /** frameAgentInterior over one grid of eye tilts and distances. */
 function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts, tilts: number[], dists: number[]): PairFrame | null {
   const toSat = sat.clone().sub(entity).normalize();
@@ -501,32 +544,39 @@ function searchInterior(sat: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts,
     for (const tilt of tilts)
       for (const d of dists) {
         const dir = toSat.clone().negate().multiplyScalar(Math.cos(tilt)).addScaledVector(off, Math.sin(tilt)).normalize();
-        const eye = entity.clone().addScaledVector(dir, d);
-        if (!clearEye(eye)) continue;
-        // A wheel topic is seen from above or below the wheel, never from level with it beyond the rim.
-        if (wheel && Math.abs(eye.y) < 4) continue;
-        const toE = entity.clone().sub(eye).normalize();
-        const toS = sat.clone().sub(eye).normalize();
-        const target = eye.clone().addScaledVector(toE.add(toS).normalize(), d);
-        const fit = interiorFrame(eye, target, sat, entity, o);
-        if (!fit) continue;
-        if (o.obstacles && blocked(eye, target, entity, o.obstacles, o)) continue;
-        const { e, s } = fit;
-        // Angle and separation as on screen: each delta scaled by its half-dimension of the free
-        // rectangle (tanH, tanV are proportional to them), separation over its real diagonal.
-        const dx = (s.x - e.x) * o.tanH;
-        const dy = (s.y - e.y) * o.tanV;
-        const sep = Math.hypot(dx, dy) / (2 * Math.hypot(o.tanH, o.tanV));
-        const angle = Math.atan2(Math.abs(dy), Math.abs(dx));
-        if (sep < INTERIOR_MIN_SEPARATION || angle < lo || angle > hi) continue;
-        // Wide separation and a beam near 45 degrees on screen; above all the entity low and the
-        // agent high, so the beam leads up and away. Nearness to the current eye only nudges.
-        const near = o.eye ? -eye.distanceTo(o.eye) / (DOME_R * 20) : 0;
-        const rising = e.y < s.y ? INTERIOR_RISING_BONUS : 0;
-        const farSide = wheel && Math.sign(eye.y) === low ? INTERIOR_FAR_SIDE_BONUS : 0;
-        const room = d < INTERIOR_ROOM_DIST ? -INTERIOR_CLOSE_PENALTY * (INTERIOR_ROOM_DIST - d) / INTERIOR_ROOM_DIST : 0;
-        const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + rising + farSide + near + room;
-        if (!best || score > best.score) best = { key: key(eye, target), score };
+        const base = entity.clone().addScaledVector(dir, d);
+        // Off the wheel, the same eye just under the rim plane too (#206): looking up from there
+        // puts the horizon, and the rim along it, low in the frame, with subject and agent above.
+        const eyes = !wheel && base.y > RIM_EYE_Y ? [base, new THREE.Vector3(base.x, RIM_EYE_Y, base.z)] : [base];
+        for (const eye of eyes) {
+          if (!clearEye(eye)) continue;
+          // A wheel topic is seen from above or below the wheel, never from level with it beyond the rim.
+          if (wheel && Math.abs(eye.y) < 4) continue;
+          const dist = eye.distanceTo(entity);
+          const toE = entity.clone().sub(eye).normalize();
+          const toS = sat.clone().sub(eye).normalize();
+          const target = eye.clone().addScaledVector(toE.add(toS).normalize(), dist);
+          const fit = interiorFrame(eye, target, sat, entity, o);
+          if (!fit) continue;
+          if (o.obstacles && blocked(eye, target, entity, o.obstacles, o)) continue;
+          const { e, s } = fit;
+          // Angle and separation as on screen: each delta scaled by its half-dimension of the free
+          // rectangle (tanH, tanV are proportional to them), separation over its real diagonal.
+          const dx = (s.x - e.x) * o.tanH;
+          const dy = (s.y - e.y) * o.tanV;
+          const sep = Math.hypot(dx, dy) / (2 * Math.hypot(o.tanH, o.tanV));
+          const angle = Math.atan2(Math.abs(dy), Math.abs(dx));
+          if (sep < INTERIOR_MIN_SEPARATION || angle < lo || angle > hi) continue;
+          // Wide separation and a beam near 45 degrees on screen; above all the entity low and the
+          // agent high, so the beam leads up and away. Nearness to the current eye only nudges.
+          const near = o.eye ? -eye.distanceTo(o.eye) / (DOME_R * 20) : 0;
+          const rising = e.y < s.y ? INTERIOR_RISING_BONUS : 0;
+          const farSide = wheel && Math.sign(eye.y) === low ? INTERIOR_FAR_SIDE_BONUS : 0;
+          const room = dist < INTERIOR_ROOM_DIST ? -INTERIOR_CLOSE_PENALTY * (INTERIOR_ROOM_DIST - dist) / INTERIOR_ROOM_DIST : 0;
+          const backdrop = !wheel && rimBackdrop(eye, target, entity, o) ? WHEEL_BACKDROP_BONUS : 0;
+          const score = sep - Math.abs(angle - Math.PI / 4) / Math.PI + rising + farSide + near + room + backdrop;
+          if (!best || score > best.score) best = { key: key(eye, target), score };
+        }
       }
   return best && { key: best.key, full: true };
 }
