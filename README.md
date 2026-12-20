@@ -136,13 +136,22 @@ The globe and the guide read committed snapshots in `public/`
 night by `scripts/scheduled_viz_snapshot.ps1` in
 [entity-map](https://github.com/webmemo-code/entity-map) and pushed here when
 they change. `pnpm check:snapshot [graph.json] [headings.json]` runs the
-guide's validation on a snapshot before it is committed.
+guide's validation on a snapshot before it is committed, and rejects one that
+loses OKF links or coordinates against the committed copy (planned removals go
+in `scripts/snapshot-removals.json`).
 
 `headings.json` holds each article's title and H2 outline and, from the
 entity-map export of #149 on, its excerpt, update date and OKF Markdown link.
 The article panel shows the excerpt under "In this article", the date as a
 badge and the link as "Read in Markdown"; a snapshot without them shows the
-panel as before.
+panel as before. Its "Delivery trace" lists what the snapshot records about
+the article (page, translation, OKF document, tags, photo location); checks
+the export does not publish yet read "not checked yet".
+
+`pnpm okf:discovery` walks both OKF bundles for a fixed bilingual question
+set (`--set hard`: place aliases and season) and writes a dated result to
+`scripts/okf-discovery/results/`, to compare discovery before and after a
+producer change.
 
 ## On a phone
 
