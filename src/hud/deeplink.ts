@@ -25,13 +25,18 @@ function paramName(segment: string): string {
  *  Other parameters keep their spelling (a bare `?live` stays bare); empty
  *  segments such as a doubled `&&` are dropped. */
 export function withSelect(href: string, key: string | null): string {
+  return withParam(href, PARAM, key);
+}
+
+/** `href` with ?`name`= set to `value`, or removed when `value` is null; as withSelect. */
+export function withParam(href: string, name: string, value: string | null): string {
   const url = new URL(href);
   const parts = url.search
     .slice(1)
     .split('&')
-    .filter((p) => p && paramName(p) !== PARAM);
+    .filter((p) => p && paramName(p) !== name);
   // Keys are path-like; ':' and '/' are legal in a query, so keep them readable.
-  if (key) parts.push(`${PARAM}=${encodeURIComponent(key).replace(/%3A/gi, ':').replace(/%2F/gi, '/')}`);
+  if (value) parts.push(`${name}=${encodeURIComponent(value).replace(/%3A/gi, ':').replace(/%2F/gi, '/')}`);
   url.search = parts.length ? `?${parts.join('&')}` : '';
   return url.toString();
 }

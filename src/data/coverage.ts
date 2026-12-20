@@ -1,0 +1,79 @@
+// Coverage list (#192): each entity's standing on both blogs, side by side, so an
+// editor can find gaps without hunting through the globe. A difference between the
+// blogs is a review candidate, not an error: one blog may cover a place on purpose.
+import type { Graph, GraphNode, SiteStats, Status } from './types';
+
+export type CoverageFilter = 'all' | 'en-orphan' | 'de-orphan' | 'thin' | 'differs';
+export type CoverageSort = 'entity' | 'en' | 'de';
+
+export interface CoverageRow {
+  node: GraphNode;
+  en: SiteStats | null;
+  de: SiteStats | null;
+  flags: Set<Exclude<CoverageFilter, 'all'>>;
+}
+
+export const COVERAGE_FILTERS: { key: CoverageFilter; label: string; title: string }[] = [
+  { key: 'all', label: 'All', title: 'Every entity' },
+  { key: 'en-orphan', label: 'EN orphan, DE has', title: 'No Travelmemo article, but Reisememo articles' },
+  { key: 'de-orphan', label: 'DE orphan, EN has', title: 'No Reisememo article, but Travelmemo articles' },
+  { key: 'thin', label: 'Thin', title: 'Thin on at least one blog' },
+  { key: 'differs', label: 'Status differs', title: 'A different status on each blog' },
+];
+
+export const isCoverageFilter = (v: string | null): v is CoverageFilter => COVERAGE_FILTERS.some((f) => f.key === v);
+
+/** Status as text and a shape, so it never rests on colour alone. */
+export const STATUS_MARK: Record<Status, { glyph: string; text: string }> = {
+  hub: { glyph: '▲', text: 'hub' },
+  covered: { glyph: '●', text: 'covered' },
+  thin: { glyph: '◆', text: 'thin' },
+  orphan: { glyph: '○', text: 'orphan' },
+};
+const STATUS_RANK: Record<Status, number> = { hub: 3, covered: 2, thin: 1, orphan: 0 };
+
+/** A blog's orphan whose entity has articles on the other blog. */
+const orphanWithOther = (here: SiteStats | null, there: SiteStats | null) => here?.status === 'orphan' && (there?.posts ?? 0) > 0;
+
+/** One row per entity, in snapshot order. */
+export function coverageRows(graph: Graph): CoverageRow[] {
+  return graph.nodes.map((node) => {
+    const en = node.sites.travelmemo ?? null;
+    const de = node.sites.reisememo ?? null;
+    const flags: CoverageRow['flags'] = new Set();
+    if (orphanWithOther(en, de)) flags.add('en-orphan');
+    if (orphanWithOther(de, en)) flags.add('de-orphan');
+    if (en?.status === 'thin' || de?.status === 'thin') flags.add('thin');
+    if (en && de && en.status !== de.status) flags.add('differs');
+    return { node, en, de, flags };
+  });
+}
+
+/** Rows a filter keeps. */
+export const filterRows = (rows: CoverageRow[], filter: CoverageFilter) => (filter === 'all' ? rows : rows.filter((r) => r.flags.has(filter)));
+
+/** How many rows each filter keeps, for the filter buttons. */
+export function filterCounts(rows: CoverageRow[]): Record<CoverageFilter, number> {
+  const counts = Object.fromEntries(COVERAGE_FILTERS.map((f) => [f.key, 0])) as Record<CoverageFilter, number>;
+  counts.all = rows.length;
+  for (const r of rows) for (const f of r.flags) counts[f]++;
+  return counts;
+}
+
+/** A blog column's order: status, then articles in the subtree, then direct articles; a missing blog last. */
+const statsOrder = (s: SiteStats | null) => (s ? STATUS_RANK[s.status] * 1e6 + s.subtree * 1e3 + s.posts : -1);
+
+/**
+ * Rows sorted by entity name (in `lang`) or a blog's coverage. Ascending puts the weakest
+ * coverage first, the rows an editor reviews; ties fall back to the name.
+ */
+export function sortRows(rows: CoverageRow[], by: CoverageSort, dir: 'asc' | 'desc', lang: 'en' | 'de'): CoverageRow[] {
+  const name = (r: CoverageRow) => r.node.label[lang] || r.node.label.en || r.node.key;
+  const byName = (a: CoverageRow, b: CoverageRow) => name(a).localeCompare(name(b), lang);
+  const sign = dir === 'asc' ? 1 : -1;
+  const cmp =
+    by === 'entity'
+      ? (a: CoverageRow, b: CoverageRow) => sign * byName(a, b)
+      : (a: CoverageRow, b: CoverageRow) => sign * (statsOrder(a[by]) - statsOrder(b[by])) || byName(a, b);
+  return [...rows].sort(cmp);
+}

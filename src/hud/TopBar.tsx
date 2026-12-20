@@ -29,6 +29,8 @@ interface TopBarProps<V extends string> {
   soundOn: boolean;
   onSound: () => void;
   totals: { entities: number; posts: number; hubs: number; orphans: number };
+  /** The Coverage list (#192): open, and the toggle. */
+  coverage: { open: boolean; onToggle: () => void };
 }
 
 const SHORT: Record<SiteMode, string> = { both: 'Both', travelmemo: 'EN', reisememo: 'DE' };
@@ -122,6 +124,15 @@ function SwissButton({ open, compact, onClick }: { open: boolean; compact: boole
       {/* On a phone the cross alone: the top row has no room for a word (aria-label names it). */}
       {!compact && 'Swiss lens'}
     </button>
+  );
+}
+
+/** The Coverage list toggle: two columns of rows, the list's EN and DE side by side (#192). */
+function CoverageGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+      <path d="M2 3h5M2 8h5M2 13h5M10 3h4M10 8h4M10 13h4" />
+    </svg>
   );
 }
 
@@ -219,6 +230,18 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
       ))}
     </div>
   );
+  // Desktop: an icon beside Sound, so the bar does not clip sooner (#192); phones: a word in the scrolling row.
+  const coverageBtn = graph && (
+    <button
+      className={`coverage-btn${p.coverage.open ? ' on' : ''}${p.mobile ? '' : ' icon'}`}
+      aria-pressed={p.coverage.open}
+      aria-label={p.mobile ? undefined : 'Coverage'}
+      onClick={p.coverage.onToggle}
+      title="Coverage: each entity on both blogs"
+    >
+      {p.mobile ? 'Coverage' : <CoverageGlyph />}
+    </button>
+  );
   const swissBtn = graph && p.swiss.shown && <SwissButton open={p.swiss.open} compact={p.mobile} onClick={p.swiss.onToggle} />;
   const swissBelow = p.mobile && fit >= 3;
   const liveBtn = graph && (
@@ -254,6 +277,7 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
           {swissBelow && swissBtn}
           {tabs}
           {modes}
+          {coverageBtn}
           <SoundButton on={p.soundOn} onClick={p.onSound} />
         </div>
         {open && (
@@ -283,6 +307,7 @@ export function TopBar<V extends string>(p: TopBarProps<V>) {
           <ResetGlyph />
           Reset view
         </button>
+        {coverageBtn}
         <SoundButton on={p.soundOn} onClick={p.onSound} />
       </div>
       {liveBtn}
