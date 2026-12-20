@@ -128,6 +128,20 @@ describe('bot routes are never HTML (#192)', () => {
     expect(stats('0123456789abcdef0123456789abcdef.txt', 'a/b/llms.txt', 'mystery')).toMatchObject({ HTML: 0, 'llms.txt': 0, Other: 3 });
   });
 
+  it('counts only routes the plugin defines, not ones that look like a label (Codex on #208)', () => {
+    expect(stats('HTML', 'OKF', 'okf-unknown', 'switzerland/llms-full.txt', 'constructor')).toMatchObject({ HTML: 0, OKF: 0, 'llms.txt': 0, Other: 5 });
+  });
+
+  it('keeps HTML equal to the scoped reader count, whatever the bot routes', () => {
+    const r = { country: 'CH', city: 'Bern', post: 1 };
+    const data: LiveBySite = {
+      travelmemo: { generated: '', window_minutes: 30, readers_status: 'ok', readers: [r, r], bots: [{ bot: 'x', route: 'HTML', kind: 'index', seconds_ago: 1 }] } as LiveSnapshot,
+      reisememo: { generated: '', window_minutes: 30, readers_status: 'ok', readers: [r], bots: [{ bot: 'x', route: 'html', kind: 'index', seconds_ago: 1 }] } as LiveSnapshot,
+    };
+    expect(liveStats(data, 'both').served.HTML).toBe(3);
+    expect(liveStats(data, 'travelmemo').served.HTML).toBe(2);
+  });
+
   it('labels the route classes for the agents panel', () => {
     expect(routeLabel('okf-dir')).toBe('OKF');
     expect(routeLabel('llms-full.txt')).toBe('llms.txt');

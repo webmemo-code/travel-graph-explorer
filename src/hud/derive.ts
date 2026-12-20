@@ -37,35 +37,50 @@ export function readerPlace(country: string, city: string): string {
 }
 
 export const TIER_LABELS: Record<BotTier, string> = { training: 'training', search: 'search', user: 'for a user', other: 'other' };
+/** `Other` holds bot fetches of a route the plugin does not define, such as an IndexNow key file (#192). */
+export const SERVED_KEYS = ['HTML', 'JSON-LD', 'Entity page', 'EntityMap', 'llms.txt', 'OKF', 'Other'] as const;
+export type Served = Record<(typeof SERVED_KEYS)[number], number>;
+/** What a bot fetch counts as: any output but HTML, which counts GA4 page views only (#192). */
+export type BotServed = Exclude<(typeof SERVED_KEYS)[number], 'HTML'>;
+
 /**
- * Live feed route → label (#122). `ontology` is a fetch of an entity page (/ontology/places/…);
- * "EntityMap" is only the EntityMap file itself, which the plugin logs as entitymap.json/.html.
+ * Live feed route → output (#122, #192), the route keys the plugin logs. `ontology` is a fetch of an
+ * entity page (/ontology/places/…); "EntityMap" is only the EntityMap file itself (entitymap.json/.html).
+ * The OKF classes: `okf` (a document), `okf-index` (the root index), `okf-dir` (a directory index),
+ * `okf-flat` (a flat alias), `okf-moved` (a former path, redirected or gone) and `okf-sitemap`.
  */
-const ROUTE_LABELS: Record<string, string> = {
+const BOT_ROUTES: Record<string, BotServed> = {
   ontology: 'Entity page',
   'entitymap.json': 'EntityMap',
   'entitymap.html': 'EntityMap',
   llms: 'llms.txt',
+  'llms.txt': 'llms.txt',
+  'llms-full.txt': 'llms.txt',
   jsonld: 'JSON-LD',
+  okf: 'OKF',
+  'okf-index': 'OKF',
+  'okf-dir': 'OKF',
+  'okf-flat': 'OKF',
+  'okf-moved': 'OKF',
+  'okf-sitemap': 'OKF',
 };
-/** llms.txt, llms-full.txt and a category's llms.txt (`switzerland/llms.txt`), as the plugin keys them (#192). */
-const LLMS_ROUTE = /^(?:[a-z0-9-]+\/)?llms(?:-full)?\.txt$/;
-/**
- * A route's Served label. Every OKF route class counts as OKF (#192): `okf` (a document),
- * `okf-index` (the root index), `okf-dir` (a directory index), `okf-flat` (a flat alias),
- * `okf-moved` (a former path, redirected or gone) and `okf-sitemap`. An unknown route keeps its name.
- */
-export function routeLabel(route?: string): string {
-  if (!route) return '';
-  if (route in ROUTE_LABELS) return ROUTE_LABELS[route];
-  if (route === 'okf' || route.startsWith('okf-')) return 'OKF';
-  if (LLMS_ROUTE.test(route)) return 'llms.txt';
-  return route;
+/** A category's llms.txt (`switzerland/llms.txt`), as the plugin's route_to_key accepts it. */
+const CATEGORY_LLMS = /^[a-z0-9-]+\/llms\.txt$/;
+
+/** The output a bot fetch counts as; a route the plugin does not define is Other, never HTML (Codex on #208). */
+export function botServed(route?: string): BotServed {
+  if (!route) return 'Other';
+  if (Object.prototype.hasOwnProperty.call(BOT_ROUTES, route)) return BOT_ROUTES[route];
+  return CATEGORY_LLMS.test(route) ? 'llms.txt' : 'Other';
 }
 
-/** `Other` holds bot fetches of a route the globe does not map, such as an IndexNow key file (#192). */
-export const SERVED_KEYS = ['HTML', 'JSON-LD', 'Entity page', 'EntityMap', 'llms.txt', 'OKF', 'Other'] as const;
-export type Served = Record<(typeof SERVED_KEYS)[number], number>;
+/** A route's label for the agents panel: its output, or the raw name when unmapped. */
+export function routeLabel(route?: string): string {
+  if (!route) return '';
+  const out = botServed(route);
+  return out === 'Other' ? route : out;
+}
+
 export interface LiveStats {
   /** Page views per blog: GA4 Realtime presence rows, each a distinct country, city and page title (#119). */
   readers: Record<SiteKey, number>;
@@ -105,8 +120,7 @@ export function liveStats(data: LiveBySite, mode: SiteMode, isArticle: IsArticle
       bots++;
       // A bot fetch is never an HTML page view: the page cache serves articles without logging them,
       // so an unmapped route goes to Other, not HTML (#192).
-      const label = routeLabel(b.route);
-      served[label in served ? (label as keyof Served) : 'Other']++;
+      served[botServed(b.route)]++;
     }
   }
   const total = readers.travelmemo + readers.reisememo;
