@@ -92,6 +92,7 @@ describe('brandColor (#83)', () => {
   });
   it('shares one colour per operator and has none for an unknown crawler', () => {
     expect(brandColor('gptbot')).toBe(brandColor('chatgpt-user'));
+    expect(brandColor('keenablebot')).toBe(brandColor('keenable-user'));
     expect(brandColor('somebot')).toBeNull();
   });
 });
@@ -158,6 +159,8 @@ describe('agentSpot: one place per bot (#154)', () => {
     expect(operator).toBe('Amazon');
     expect(near(at, [47.62, -122.34])).toBeLessThan(0.01); // its only bot: exactly at headquarters
     expect(agentSpot('mistralai-user').operator).toBe('Mistral AI');
+    for (const bot of ['keenablebot', 'keenable-user']) expect(agentSpot(bot).operator, bot).toBe('Keenable');
+    expect(botIcon('keenable-user')).toBe(botIcon('keenablebot'));
   });
 
   it("spreads an operator's bots apart, the same on every call", () => {
@@ -173,7 +176,7 @@ describe('agentSpot: one place per bot (#154)', () => {
   });
 
   it('parks a bot with no operator, listed or not, near the north pole at a repeatable spot', () => {
-    for (const bot of ['ccbot', 'diffbot', 'keenablebot', 'newbot-x']) {
+    for (const bot of ['ccbot', 'diffbot', 'newbot-x']) {
       const { at, operator } = agentSpot(bot);
       expect(operator, bot).toBeNull();
       expect(at[0], bot).toBeGreaterThan(80);
