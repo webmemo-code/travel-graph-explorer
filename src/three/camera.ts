@@ -495,7 +495,7 @@ const RIM_SUBJECT_SHARE = 0.15;
 /**
  * Whether the wheel rim reads as a backdrop to `entity` (#206): rim points in the free rectangle and
  * clear below the subject on screen, at any depth, spanning at least RIM_MIN_SPAN of the frame's
- * width; and no rim point in front of the subject crossing it. A point peeking in at an edge, or the rim
+ * width, above an open pop-up's edge (`floor`); and no rim point in front of the subject crossing it. A point peeking in at an edge, or the rim
  * as a strip across the subject, does not count.
  */
 export function rimBackdrop(eye: THREE.Vector3, target: THREE.Vector3, entity: THREE.Vector3, o: FrameOpts): boolean {
@@ -513,7 +513,8 @@ export function rimBackdrop(eye: THREE.Vector3, target: THREE.Vector3, entity: T
     const z = p.sub(eye).dot(fwd);
     if (z < ze && Math.abs(xy.x - e.x) < RIM_SUBJECT_SHARE && Math.abs(xy.y - e.y) < RIM_SUBJECT_SHARE) return false;
     // Scenery may sit in the margin, which only keeps subjects off the edge.
-    if (Math.abs(xy.x) > 1 || Math.abs(xy.y) > 1 || xy.y > e.y - RIM_SUBJECT_SHARE) continue;
+    // Under an open pop-up only the rim above its edge shows (Codex on #207).
+    if (Math.abs(xy.x) > 1 || Math.abs(xy.y) > 1 || xy.y < (o.floor ?? -1) || xy.y > e.y - RIM_SUBJECT_SHARE) continue;
     lo = Math.min(lo, xy.x);
     hi = Math.max(hi, xy.x);
   }

@@ -733,11 +733,32 @@ describe('the wheel rim as a backdrop to an interior shot (#206)', () => {
     expect(rimBackdrop(v(-11.9, -1.4, -38.6), v(6.3, 6.9, -37.4), v(5, 7.5, -39), scr)).toBe(true);
   });
 
-  it('prefers the lower shot with the rim behind the subject, keeping the agent in frame', () => {
+  it('prefers a shot that shows the rim below the subject, keeping the agent in frame', () => {
     const k = frameAgentInterior(sat, ent, o)!.key;
     expect(rimBackdrop(eyeOf(k), tgtOf(k), ent, o)).toBe(true);
-    expect(eyeOf(k).y).toBeLessThan(8);
     expect(ballInFrame(eyeOf(k), tgtOf(k), sat, 0.1, o)).toBe(true);
+  });
+
+  it('tries the eye just under the rim plane, and picks it where it shows the rim', () => {
+    const high = v(80, 90, 0);
+    const subject = v(-19.5, 3, 33.77);
+    const k = frameAgentInterior(high, subject, o)!.key;
+    expect(eyeOf(k).y).toBeCloseTo(-1.5, 6);
+    expect(rimBackdrop(eyeOf(k), tgtOf(k), subject, o)).toBe(true);
+    expect(ballInFrame(eyeOf(k), tgtOf(k), high, 0.1, o)).toBe(true);
+  });
+
+  it('counts only the rim above an open pop-up (Codex on #207)', () => {
+    // The rim shot's whole arc lies under the pop-up's edge: the shot stays, without the bonus.
+    const under = { ...o, floor: -0.35 };
+    const k = frameAgentInterior(sat, ent, under)!.key;
+    expect(rimBackdrop(eyeOf(k), tgtOf(k), ent, o)).toBe(true);
+    expect(rimBackdrop(eyeOf(k), tgtOf(k), ent, under)).toBe(false);
+    // A lower pop-up leaves room: the winner's rim shows above its edge.
+    const low = { ...o, floor: -0.55 };
+    const sat2 = v(-20, 15, 60);
+    const k2 = frameAgentInterior(sat2, ent, low)!.key;
+    expect(rimBackdrop(eyeOf(k2), tgtOf(k2), ent, low)).toBe(true);
   });
 
   it('gives the rim shot up for a clear one when a face blocks it', () => {
