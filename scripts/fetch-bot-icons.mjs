@@ -34,6 +34,7 @@ const BRANDS = {
   commoncrawl: 'https://commoncrawl.org/',
   diffbot: 'https://www.diffbot.com/',
   keenable: 'https://keenable.ai/',
+  reflection: 'https://reflection.ai/',
 };
 
 const EXT = { 'image/png': 'png', 'image/svg+xml': 'svg', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico', 'image/jpeg': 'jpg', 'image/webp': 'webp' };

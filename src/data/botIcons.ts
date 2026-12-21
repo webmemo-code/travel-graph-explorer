@@ -13,5 +13,6 @@ export const BOT_ICON_FILES: Record<string, string> = {
   duckduckgo: 'duckduckgo.png',
   commoncrawl: 'commoncrawl.png',
   diffbot: 'diffbot.svg',
-  keenable: 'keenable.png'
+  keenable: 'keenable.png',
+  reflection: 'reflection.png'
 };
