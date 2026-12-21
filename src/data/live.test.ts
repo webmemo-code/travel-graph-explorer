@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // ?raw, not node:fs: the app's tsconfig has no Node types, and CI has none to fall back on.
 import graphText from '../../public/graph.json?raw';
-import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentSpot, agentTargets, demoLive, fetchLive, botIcon, brandColor, fetchResolver, listedFetches, type LiveBot, type LiveBySite } from './live';
+import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentSpot, agentTargets, demoLive, fetchLive, botIcon, brandColor, fetchResolver, listedFetches, tierOf, type LiveBot, type LiveBySite } from './live';
 
 describe('listedFetches (#83)', () => {
   const bot = (entity: string, seconds_ago: number, route = 'ontology'): LiveBot =>
@@ -161,6 +161,19 @@ describe('agentSpot: one place per bot (#154)', () => {
     expect(agentSpot('mistralai-user').operator).toBe('Mistral AI');
     for (const bot of ['keenablebot', 'keenable-user']) expect(agentSpot(bot).operator, bot).toBe('Keenable');
     expect(botIcon('keenable-user')).toBe(botIcon('keenablebot'));
+  });
+
+  it('places the #219 bots with their operators', () => {
+    expect(agentSpot('meta-webindexer').operator).toBe('Meta');
+    expect(botIcon('meta-webindexer')).toBe(botIcon('meta-externalagent'));
+    expect(agentSpot('applebot').operator).toBe('Apple');
+    expect(tierOf('applebot')).toBe('search');
+    const { at, operator } = agentSpot('reflectionbot');
+    expect(operator).toBe('Reflection AI');
+    expect(near(at, [39.83, -98.58])).toBeLessThan(0.01); // over the U.S., not the north pole
+    expect(tierOf('reflectionbot')).toBe('training');
+    expect(botIcon('reflectionbot')).toBe('bot-icons/reflection.png');
+    expect(brandColor('reflectionbot')).toBe('#6B9A3C');
   });
 
   it("spreads an operator's bots apart, the same on every call", () => {

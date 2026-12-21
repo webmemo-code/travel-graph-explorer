@@ -19,6 +19,7 @@ const TIERS: Record<string, BotTier> = {
   'applebot-extended': 'training',
   'meta-externalagent': 'training',
   'cohere-ai': 'training',
+  reflectionbot: 'training',
   'oai-searchbot': 'search',
   'claude-searchbot': 'search',
   perplexitybot: 'search',
@@ -26,6 +27,8 @@ const TIERS: Record<string, BotTier> = {
   duckassistbot: 'search',
   diffbot: 'search',
   keenablebot: 'search',
+  'meta-webindexer': 'search',
+  applebot: 'search',
   'chatgpt-user': 'user',
   'claude-user': 'user',
   'perplexity-user': 'user',
@@ -54,6 +57,9 @@ const BOT_NAMES: Record<string, string> = {
   duckassistbot: 'DuckAssistBot',
   diffbot: 'Diffbot',
   keenablebot: 'KeenableBot',
+  'meta-webindexer': 'Meta-WebIndexer',
+  applebot: 'Applebot',
+  reflectionbot: 'Reflectionbot',
   'cohere-ai': 'Cohere',
   'mistralai-user': 'Mistral',
   'keenable-user': 'Keenable',
@@ -84,6 +90,9 @@ const OPERATORS: Record<string, Operator> = {
   cohere: { name: 'Cohere', hq: [43.65, -79.38] }, // Toronto
   duckduckgo: { name: 'DuckDuckGo', hq: [40.04, -75.49] }, // Paoli, Pennsylvania
   keenable: { name: 'Keenable', hq: [37.39, -122.11] }, // Los Altos, California (keenable.ai/about)
+  // Headquarters not stated with confidence: placed over the centre of the
+  // contiguous U.S. (near Lebanon, Kansas) rather than over a guessed city (#219).
+  reflection: { name: 'Reflection AI', hq: [39.83, -98.58] },
 };
 const BOT_OPERATOR: Record<string, keyof typeof OPERATORS> = {
   gptbot: 'openai',
@@ -105,6 +114,9 @@ const BOT_OPERATOR: Record<string, keyof typeof OPERATORS> = {
   duckassistbot: 'duckduckgo',
   keenablebot: 'keenable',
   'keenable-user': 'keenable',
+  'meta-webindexer': 'meta',
+  applebot: 'apple',
+  reflectionbot: 'reflection',
 };
 // Whose site icon stands for a crawler (#56): its operator, plus the two
 // crawlers with no operator record above.
@@ -135,6 +147,7 @@ const BRAND_COLORS: Record<string, string> = {
   commoncrawl: '#2A6EBB', // Common Crawl blue
   diffbot: '#3BB273', // Diffbot green
   keenable: '#1E5EFF', // Keenable blue
+  reflection: '#6B9A3C', // Reflection's dark green, lightened for the dark globe
 };
 
 /**
