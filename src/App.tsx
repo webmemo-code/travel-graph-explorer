@@ -905,7 +905,7 @@ function Viewer({ graph }: { graph: Graph }) {
                   {(
                     [
                       ['training', 'AI training'],
-                      ['search', 'AI search'],
+                      ['search', 'Indexing for AI search'],
                       ['user', "AI on a user's behalf"],
                     ] as const
                   ).map(([tier, text]) => (
