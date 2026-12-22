@@ -27,6 +27,7 @@ const COUNTED: [string, string][] = [
   ['Bot fetches seen', 'Distinct bot and path pairs the live feed saw: repeats collapse, at most 60 per blog. Article pages served from the page cache never reach the feed, so bots reading them are missing here.'],
   ['Other', 'A file the globe does not map.'],
   ['AI agents', `Lists the ${AGENT_ROWS} newest fetches that point at an article, place or topic.`],
+  ['Indexing, for a user', 'Indexing crawlers gather pages for future AI searches. "For a user" means an assistant fetched the page while answering someone. The file shown is what the bot fetched; the feed cannot tell what the person saw.'],
   ['30-day estimate', ESTIMATE_SCOPE],
 ];
 
