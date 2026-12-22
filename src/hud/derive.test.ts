@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MAX, breakdownLine, cuedArrivals, observeArrivals, type FeedBaseline, liveStats, readerPlace, NBSP, agentsCount, agentsNote, readingNote, routeLabel, SERVED_GROUPS, servedText, shareEstimate, type IsArticle } from './derive';
+import { READING_MAX, breakdownLine, cuedArrivals, observeArrivals, type FeedBaseline, liveStats, readerPlace, NBSP, agentsCount, agentsNote, readingNote, routeLabel, SERVED_GROUPS, servedText, shareEstimate, TIER_LABELS, type IsArticle } from './derive';
 import type { LiveBySite, LiveSnapshot } from '../data/live';
 import { bumpStep } from './useBump';
 
@@ -271,5 +271,12 @@ describe('bumpStep (#170)', () => {
     const both = bumpStep(s, 12, 'both');
     expect(both).toEqual({ n: 12, scope: 'both', token: 0 });
     expect(bumpStep(both, 13, 'both').token).toBe(1);
+  });
+});
+
+describe('TIER_LABELS (#223)', () => {
+  it('names the search tier by what its bots do: index ahead of time', () => {
+    expect(TIER_LABELS.search).toBe('indexing');
+    expect(TIER_LABELS.user).toBe('for a user');
   });
 });

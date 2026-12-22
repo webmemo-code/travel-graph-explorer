@@ -36,7 +36,7 @@ export function readerPlace(country: string, city: string): string {
   return city && city.toLowerCase() !== name.toLowerCase() ? `${city} · ${name}` : name;
 }
 
-export const TIER_LABELS: Record<BotTier, string> = { training: 'training', search: 'search', user: 'for a user', other: 'other' };
+export const TIER_LABELS: Record<BotTier, string> = { training: 'training', search: 'indexing', user: 'for a user', other: 'other' };
 /** `Other` holds bot fetches of a route the plugin does not define, such as an IndexNow key file (#192). */
 export const SERVED_KEYS = ['HTML', 'JSON-LD', 'Entity page', 'EntityMap', 'llms.txt', 'OKF', 'Other'] as const;
 export type Served = Record<(typeof SERVED_KEYS)[number], number>;
