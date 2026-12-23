@@ -29,12 +29,16 @@ const TIERS: Record<string, BotTier> = {
   keenablebot: 'search',
   'meta-webindexer': 'search',
   applebot: 'search',
+  shapbot: 'search',
+  linkupbot: 'search',
+  desearchbot: 'search',
   'chatgpt-user': 'user',
   'claude-user': 'user',
   'perplexity-user': 'user',
   'meta-externalfetcher': 'user',
   'mistralai-user': 'user',
   'keenable-user': 'user',
+  exauser: 'user',
 };
 export const tierOf = (bot: string): BotTier => TIERS[bot] ?? 'other';
 
@@ -60,6 +64,10 @@ const BOT_NAMES: Record<string, string> = {
   'meta-webindexer': 'Meta-WebIndexer',
   applebot: 'Applebot',
   reflectionbot: 'Reflectionbot',
+  shapbot: 'ShapBot',
+  linkupbot: 'LinkupBot',
+  desearchbot: 'DesearchBot',
+  exauser: 'ExaUser',
   'cohere-ai': 'Cohere',
   'mistralai-user': 'Mistral',
   'keenable-user': 'Keenable',
@@ -72,10 +80,12 @@ export interface Operator {
   name: string;
   /** Headquarters, [lat, lon]. */
   hq: [number, number];
+  /** Where its satellites hover instead, when other operators already hold that city. */
+  spot?: [number, number];
 }
 
 // Who runs each crawler, and where that company is headquartered. Bots whose
-// operator we cannot state with confidence (Common Crawl, Diffbot) are left
+// city we cannot state with confidence (Common Crawl, Diffbot, Desearch) are left
 // out: they keep orbiting rather than sit over a guessed city.
 const OPERATORS: Record<string, Operator> = {
   openai: { name: 'OpenAI', hq: [37.77, -122.42] }, // San Francisco
@@ -93,6 +103,10 @@ const OPERATORS: Record<string, Operator> = {
   // Headquarters not stated with confidence: placed over the centre of the
   // contiguous U.S. (near Lebanon, Kansas) rather than over a guessed city (#219).
   reflection: { name: 'Reflection AI', hq: [39.83, -98.58] },
+  // The first AI bot discovery run (#221).
+  parallel: { name: 'Parallel', hq: [37.45, -122.16], spot: [31.8, -133.5] }, // Palo Alto (parallel.ai), beside the Bay Area ring
+  exa: { name: 'Exa', hq: [37.76, -122.42], spot: [27.8, -122.2] }, // San Francisco (exa.ai/privacy-policy), beside the ring
+  linkup: { name: 'Linkup', hq: [48.86, 2.35], spot: [47.2, 4.4] }, // Paris, beside Mistral
 };
 const BOT_OPERATOR: Record<string, keyof typeof OPERATORS> = {
   gptbot: 'openai',
@@ -117,10 +131,13 @@ const BOT_OPERATOR: Record<string, keyof typeof OPERATORS> = {
   'meta-webindexer': 'meta',
   applebot: 'apple',
   reflectionbot: 'reflection',
+  shapbot: 'parallel',
+  exauser: 'exa',
+  linkupbot: 'linkup',
 };
-// Whose site icon stands for a crawler (#56): its operator, plus the two
+// Whose site icon stands for a crawler (#56): its operator, plus the
 // crawlers with no operator record above.
-const BOT_BRAND: Record<string, string> = { ccbot: 'commoncrawl', diffbot: 'diffbot' };
+const BOT_BRAND: Record<string, string> = { ccbot: 'commoncrawl', diffbot: 'diffbot', desearchbot: 'desearch' };
 
 /** The crawler's site icon, as a path under public/ (bot-icons/), or null when there is none. */
 export function botIcon(bot: string): string | null {
@@ -148,6 +165,10 @@ const BRAND_COLORS: Record<string, string> = {
   diffbot: '#3BB273', // Diffbot green
   keenable: '#1E5EFF', // Keenable blue
   reflection: '#6B9A3C', // Reflection's dark green, lightened for the dark globe
+  parallel: '#FB631B', // Parallel orange
+  exa: '#4F5BFF', // Exa's blue, lightened for the dark globe
+  linkup: '#D8DCE6', // Linkup is black and white: a light grey
+  desearch: '#4C7DFF', // Desearch's blue, lightened
 };
 
 /**
@@ -182,6 +203,7 @@ export function hash(s: string): number {
 
 // Six operators sit within 60 km of each other in the Bay Area; at globe scale
 // they would stack into one point, so their satellites spread on a small ring.
+// The ring is full: a later one gets a `spot` beside it, so no satellite moves.
 const BAY = ['openai', 'anthropic', 'perplexity', 'google', 'apple', 'meta'];
 /** Degrees between an operator's own bots, which share its headquarters. */
 const SIBLING_R = 2.2;
@@ -206,10 +228,10 @@ function offset([lat, lon]: [number, number], r: number, a: number): [number, nu
 export function agentSpot(bot: string): { at: [number, number]; operator: string | null } {
   const op = operatorOf(bot);
   if (!op) return { at: [UNKNOWN_LAT, hash(bot) * 360 - 180], operator: null };
-  const [key, { name, hq }] = op;
+  const [key, { name, hq, spot }] = op;
   const b = BAY.indexOf(key);
   const ring = (b / BAY.length) * Math.PI * 2;
-  const home: [number, number] = b < 0 ? hq : [37.6 + 6 * Math.sin(ring), -122.2 + 7.5 * Math.cos(ring)];
+  const home: [number, number] = b < 0 ? (spot ?? hq) : [37.6 + 6 * Math.sin(ring), -122.2 + 7.5 * Math.cos(ring)];
   const siblings = Object.keys(BOT_OPERATOR).filter((k) => BOT_OPERATOR[k] === key);
   const at = siblings.length < 2 ? home : offset(home, SIBLING_R, (siblings.indexOf(bot) / siblings.length) * Math.PI * 2);
   return { at, operator: name };

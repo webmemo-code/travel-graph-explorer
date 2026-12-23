@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // ?raw, not node:fs: the app's tsconfig has no Node types, and CI has none to fall back on.
 import graphText from '../../public/graph.json?raw';
-import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentSpot, agentTargets, demoLive, fetchLive, botIcon, brandColor, fetchResolver, listedFetches, tierOf, type LiveBot, type LiveBySite } from './live';
+import { AGENT_ROWS, DEMO_SHOTS, KNOWN_BOTS, agentSpot, agentTargets, demoLive, fetchLive, botIcon, botName, brandColor, fetchResolver, listedFetches, tierOf, type LiveBot, type LiveBySite } from './live';
 
 describe('listedFetches (#83)', () => {
   const bot = (entity: string, seconds_ago: number, route = 'ontology'): LiveBot =>
@@ -174,6 +174,25 @@ describe('agentSpot: one place per bot (#154)', () => {
     expect(tierOf('reflectionbot')).toBe('training');
     expect(botIcon('reflectionbot')).toBe('bot-icons/reflection.png');
     expect(brandColor('reflectionbot')).toBe('#6B9A3C');
+  });
+
+  it('places the #221 bots, and leaves the one without a known city near the pole', () => {
+    // Slugs as entity-map's classify_ua returns them for the UAs in its tests/test_crawler_hits.py.
+    const expected: [string, string, string, string | null, string][] = [
+      ['shapbot', 'ShapBot', 'search', 'Parallel', 'parallel.png'],
+      ['linkupbot', 'LinkupBot', 'search', 'Linkup', 'linkup.png'],
+      ['desearchbot', 'DesearchBot', 'search', null, 'desearch.png'],
+      ['exauser', 'ExaUser', 'user', 'Exa', 'exa.png'],
+    ];
+    for (const [bot, name, tier, operator, icon] of expected) {
+      expect(botName(bot), bot).toBe(name);
+      expect(tierOf(bot), bot).toBe(tier);
+      expect(agentSpot(bot).operator, bot).toBe(operator);
+      expect(botIcon(bot), bot).toBe(`bot-icons/${icon}`);
+      expect(brandColor(bot), bot).toMatch(/^#[0-9A-F]{6}$/);
+    }
+    expect(agentSpot('desearchbot').at[0]).toBeGreaterThan(80);
+    expect(near(agentSpot('linkupbot').at, agentSpot('mistralai-user').at)).toBeGreaterThan(2);
   });
 
   it("spreads an operator's bots apart, the same on every call", () => {
