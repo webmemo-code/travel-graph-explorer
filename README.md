@@ -150,6 +150,10 @@ the article (page, translation, OKF document, tags, photo location); checks
 the export does not publish yet read "not checked yet". The Coverage panel
 opens with each blog's nightly OKF check from `graph.json`: complete or
 incomplete, confirmed and failed counts, and the last complete date.
+`?coverage=unlinked` lists entities by their articles without a linked
+counterpart on the other blog. Each count opens those articles, also when the
+globe shows the other blog; `?select=<entity>&unlinked=en|de|both` shares that
+list.
 
 `pnpm okf:discovery` walks both OKF bundles for a fixed bilingual question
 set (`--set hard`: place aliases and season) and writes a dated result to
