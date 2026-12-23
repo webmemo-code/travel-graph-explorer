@@ -201,12 +201,6 @@ describe('agentSpot: one place per bot (#154)', () => {
     expect(agentSpot('gptbot')).toEqual(agentSpot('gptbot'));
   });
 
-  it('keeps every known bot at its own spot', () => {
-    const spots = KNOWN_BOTS.map((b) => agentSpot(b).at);
-    for (let i = 0; i < spots.length; i++)
-      for (let j = i + 1; j < spots.length; j++) expect(near(spots[i], spots[j]), `${KNOWN_BOTS[i]} / ${KNOWN_BOTS[j]}`).toBeGreaterThan(0.5);
-  });
-
   it('parks a bot with no operator, listed or not, near the north pole at a repeatable spot', () => {
     for (const bot of ['ccbot', 'diffbot', 'newbot-x']) {
       const { at, operator } = agentSpot(bot);

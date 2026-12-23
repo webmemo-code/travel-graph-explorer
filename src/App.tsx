@@ -930,8 +930,10 @@ function Viewer({ graph }: { graph: Graph }) {
                 )}
                 {live && (
                   <p>
-                    AI agents hover over their operator's headquarters (approximate). A ring on the skin is an article being
-                    read or fetched, where the article is set; an entity an agent fetches lights up its own outline in the agent's colour.
+                    Each satellite is an AI bot, placed near its operator's headquarters (approximate). Nearby satellites are spread
+                    out for readability. One marked “location unknown”, near the north pole, means we don't have a confirmed city.
+                    Positions don't show where requests came from. A ring on the skin is an article being read or fetched, where the
+                    article is set; an entity an agent fetches lights up its own outline in the agent's colour.
                   </p>
                 )}
                 <p>
