@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildArticleIndex, completenessLosses, parseFrontMatter, renderMarkdown, validateRemovals, validateSnapshot } from './lib.mjs';
+import { buildArticleIndex, completenessLosses, lastCompleteBySite, parseFrontMatter, renderMarkdown, validateRemovals, validateSnapshot } from './lib.mjs';
 
 const snapshot = () => ({
   schema: 'ontology-cube/graph@1',
@@ -78,6 +78,16 @@ describe('validateSnapshot', () => {
     expect(errors).toEqual(['graph.json: blog travelmemo is missing from the snapshot', 'graph.json: blog reisememo is missing from the snapshot']);
   });
 
+  it('names both ends of a broken edge, whatever its relation', () => {
+    const g = snapshot();
+    g.edges[1].to = 'places/nonexistent';
+    g.edges.push({ from: 'places/gone', to: 'places/italy', rel: 'itinerary' });
+    expect(validateSnapshot(g, headings())).toEqual([
+      'parent edge places/zermatt → places/nonexistent: unknown entity places/nonexistent',
+      'itinerary edge places/gone → places/italy: unknown entity places/gone',
+    ]);
+  });
+
   it('refuses a counterpart on the same blog', () => {
     const g = snapshot();
     g.posts[0].pair = 'travelmemo:2';
@@ -124,6 +134,32 @@ describe('markdown', () => {
     expect(html).toContain('<h2 id="places-and-paths">');
     expect(html).toContain('href="okf.html#the-directory-tree"');
     expect(html).toContain('href="https://llmstxt.org/x.md"');
+  });
+});
+
+describe('lastCompleteBySite (#192)', () => {
+  const snap = (name, travelmemo, reisememo) => ({
+    name,
+    graph: { sites: Object.entries({ travelmemo, reisememo }).map(([key, incomplete]) => ({ key, ...(incomplete === null ? {} : { okf_coverage: { incomplete } }) })) },
+  });
+  const names = (m) => Object.fromEntries([...m].map(([k, v]) => [k, v.name]));
+
+  it('finds each blog its own newest complete snapshot', () => {
+    expect(names(lastCompleteBySite([snap('c', false, true), snap('b', true, true), snap('a', false, false)]))).toEqual({ travelmemo: 'c', reisememo: 'a' });
+  });
+  it('never takes a snapshot without the field for complete', () => {
+    expect(names(lastCompleteBySite([snap('b', false, null), snap('a', null, null)]))).toEqual({ travelmemo: 'b' });
+  });
+  it('reads no further than it needs', () => {
+    const read = [];
+    const feed = function* () {
+      for (const s of [snap('c', false, false), snap('b', false, false)]) {
+        read.push(s.name);
+        yield s;
+      }
+    };
+    lastCompleteBySite(feed());
+    expect(read).toEqual(['c']);
   });
 });
 
