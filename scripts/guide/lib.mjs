@@ -100,6 +100,12 @@ export function validateSnapshot(graph, headings) {
       else if (p.pair.split(':')[0] === p.site) errors.push(`${k}: counterpart ${p.pair} is on the same blog`);
     }
   }
+  // The details panel looks up both ends of an edge and assumes they exist (#192).
+  for (const e of graph.edges) {
+    for (const end of ['from', 'to']) {
+      if (!nodes.has(e[end])) errors.push(`${e.rel} edge ${e.from} → ${e.to}: unknown entity ${e[end]}`);
+    }
+  }
   return errors;
 }
 
@@ -129,18 +135,36 @@ export function validateRemovals(list) {
   return errors;
 }
 
+/** Whether the exporter reports a complete OKF check of this blog. False for older snapshots without the field. */
+export const isCompleteFor = (graph, site) => graph.sites.find((s) => s.key === site)?.okf_coverage?.incomplete === false;
+
 /**
- * Per-blog completeness against the committed snapshot (#192): articles in both snapshots that
+ * Per blog, the newest snapshot whose check was complete (#192). Comparing with the previous
+ * snapshot alone lets small losses add up over several incomplete runs. `snapshots` yields
+ * { graph, ... } newest first and is read no further than needed; a blog without a complete
+ * snapshot is absent from the result.
+ */
+export function lastCompleteBySite(snapshots, sites = REQUIRED_SITES) {
+  const found = new Map();
+  for (const snap of snapshots) {
+    for (const site of sites) if (!found.has(site) && isCompleteFor(snap.graph, site)) found.set(site, snap);
+    if (found.size === sites.length) break;
+  }
+  return found;
+}
+
+/**
+ * Per-blog completeness against an earlier snapshot (#192): articles in both snapshots that
  * lost an item (a Markdown link, coordinates) the baseline had. A deleted article does not count;
  * the post-count guard in entity-map covers those. Reviewed removals are left out. A blog whose
  * losses of one item exceed LOSS_LIMIT fails, with up to five examples. Rejecting is all this does:
- * it never restores an item from the baseline.
+ * it never restores an item from the baseline. `sites` limits the comparison to some blogs.
  */
-export function completenessLosses(base, next, removals = { removals: [] }, limit = LOSS_LIMIT) {
+export function completenessLosses(base, next, removals = { removals: [] }, limit = LOSS_LIMIT, sites = REQUIRED_SITES) {
   const accepted = new Set(removals.removals.flatMap((r) => r.items.map((item) => `${r.post}|${item}`)));
   const nextPosts = new Map(next.graph.posts.map((p) => [postKey(p), p]));
   const errors = [];
-  for (const site of REQUIRED_SITES) {
+  for (const site of sites) {
     for (const [item, { label, has }] of Object.entries(COMPLETENESS_ITEMS)) {
       let had = 0;
       const lost = [];
