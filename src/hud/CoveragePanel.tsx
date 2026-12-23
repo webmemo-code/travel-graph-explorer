@@ -1,6 +1,7 @@
 import { useMemo, useRef, type KeyboardEvent } from 'react';
 import { COVERAGE_FILTERS, STATUS_MARK, coverageRows, filterCounts, filterRows, sortRows, type CoverageFilter, type CoverageSort } from '../data/coverage';
 import type { Graph, SiteMode, SiteStats } from '../data/types';
+import { HEALTH_MARK, healthRows } from './snapshotHealth';
 import { PanelHead } from './PanelHead';
 
 /** One blog's cell: status as a shape and a word, then direct / subtree articles. */
@@ -14,6 +15,26 @@ function Cell({ s }: { s: SiteStats | null }) {
         {s.posts}/{s.subtree}
       </span>
     </td>
+  );
+}
+
+/** Each blog's nightly OKF check: state and counts always, dates and positions where there is room. */
+function SnapshotHealth({ graph }: { graph: Graph }) {
+  const rows = useMemo(() => healthRows(graph), [graph]);
+  return (
+    <ul className="cov-health" aria-label="Snapshot check per blog">
+      {rows.map((r) => (
+        <li key={r.key} className={`hl-${r.state}`}>
+          <b>{r.name}</b>{' '}
+          <span className="hl-state">
+            <span aria-hidden>{HEALTH_MARK[r.state].glyph}</span> {HEALTH_MARK[r.state].text}
+          </span>
+          <div>{r.counts}</div>
+          {r.dates && <div className="hl-dates">{r.dates}</div>}
+          {r.gps && <div className="hl-gps">{r.gps}</div>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -70,6 +91,7 @@ export function CoveragePanel({ graph, mode, filter, onFilter, sort, onSort: set
           </button>
         }
       />
+      <SnapshotHealth graph={graph} />
       <div className="cov-filters" role="group" aria-label="Filter">
         {COVERAGE_FILTERS.map((f) => (
           <button key={f.key} className={filter === f.key ? 'on' : ''} aria-pressed={filter === f.key} title={f.title} onClick={() => onFilter(f.key)}>
@@ -77,7 +99,7 @@ export function CoveragePanel({ graph, mode, filter, onFilter, sort, onSort: set
           </button>
         ))}
       </div>
-      <p className="note">Differences are review candidates, not errors. Articles: on the entity / with its sub-entities.</p>
+      <p className="note">Differences are review candidates, not errors. Articles: on the entity / with its sub-entities. Photo location counts can’t say why a single article has none.</p>
       <div className="cov-scroll">
         <table className="cov-table">
           <thead>
