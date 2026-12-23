@@ -55,6 +55,28 @@ export interface SiteMeta {
   url: string;
   posts: number;
   entities: number;
+  /** The nightly check of each article's OKF document (entity-map#646). Absent in older snapshots. */
+  okf_coverage?: OkfCoverage;
+}
+
+/** One blog's OKF check in the snapshot: counts only, never article IDs. */
+export interface OkfCoverage {
+  /** Date of this export's check, YYYY-MM-DD. */
+  as_of: string;
+  /** Date of the last check that reached every article; null when none is known. */
+  last_complete: string | null;
+  expected: number;
+  checked: number;
+  confirmed: number;
+  /** Articles whose document could not be fetched: the check could not tell. */
+  failed: number;
+  /** Articles checked and found to have no OKF document. */
+  no_document: number;
+  with_gps: number;
+  /** Confirmed documents without a public position; says nothing about why. */
+  no_public_gps: number;
+  excluded: number;
+  incomplete: boolean;
 }
 
 export interface Graph {

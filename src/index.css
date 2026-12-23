@@ -567,8 +567,16 @@ a.ext:hover { text-decoration: underline; }
    the live colours stay reserved for activity. */
 .topbar .coverage-btn.on, .topbar .row .coverage-btn.on { border-color: var(--orange); color: var(--orange-ink); }
 .coverage-btn.icon { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 32px; }
-.left-col > .coverage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.left-col > .coverage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .coverage .close { flex: none; color: var(--muted); }
+/* Each blog's nightly check: the state is a mark and a word, colour only repeats it. */
+.cov-health { flex: none; margin: 0 0 8px; font-family: var(--mono); font-size: var(--fs-meta); color: var(--muted); }
+.cov-health summary { padding: 6px 0; cursor: pointer; color: var(--text); }
+.cov-health summary span { display: inline-block; margin-right: 12px; } /* a blog and its state wrap together */
+.cov-health summary .hl-incomplete { color: var(--warn-ink); }
+.cov-health b { color: var(--ink); font-weight: 600; }
+.cov-health ul { list-style: none; margin: 0; padding: 0; }
+.cov-health li + li { margin-top: 6px; }
 .cov-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .cov-filters button {
   font: inherit; font-family: var(--mono); font-size: var(--fs-label); padding: 3px 8px; border-radius: 999px;
@@ -576,7 +584,8 @@ a.ext:hover { text-decoration: underline; }
 }
 .cov-filters button b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .cov-filters button.on { border-color: var(--orange); color: var(--ink); }
-.cov-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: 8px; scrollbar-color: #4a4846 transparent; scrollbar-width: thin; }
+/* The list keeps its header and a few rows; where the card is shorter than that, the card scrolls (#229). */
+.cov-scroll { flex: 1 1 auto; min-height: 150px; overflow-y: auto; margin-top: 8px; scrollbar-color: #4a4846 transparent; scrollbar-width: thin; }
 .cov-table { width: 100%; border-collapse: collapse; font-size: var(--fs-meta); }
 .cov-table thead th { position: sticky; top: 0; background: #1b1a19; text-align: left; z-index: 1; }
 .cov-table thead button {
@@ -597,8 +606,8 @@ a.ext:hover { text-decoration: underline; }
 .cov-cell.none, .cov-cell.st-orphan { color: var(--muted); }
 .cov-n { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* On a phone the Coverage card takes half the screen: a list needs rows, the globe keeps the top half. */
-@media (max-width: 767px) {
-  .hud-cards > .coverage { display: flex; flex-direction: column; overflow: hidden; }
+@media (max-width: 767px), (orientation: landscape) and (max-height: 520px) {
+  .hud-cards > .coverage { display: flex; flex-direction: column; }
   .hud-cards > .coverage .note { display: none; }
 }
 @media (max-width: 767px) and (orientation: portrait) {

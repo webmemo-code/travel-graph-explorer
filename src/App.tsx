@@ -864,6 +864,7 @@ function Viewer({ graph }: { graph: Graph }) {
   const coverageEl = coverage !== null && (
     <CoveragePanel
       graph={graph}
+      compact={mobile}
       mode={mode}
       filter={coverage}
       onFilter={setCoverage}

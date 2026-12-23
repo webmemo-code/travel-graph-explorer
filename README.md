@@ -147,7 +147,9 @@ The article panel shows the excerpt under "In this article", the date as a
 badge and the link as "Read in Markdown"; a snapshot without them shows the
 panel as before. Its "Delivery trace" lists what the snapshot records about
 the article (page, translation, OKF document, tags, photo location); checks
-the export does not publish yet read "not checked yet".
+the export does not publish yet read "not checked yet". The Coverage panel
+opens with each blog's nightly OKF check from `graph.json`: complete or
+incomplete, confirmed and failed counts, and the last complete date.
 
 `pnpm okf:discovery` walks both OKF bundles for a fixed bilingual question
 set (`--set hard`: place aliases and season) and writes a dated result to

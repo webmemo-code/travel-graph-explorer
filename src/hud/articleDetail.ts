@@ -19,13 +19,19 @@ export type ArticleView = {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** "3 Dec 2026" for a YYYY-MM-DD date; null for anything else. */
+export function dayLabel(day?: string | null): string | null {
+  if (!day || !DATE_RE.test(day)) return null;
+  const d = new Date(`${day}T00:00:00Z`);
+  // Round-trip: JS turns 2026-02-30 into 2 Mar, so a date that comes back different is rejected (Codex on #150).
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day) return null;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 /** "Updated 3 Dec 2026" for a YYYY-MM-DD date; null for anything else. */
 export function updatedLabel(modified?: string): string | null {
-  if (!modified || !DATE_RE.test(modified)) return null;
-  const d = new Date(`${modified}T00:00:00Z`);
-  // Round-trip: JS turns 2026-02-30 into 2 Mar, so a date that comes back different is rejected (Codex on #150).
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== modified) return null;
-  return `Updated ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
+  const day = dayLabel(modified);
+  return day && `Updated ${day}`;
 }
 
 const originOf = (url: string): string | null => {

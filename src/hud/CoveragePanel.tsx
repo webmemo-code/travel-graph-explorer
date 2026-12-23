@@ -1,6 +1,7 @@
 import { useMemo, useRef, type KeyboardEvent } from 'react';
 import { COVERAGE_FILTERS, STATUS_MARK, coverageRows, filterCounts, filterRows, sortRows, type CoverageFilter, type CoverageSort } from '../data/coverage';
 import type { Graph, SiteMode, SiteStats } from '../data/types';
+import { HEALTH_MARK, healthRows } from './snapshotHealth';
 import { PanelHead } from './PanelHead';
 
 /** One blog's cell: status as a shape and a word, then direct / subtree articles. */
@@ -17,6 +18,34 @@ function Cell({ s }: { s: SiteStats | null }) {
   );
 }
 
+/**
+ * Each blog's nightly OKF check: both states on one line that always shows, and the counts,
+ * dates and photo positions behind it. Starts closed on a phone, where the list needs the height.
+ */
+function SnapshotHealth({ graph, compact }: { graph: Graph; compact: boolean }) {
+  const rows = useMemo(() => healthRows(graph), [graph]);
+  return (
+    <details className="cov-health" open={!compact}>
+      <summary aria-label={`Snapshot check: ${rows.map((r) => `${r.name} ${HEALTH_MARK[r.state].text}`).join(', ')}`}>
+        {rows.map((r) => (
+          <span key={r.key} className={`hl-${r.state}`}>
+            <b>{r.lang}</b> {HEALTH_MARK[r.state].glyph} {HEALTH_MARK[r.state].text}
+          </span>
+        ))}
+      </summary>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.key}>
+            <b>{r.name}</b> {r.counts}
+            {r.dates && <div>{r.dates}</div>}
+            {r.gps && <div>{r.gps}</div>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 const COLUMNS: { key: CoverageSort; label: string }[] = [
   { key: 'entity', label: 'Entity' },
   { key: 'en', label: 'EN' },
@@ -30,8 +59,10 @@ const COLUMNS: { key: CoverageSort; label: string }[] = [
  */
 export type CoverageOrder = { by: CoverageSort; dir: 'asc' | 'desc' };
 
-export function CoveragePanel({ graph, mode, filter, onFilter, sort, onSort: setSort, selected, onPick, onClose }: {
+export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, onSort: setSort, selected, onPick, onClose }: {
   graph: Graph;
+  /** A phone, in either orientation. */
+  compact: boolean;
   mode: SiteMode;
   filter: CoverageFilter;
   onFilter: (f: CoverageFilter) => void;
@@ -70,6 +101,7 @@ export function CoveragePanel({ graph, mode, filter, onFilter, sort, onSort: set
           </button>
         }
       />
+      <SnapshotHealth graph={graph} compact={compact} />
       <div className="cov-filters" role="group" aria-label="Filter">
         {COVERAGE_FILTERS.map((f) => (
           <button key={f.key} className={filter === f.key ? 'on' : ''} aria-pressed={filter === f.key} title={f.title} onClick={() => onFilter(f.key)}>
@@ -77,7 +109,7 @@ export function CoveragePanel({ graph, mode, filter, onFilter, sort, onSort: set
           </button>
         ))}
       </div>
-      <p className="note">Differences are review candidates, not errors. Articles: on the entity / with its sub-entities.</p>
+      <p className="note">Differences are review candidates, not errors. Articles: on the entity / with its sub-entities. Photo location counts can’t say why a single article has none.</p>
       <div className="cov-scroll">
         <table className="cov-table">
           <thead>
