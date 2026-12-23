@@ -18,23 +18,31 @@ function Cell({ s }: { s: SiteStats | null }) {
   );
 }
 
-/** Each blog's nightly OKF check: state and counts always, dates and positions where there is room. */
-function SnapshotHealth({ graph }: { graph: Graph }) {
+/**
+ * Each blog's nightly OKF check: both states on one line that always shows, and the counts,
+ * dates and photo positions behind it. Starts closed on a phone, where the list needs the height.
+ */
+function SnapshotHealth({ graph, compact }: { graph: Graph; compact: boolean }) {
   const rows = useMemo(() => healthRows(graph), [graph]);
   return (
-    <ul className="cov-health" aria-label="Snapshot check per blog">
-      {rows.map((r) => (
-        <li key={r.key} className={`hl-${r.state}`}>
-          <b>{r.name}</b>{' '}
-          <span className="hl-state">
-            <span aria-hidden>{HEALTH_MARK[r.state].glyph}</span> {HEALTH_MARK[r.state].text}
+    <details className="cov-health" open={!compact}>
+      <summary aria-label={`Snapshot check: ${rows.map((r) => `${r.name} ${HEALTH_MARK[r.state].text}`).join(', ')}`}>
+        {rows.map((r) => (
+          <span key={r.key} className={`hl-${r.state}`}>
+            <b>{r.lang}</b> {HEALTH_MARK[r.state].glyph} {HEALTH_MARK[r.state].text}
           </span>
-          <div>{r.counts}</div>
-          {r.dates && <div className="hl-dates">{r.dates}</div>}
-          {r.gps && <div className="hl-gps">{r.gps}</div>}
-        </li>
-      ))}
-    </ul>
+        ))}
+      </summary>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.key}>
+            <b>{r.name}</b> {r.counts}
+            {r.dates && <div>{r.dates}</div>}
+            {r.gps && <div>{r.gps}</div>}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -51,8 +59,10 @@ const COLUMNS: { key: CoverageSort; label: string }[] = [
  */
 export type CoverageOrder = { by: CoverageSort; dir: 'asc' | 'desc' };
 
-export function CoveragePanel({ graph, mode, filter, onFilter, sort, onSort: setSort, selected, onPick, onClose }: {
+export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, onSort: setSort, selected, onPick, onClose }: {
   graph: Graph;
+  /** A phone, in either orientation. */
+  compact: boolean;
   mode: SiteMode;
   filter: CoverageFilter;
   onFilter: (f: CoverageFilter) => void;
@@ -91,7 +101,7 @@ export function CoveragePanel({ graph, mode, filter, onFilter, sort, onSort: set
           </button>
         }
       />
-      <SnapshotHealth graph={graph} />
+      <SnapshotHealth graph={graph} compact={compact} />
       <div className="cov-filters" role="group" aria-label="Filter">
         {COVERAGE_FILTERS.map((f) => (
           <button key={f.key} className={filter === f.key ? 'on' : ''} aria-pressed={filter === f.key} title={f.title} onClick={() => onFilter(f.key)}>

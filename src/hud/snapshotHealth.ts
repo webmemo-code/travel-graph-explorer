@@ -16,6 +16,8 @@ export const HEALTH_MARK: Record<HealthState, { glyph: string; text: string }> =
 export interface HealthRow {
   key: SiteKey;
   name: string;
+  /** "EN" or "DE", as in the list's columns: the short name for the one-line summary. */
+  lang: string;
   state: HealthState;
   counts: string;
   dates: string | null;
@@ -24,8 +26,9 @@ export interface HealthRow {
 
 /** One row per blog in the snapshot. */
 export function healthRows(graph: Pick<Graph, 'sites'>): HealthRow[] {
-  return graph.sites.map(({ key, name, okf_coverage: c }) => {
-    if (!c) return { key, name, state: 'unrecorded', counts: 'this snapshot has no check summary', dates: null, gps: null };
+  return graph.sites.map(({ key, name, language, okf_coverage: c }) => {
+    const lang = language.toUpperCase();
+    if (!c) return { key, name, lang, state: 'unrecorded', counts: 'this snapshot has no check summary', dates: null, gps: null };
     // A stopped run can leave articles that were neither checked nor failed.
     const unreached = c.expected - c.checked - c.failed;
     const counts = [
@@ -39,6 +42,7 @@ export function healthRows(graph: Pick<Graph, 'sites'>): HealthRow[] {
     return {
       key,
       name,
+      lang,
       // Only an explicit false is complete, as in scripts/guide/lib.mjs.
       state: c.incomplete === false ? 'complete' : 'incomplete',
       counts,
