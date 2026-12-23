@@ -137,8 +137,9 @@ night by `scripts/scheduled_viz_snapshot.ps1` in
 [entity-map](https://github.com/webmemo-code/entity-map) and pushed here when
 they change. `pnpm check:snapshot [graph.json] [headings.json]` runs the
 guide's validation on a snapshot before it is committed, and rejects one that
-loses OKF links or coordinates against the committed copy (planned removals go
-in `scripts/snapshot-removals.json`).
+loses OKF links or coordinates against the committed copy or against each
+blog's last complete snapshot in Git history (planned removals go in
+`scripts/snapshot-removals.json`).
 
 `headings.json` holds each article's title and H2 outline and, from the
 entity-map export of #149 on, its excerpt, update date and OKF Markdown link.
