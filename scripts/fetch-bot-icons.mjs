@@ -35,6 +35,10 @@ const BRANDS = {
   diffbot: 'https://www.diffbot.com/',
   keenable: 'https://keenable.ai/',
   reflection: 'https://reflection.ai/',
+  parallel: 'https://parallel.ai/',
+  linkup: 'https://www.linkup.so/',
+  desearch: 'https://www.desearch.ai/',
+  exa: 'https://exa.ai/',
 };
 
 const EXT = { 'image/png': 'png', 'image/svg+xml': 'svg', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico', 'image/jpeg': 'jpg', 'image/webp': 'webp' };

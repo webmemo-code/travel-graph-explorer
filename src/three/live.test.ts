@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { LiveLayer, type LiveContext } from './live';
+import { LiveLayer, SAT_RADIUS, type LiveContext } from './live';
 import type { Labels } from './label';
-import type { LiveBot, LiveBySite } from '../data/live';
+import { KNOWN_BOTS, type LiveBot, type LiveBySite } from '../data/live';
 
 // The layer draws its dot and ring textures on a canvas and loads bot icons as images:
 // a no-op 2D context and an image that never loads are enough here.
@@ -82,6 +82,16 @@ describe('LiveLayer: one satellite per bot (#154)', () => {
     const { labels, set } = stubLabels();
     new LiveLayer(labels).set({ travelmemo: snap([fetch('newbot-x', { kind: 'entity', entity: 'places/zermatt' }, 5, 'US')]) } as unknown as LiveBySite, ctx);
     expect(set.get('live-bot:newbot-x')).toBe('newbot-x · location unknown');
+  });
+
+  it('keeps every known bot clear of the others in the scene', () => {
+    // Distances as drawn, not in degrees: near the pole many degrees of longitude are a short step (#225).
+    const layer = new LiveLayer(stubLabels().labels);
+    layer.set({ travelmemo: snap(KNOWN_BOTS.map((b) => fetch(b, { kind: 'entity', entity: 'places/zermatt' }, 5))) } as unknown as LiveBySite, ctx);
+    const at = KNOWN_BOTS.map((b) => layer.pathOf(`b:travelmemo:${b}:ontology:places/zermatt`)!.points[0]);
+    // Two badges can never touch from 2 radii on; the tightest pairs sit just under that (4.4 units).
+    for (let i = 0; i < at.length; i++)
+      for (let j = i + 1; j < at.length; j++) expect(at[i].distanceTo(at[j]), `${KNOWN_BOTS[i]} / ${KNOWN_BOTS[j]}`).toBeGreaterThan(1.8 * SAT_RADIUS);
   });
 });
 

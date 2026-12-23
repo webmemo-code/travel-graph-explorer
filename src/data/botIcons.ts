@@ -14,5 +14,9 @@ export const BOT_ICON_FILES: Record<string, string> = {
   commoncrawl: 'commoncrawl.png',
   diffbot: 'diffbot.svg',
   keenable: 'keenable.png',
-  reflection: 'reflection.png'
+  reflection: 'reflection.png',
+  parallel: 'parallel.png',
+  linkup: 'linkup.png',
+  desearch: 'desearch.png',
+  exa: 'exa.png'
 };
