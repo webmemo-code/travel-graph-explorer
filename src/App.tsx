@@ -7,7 +7,7 @@ import { TOUR, stopFor, tourLayout, type TourLayout } from './tour';
 import { postKey } from './data/globe';
 import { readSelect, withParam, withSelect } from './hud/deeplink';
 import { CoveragePanel } from './hud/CoveragePanel';
-import { isCoverageFilter, type CoverageFilter, type CoverageSort } from './data/coverage';
+import { SIDES, defaultOrder, isCoverageFilter, isGapScope, unlinkedPosts, type CoverageFilter, type CoverageOrder, type GapScope, type Side } from './data/coverage';
 import { loadAtlas, type Atlas } from './data/atlas';
 import { agentRows, botName, citiesReady, demoLive, fetchLive, fetchResolver, LIVE_POLL_MS, tierOf, type LiveBySite, type LiveSnapshot } from './data/live';
 import { AgentsPanel } from './hud/AgentsPanel';
@@ -118,10 +118,28 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [coverage]);
   // The list's sort lives here, not in the panel: a phone unmounts the panel while the details
   // sheet is open, and the review must resume where it was (Codex on #211).
-  const [coverageSort, setCoverageSort] = useState<{ by: CoverageSort; dir: 'asc' | 'desc' }>({ by: 'entity', dir: 'asc' });
+  const [coverageSort, setCoverageSort] = useState<CoverageOrder>(() => defaultOrder(coverage ?? 'all'));
+  const pickFilter = (f: CoverageFilter) => {
+    // The unlinked filter shows other numbers in the blog columns, so it opens with its own order.
+    if (f === 'unlinked' || coverage === 'unlinked' || coverageSort.by === 'gap') setCoverageSort(defaultOrder(f));
+    setCoverage(f);
+  };
+  // ?unlinked=en|de|both with ?select=<entity>: the details list that blog's unlinked articles (#230),
+  // whatever blog the globe shows. It belongs to one entity and ends with its selection.
+  const [gapView, setGapView] = useState<{ key: string; scope: GapScope } | null>(() => {
+    const scope = new URLSearchParams(location.search).get('unlinked');
+    return selected && isGapScope(scope) && graph.nodes.some((n) => n.key === selected) ? { key: selected, scope } : null;
+  });
+  const gapScope = gapView && gapView.key === selected ? gapView.scope : null;
+  useEffect(() => {
+    setGapView((v) => (v && v.key !== selected ? null : v));
+  }, [selected]);
+  useEffect(() => {
+    window.history.replaceState(window.history.state, '', withParam(location.href, 'unlinked', gapScope));
+  }, [gapScope]);
   // The entity whose row opened the details: Close details puts focus back on that row. Apart from
   // returnRowRef, which also steers the camera and light for live rows.
-  const coverageReturnRef = useRef<string | null>(null);
+  const coverageReturnRef = useRef<{ key: string; scope?: GapScope } | null>(null);
   const [query, setQuery] = useState('');
   const [, setDetailsLoaded] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
@@ -289,7 +307,8 @@ function Viewer({ graph }: { graph: Graph }) {
   }, [selected, tourStep]);
   useEffect(() => {
     // A need lists articles too (#152): a ?select=need: deeplink opens with real titles, not slugs.
-    if (detailsRequested || (!query && !live && !(selected && (posts.has(selected) || needOf(selected))))) return;
+    // So does a list of unlinked articles (#230), which an editor reads by title.
+    if (detailsRequested || (!query && !live && !gapScope && !(selected && (posts.has(selected) || needOf(selected))))) return;
     detailsRequested = true;
     fetch('headings.json')
       .then((r) => r.json())
@@ -304,7 +323,7 @@ function Viewer({ graph }: { graph: Graph }) {
       .catch(() => {
         detailsRequested = false; // offline or missing: slug titles stay
       });
-  }, [query, selected, posts, live]);
+  }, [query, selected, posts, live, gapScope]);
 
   // Reader rows (feed order; the reading list re-sorts its copy, #147) and AI agent rows (newest first); each row flies to what is
   // being read. Only page views on an article the graph knows become rows; the
@@ -682,7 +701,8 @@ function Viewer({ graph }: { graph: Graph }) {
     const id = returnRowRef.current;
     const cov = coverageReturnRef.current;
     coverageReturnRef.current = null;
-    const covRow = cov ? document.querySelector<HTMLElement>(`[data-cov="${CSS.escape(cov)}"] button`) : null;
+    const covTr = cov ? document.querySelector<HTMLElement>(`[data-cov="${CSS.escape(cov.key)}"]`) : null;
+    const covRow = covTr?.querySelector<HTMLElement>(`button[data-side="${cov?.scope}"]`) ?? covTr?.querySelector<HTMLElement>('button') ?? null;
     covRow?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const row = covRow ?? (id ? document.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"] button`) : null);
     const opener = openerRef.current?.isConnected ? openerRef.current : null;
@@ -826,7 +846,7 @@ function Viewer({ graph }: { graph: Graph }) {
   );
   const detailsEl = noTour && (
     <>
-      {node && <Details node={node} graph={graph} mode={mode} byKey={byKey} onPick={setSelected} atlas={atlas} close={closeEl} />}
+      {node && <Details node={node} gapScope={gapScope} onGapScope={coverage === 'unlinked' || gapScope ? (scope) => setGapView(scope && { key: node.key, scope }) : undefined} graph={graph} mode={mode} byKey={byKey} onPick={setSelected} atlas={atlas} close={closeEl} />}
       {post && <Article post={post} pair={post.pair ? posts.get(`post:${post.pair}`) : undefined} byKey={byKey} onPick={setSelected} photo={photoSrc[selected!]} close={closeEl} />}
       {need && <Need cluster={need} graph={graph} mode={mode} onPick={setSelected} close={closeEl} />}
       {info && (
@@ -867,13 +887,14 @@ function Viewer({ graph }: { graph: Graph }) {
       compact={mobile}
       mode={mode}
       filter={coverage}
-      onFilter={setCoverage}
+      onFilter={pickFilter}
       sort={coverageSort}
       onSort={setCoverageSort}
       selected={selected}
-      onPick={(key) => {
+      onPick={(key, scope) => {
         pickHit(key);
-        coverageReturnRef.current = key;
+        setGapView(scope ? { key, scope } : null);
+        coverageReturnRef.current = { key, scope };
       }}
       onClose={() => setCoverage(null)}
     />
@@ -1003,7 +1024,7 @@ function Viewer({ graph }: { graph: Graph }) {
           sceneRef.current?.resetView();
         }}
         totals={totals}
-        coverage={{ open: coverage !== null, onToggle: () => setCoverage(coverage === null ? 'all' : null) }}
+        coverage={{ open: coverage !== null, onToggle: () => (coverage === null ? pickFilter('all') : setCoverage(null)) }}
       />
 
       {!mobile && (
@@ -1253,6 +1274,8 @@ function Article({ post, pair, byKey, onPick, photo, close }: { post: GraphPost;
 
 function Details({
   node,
+  gapScope,
+  onGapScope,
   graph,
   mode,
   byKey,
@@ -1261,6 +1284,10 @@ function Details({
   close,
 }: {
   node: GraphNode;
+  /** List unlinked articles instead of all (#230); null lists all articles of the globe's blogs. */
+  gapScope: GapScope | null;
+  /** Absent for readers who did not come for the unlinked articles. */
+  onGapScope?: (scope: GapScope | null) => void;
   graph: Graph;
   mode: SiteMode;
   byKey: Map<string, GraphNode>;
@@ -1297,6 +1324,8 @@ function Details({
         )}
         <span>source: ontology/{node.source}/</span>
       </div>
+
+      {onGapScope && <UnlinkedArticles key={node.key} graph={graph} entity={node.key} scope={gapScope} onScope={onGapScope} onPick={onPick} />}
 
       {land !== undefined && (
         <div className="ratio">
@@ -1351,8 +1380,40 @@ function Details({
           {co.map(([k]) => chip(byKey.get(k)!))}
         </section>
       )}
-      <ArticleList posts={scoped} onPick={onPick} />
+      {!gapScope && <ArticleList posts={scoped} onPick={onPick} />}
     </aside>
+  );
+}
+
+/**
+ * An entity's articles without a linked counterpart (#230), one list per blog, with the choice of
+ * blog. It has its own scope: the globe may show one blog while the editor reviews the other.
+ */
+function UnlinkedArticles({ graph, entity, scope, onScope, onPick }: { graph: Graph; entity: string; scope: GapScope | null; onScope: (scope: GapScope | null) => void; onPick: (key: string) => void }) {
+  const posts = { en: unlinkedPosts(graph, 'en', entity), de: unlinkedPosts(graph, 'de', entity) };
+  const title = (side: Side) => `${SIDES[side].label} without ${SIDES[side].other} link`;
+  const choices: { key: GapScope | null; label: string; n?: number }[] = [
+    { key: null, label: 'All articles' },
+    { key: 'en', label: title('en'), n: posts.en.length },
+    { key: 'de', label: title('de'), n: posts.de.length },
+    { key: 'both', label: 'Both lists' },
+  ];
+  const sides = (['en', 'de'] as const).filter((side) => scope === side || (scope === 'both' && posts[side].length > 0));
+  return (
+    <section className="unlinked">
+      <div className="cov-filters" role="group" aria-label="Articles to list">
+        {choices.map((c) => (
+          <button key={c.label} className={scope === c.key ? 'on' : ''} aria-pressed={scope === c.key} onClick={() => onScope(c.key)}>
+            {c.label} {c.n !== undefined && <b>{c.n}</b>}
+          </button>
+        ))}
+      </div>
+      {scope && <p className="note">Review candidates: not every article needs a version on the other blog.</p>}
+      {sides.map((side) => (
+        <ArticleList key={`${scope}-${side}`} title={title(side)} posts={posts[side]} onPick={onPick} expandable />
+      ))}
+      {scope === 'both' && sides.length === 0 && <p className="note">Every article here is linked.</p>}
+    </section>
   );
 }
 
@@ -1363,13 +1424,13 @@ const LIST_PAGE = 30;
  * Entity panels show the first 30; `expandable` (the need panel, #152) pages on
  * so every article is reachable.
  */
-function ArticleList({ posts, onPick, needs = true, expandable = false }: { posts: GraphPost[]; onPick: (key: string) => void; needs?: boolean; expandable?: boolean }) {
+function ArticleList({ posts, onPick, title = 'Articles', needs = true, expandable = false }: { posts: GraphPost[]; title?: string; onPick: (key: string) => void; needs?: boolean; expandable?: boolean }) {
   const [shown, setShown] = useState(LIST_PAGE);
   const sorted = [...posts].sort((a, b) => PERF_RANK[b.perf] - PERF_RANK[a.perf] || b.id - a.id);
   const rest = sorted.length - shown;
   return (
     <section>
-      <h3>Articles ({sorted.length})</h3>
+      <h3>{title} ({sorted.length})</h3>
       <ul className="posts">
         {sorted.slice(0, shown).map((p) => (
           <li key={`${p.site}-${p.id}`}>

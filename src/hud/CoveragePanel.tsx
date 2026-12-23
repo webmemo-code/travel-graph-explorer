@@ -1,5 +1,5 @@
 import { useMemo, useRef, type KeyboardEvent } from 'react';
-import { COVERAGE_FILTERS, STATUS_MARK, coverageRows, filterCounts, filterRows, sortRows, type CoverageFilter, type CoverageSort } from '../data/coverage';
+import { COVERAGE_FILTERS, SIDES, STATUS_MARK, coverageRows, filterCounts, filterRows, sortRows, type CoverageFilter, type CoverageOrder, type CoverageRow, type CoverageSort, type GapScope, type Side } from '../data/coverage';
 import type { Graph, SiteMode, SiteStats } from '../data/types';
 import { HEALTH_MARK, healthRows } from './snapshotHealth';
 import { PanelHead } from './PanelHead';
@@ -14,6 +14,22 @@ function Cell({ s }: { s: SiteStats | null }) {
       <span className="cov-n" title={`${s.posts} articles on the entity, ${s.subtree} with its sub-entities`}>
         {s.posts}/{s.subtree}
       </span>
+    </td>
+  );
+}
+
+/** One blog's unlinked articles (#230): "33 of 37", which opens exactly those articles. */
+function GapCell({ row, side, name, onPick }: { row: CoverageRow; side: Side; name: string; onPick: () => void }) {
+  const s = row[side];
+  if (!s) return <td className="cov-cell none">—</td>;
+  const text = `${row.gap[side]} of ${s.posts}`;
+  if (!row.gap[side]) return <td className="cov-cell none">{text}</td>;
+  const { label, other } = SIDES[side];
+  return (
+    <td className="cov-cell">
+      <button className="cov-gap" data-side={side} aria-label={`${name}: ${text} ${label} articles without a linked ${other} article`} onClick={onPick}>
+        {text}
+      </button>
     </td>
   );
 }
@@ -46,19 +62,18 @@ function SnapshotHealth({ graph, compact }: { graph: Graph; compact: boolean }) 
   );
 }
 
-const COLUMNS: { key: CoverageSort; label: string }[] = [
-  { key: 'entity', label: 'Entity' },
-  { key: 'en', label: 'EN' },
-  { key: 'de', label: 'DE' },
+const COLUMNS: { key: CoverageSort; label: string; gap: string }[] = [
+  { key: 'entity', label: 'Entity', gap: 'Entity' },
+  { key: 'en', label: 'EN', gap: 'EN, no DE link' },
+  { key: 'de', label: 'DE', gap: 'DE, no EN link' },
 ];
 
 /**
  * The Coverage list (#192): every entity with its Travelmemo and Reisememo standing side by
  * side, filterable and sortable. Picking a row selects the entity on the globe, which flies
- * there and opens the details panel. Arrow keys move between rows; Enter picks.
+ * there and opens the details panel. Arrow keys move between rows; Enter picks. With the unlinked
+ * filter each blog's count opens that blog's unlinked articles, the entity name both lists.
  */
-export type CoverageOrder = { by: CoverageSort; dir: 'asc' | 'desc' };
-
 export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, onSort: setSort, selected, onPick, onClose }: {
   graph: Graph;
   /** A phone, in either orientation. */
@@ -70,24 +85,31 @@ export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, on
   sort: CoverageOrder;
   onSort: (s: CoverageOrder) => void;
   selected: string | null;
-  onPick: (key: string) => void;
+  /** `scope` names the unlinked articles to list; absent outside that filter. */
+  onPick: (key: string, scope?: GapScope) => void;
   onClose: () => void;
 }) {
   const lang = mode === 'reisememo' ? 'de' : 'en';
+  const gaps = filter === 'unlinked';
   const all = useMemo(() => coverageRows(graph), [graph]);
   const counts = useMemo(() => filterCounts(all), [all]);
-  const rows = useMemo(() => sortRows(filterRows(all, filter), sort.by, sort.dir, lang), [all, filter, sort, lang]);
+  const rows = useMemo(() => sortRows(filterRows(all, filter), sort.by, sort.dir, lang, gaps), [all, filter, sort, lang, gaps]);
   const body = useRef<HTMLTableSectionElement>(null);
 
-  const onSort = (by: CoverageSort) => setSort({ by, dir: sort.by === by && sort.dir === 'asc' ? 'desc' : 'asc' });
+  const onSort = (by: CoverageSort) => {
+    const first = gaps && by !== 'entity' ? 'desc' : 'asc'; // the largest gap is what an editor looks for
+    setSort({ by, dir: sort.by !== by ? first : sort.dir === 'asc' ? 'desc' : 'asc' });
+  };
   const onKey = (e: KeyboardEvent<HTMLTableSectionElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
-    const buttons = [...(body.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (at < 0) return;
+    // Rows, not buttons: a row can hold a button per blog too. The column is kept where the next row has one.
+    const trs = [...(body.current?.rows ?? [])];
+    const cell = document.activeElement?.closest<HTMLTableCellElement>('th, td');
+    const at = trs.findIndex((tr) => tr.contains(cell ?? null));
+    if (!cell || at < 0) return;
     e.preventDefault();
-    const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : Math.min(buttons.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)));
-    buttons[next]?.focus();
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? trs.length - 1 : Math.min(trs.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)));
+    (trs[next]?.cells[cell.cellIndex]?.querySelector('button') ?? trs[next]?.querySelector('button'))?.focus();
   };
 
   return (
@@ -109,7 +131,11 @@ export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, on
           </button>
         ))}
       </div>
-      <p className="note">Differences are review candidates, not errors. Articles: on the entity / with its sub-entities. Photo location counts can’t say why a single article has none.</p>
+      <p className="note">
+        {gaps
+          ? 'Articles on the entity itself without a link to the other blog. They are review candidates, not errors, and one article counts under each of its entities.'
+          : 'Differences are review candidates, not errors. Articles: on the entity / with its sub-entities. Photo location counts can’t say why a single article has none.'}
+      </p>
       <div className="cov-scroll">
         <table className="cov-table">
           <thead>
@@ -117,7 +143,7 @@ export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, on
               {COLUMNS.map((c) => (
                 <th key={c.key} scope="col" aria-sort={sort.by === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                   <button onClick={() => onSort(c.key)}>
-                    {c.label}
+                    {gaps ? c.gap : c.label}
                     <span aria-hidden>{sort.by === c.key ? (sort.dir === 'asc' ? ' ▴' : ' ▾') : ''}</span>
                   </button>
                 </th>
@@ -128,10 +154,15 @@ export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, on
             {rows.map((r) => (
               <tr key={r.node.key} data-cov={r.node.key} aria-current={r.node.key === selected || undefined}>
                 <th scope="row">
-                  <button onClick={() => onPick(r.node.key)}>{r.node.label[lang] || r.node.label.en}</button>
+                  <button onClick={() => onPick(r.node.key, gaps ? 'both' : undefined)}>{r.node.label[lang] || r.node.label.en}</button>
                 </th>
-                <Cell s={r.en} />
-                <Cell s={r.de} />
+                {(['en', 'de'] as const).map((side) =>
+                  gaps ? (
+                    <GapCell key={side} row={r} side={side} name={r.node.label[lang] || r.node.label.en} onPick={() => onPick(r.node.key, side)} />
+                  ) : (
+                    <Cell key={side} s={r[side]} />
+                  ),
+                )}
               </tr>
             ))}
           </tbody>
