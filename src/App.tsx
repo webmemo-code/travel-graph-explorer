@@ -7,7 +7,7 @@ import { TOUR, stopFor, tourLayout, type TourLayout } from './tour';
 import { postKey } from './data/globe';
 import { readSelect, withParam, withSelect } from './hud/deeplink';
 import { CoveragePanel } from './hud/CoveragePanel';
-import { SIDES, defaultOrder, isCoverageFilter, isGapScope, unlinkedPosts, type CoverageFilter, type CoverageOrder, type GapScope, type Side } from './data/coverage';
+import { SIDES, defaultOrder, gapViewFor, isCoverageFilter, isGapScope, unlinkedPosts, type CoverageFilter, type CoverageOrder, type GapScope, type GapView, type Side } from './data/coverage';
 import { loadAtlas, type Atlas } from './data/atlas';
 import { agentRows, botName, citiesReady, demoLive, fetchLive, fetchResolver, LIVE_POLL_MS, tierOf, type LiveBySite, type LiveSnapshot } from './data/live';
 import { AgentsPanel } from './hud/AgentsPanel';
@@ -126,13 +126,14 @@ function Viewer({ graph }: { graph: Graph }) {
   };
   // ?unlinked=en|de|both with ?select=<entity>: the details list that blog's unlinked articles (#230),
   // whatever blog the globe shows. It belongs to one entity and ends with its selection.
-  const [gapView, setGapView] = useState<{ key: string; scope: GapScope } | null>(() => {
+  const [gapView, setGapView] = useState<GapView | null>(() => {
     const scope = new URLSearchParams(location.search).get('unlinked');
     return selected && isGapScope(scope) && graph.nodes.some((n) => n.key === selected) ? { key: selected, scope } : null;
   });
-  const gapScope = gapView && gapView.key === selected ? gapView.scope : null;
+  const gapHere = gapViewFor(gapView, selected);
+  const gapScope = gapHere?.scope ?? null;
   useEffect(() => {
-    setGapView((v) => (v && v.key !== selected ? null : v));
+    setGapView((v) => gapViewFor(v, selected));
   }, [selected]);
   useEffect(() => {
     window.history.replaceState(window.history.state, '', withParam(location.href, 'unlinked', gapScope));
@@ -846,7 +847,7 @@ function Viewer({ graph }: { graph: Graph }) {
   );
   const detailsEl = noTour && (
     <>
-      {node && <Details node={node} gapScope={gapScope} onGapScope={coverage === 'unlinked' || gapScope ? (scope) => setGapView(scope && { key: node.key, scope }) : undefined} graph={graph} mode={mode} byKey={byKey} onPick={setSelected} atlas={atlas} close={closeEl} />}
+      {node && <Details node={node} gapScope={gapScope} onGapScope={coverage === 'unlinked' || gapHere ? (scope) => setGapView({ key: node.key, scope }) : undefined} graph={graph} mode={mode} byKey={byKey} onPick={setSelected} atlas={atlas} close={closeEl} />}
       {post && <Article post={post} pair={post.pair ? posts.get(`post:${post.pair}`) : undefined} byKey={byKey} onPick={setSelected} photo={photoSrc[selected!]} close={closeEl} />}
       {need && <Need cluster={need} graph={graph} mode={mode} onPick={setSelected} close={closeEl} />}
       {info && (

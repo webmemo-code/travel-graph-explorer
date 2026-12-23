@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverageRows, defaultOrder, filterCounts, filterRows, isCoverageFilter, isGapScope, sortRows, unlinkedPosts } from './coverage';
+import { coverageRows, defaultOrder, filterCounts, filterRows, gapViewFor, isCoverageFilter, isGapScope, sortRows, unlinkedPosts } from './coverage';
 import type { Graph, GraphNode, SiteStats } from './types';
 
 const s = (status: SiteStats['status'], posts: number, subtree = posts): SiteStats => ({ status, posts, subtree, perf: 'none' });
@@ -87,6 +87,13 @@ describe('unlinked articles (#230)', () => {
   it('lists the articles behind a count', () => {
     for (const r of rows) for (const side of ['en', 'de'] as const) expect(unlinkedPosts(g, side, r.node.key)).toHaveLength(r.gap[side]);
     expect(unlinkedPosts(g, 'de', 'places/b').map((p) => p.id)).toEqual([4, 5, 6]);
+  });
+  it('keeps the view through All articles and ends it with the selection (#232)', () => {
+    const all = gapViewFor({ key: 'places/b', scope: null }, 'places/b');
+    expect(all).toEqual({ key: 'places/b', scope: null }); // the choice of scope stays, so the way back does
+    expect(gapViewFor(all && { ...all, scope: 'de' }, 'places/b')?.scope).toBe('de');
+    expect(gapViewFor(all, 'places/a')).toBeNull();
+    expect(gapViewFor(all, null)).toBeNull();
   });
   it('accepts only known scopes from a URL', () => {
     expect(['en', 'de', 'both', 'fr', null].map(isGapScope)).toEqual([true, true, true, false, false]);

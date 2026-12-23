@@ -17,6 +17,10 @@ export const SIDES: Record<Side, { site: SiteKey; label: string; other: string }
 /** Which unlinked articles the details panel lists (#230), whatever blog the globe shows. */
 export type GapScope = Side | 'both';
 export const isGapScope = (v: string | null): v is GapScope => v === 'en' || v === 'de' || v === 'both';
+/** The review of one entity's unlinked articles. `scope: null` lists all its articles, and the choice of scope stays (#232). */
+export type GapView = { key: string; scope: GapScope | null };
+/** The view while its entity stays selected; any other selection, or none, ends it. */
+export const gapViewFor = (view: GapView | null, selected: string | null): GapView | null => (view && view.key === selected ? view : null);
 
 /**
  * A blog's articles tagged with `key` that name no counterpart on the other blog (#230). No link
