@@ -36,16 +36,19 @@ from the index.
 
 Before anything is written, the build checks the snapshot: both blogs are
 present and their article counts match the header, every article has a title
-and a URL on its own blog, every entity exists in the graph, and every
-counterpart is an article on the other blog. Any failure stops the build with
+and a URL on its own blog, every entity exists in the graph, every
+connection between entities has both ends, and every counterpart is an
+article on the other blog. Any failure stops the build with
 the full list of problems. The deploy is then skipped and the last good
 version stays online.
 
 The nightly job runs the same checks before it commits anything
 (`pnpm check:snapshot` here, and the same rules in entity-map), and it also
 refuses a snapshot in which a blog has lost more than a tenth of its
-articles, which is what an interrupted export looks like. A failed night
-leaves the previous snapshot in place.
+articles, which is what an interrupted export looks like. It also refuses one
+in which too many articles have lost their Markdown link or coordinates,
+compared with the previous snapshot and with each blog's last complete one, so
+small losses cannot add up over several nights. A failed night leaves the previous snapshot in place.
 
 ## Authored pages
 
