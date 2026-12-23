@@ -1,0 +1,876 @@
+{
+  "schema": "okf-discovery/result@2",
+  "method": "okf-discovery/2 index-entry ranking, full budget",
+  "set": "hard",
+  "run_at": "2026-12-23T20:06:39.889Z",
+  "label": "after entity-map#654 (German need folders)",
+  "budget": 25,
+  "summary": {
+    "travelmemo": {
+      "questions": 10,
+      "evaluable": 10,
+      "incomplete": 0,
+      "found": 10,
+      "unanswered": 0,
+      "top1": 5,
+      "top3": 8,
+      "first_hit_fetches": 27,
+      "first_hit_bytes": 359277,
+      "other_top_folder": 0
+    },
+    "travelmemo:gap": {
+      "questions": 4,
+      "evaluable": 4,
+      "incomplete": 0,
+      "found": 4,
+      "unanswered": 0,
+      "top1": 2,
+      "top3": 4,
+      "first_hit_fetches": 12,
+      "first_hit_bytes": 157288,
+      "other_top_folder": 0
+    },
+    "all": {
+      "questions": 20,
+      "evaluable": 20,
+      "incomplete": 0,
+      "found": 20,
+      "unanswered": 0,
+      "top1": 13,
+      "top3": 17,
+      "first_hit_fetches": 72,
+      "first_hit_bytes": 789743,
+      "other_top_folder": 0
+    },
+    "reisememo": {
+      "questions": 10,
+      "evaluable": 10,
+      "incomplete": 0,
+      "found": 10,
+      "unanswered": 0,
+      "top1": 8,
+      "top3": 9,
+      "first_hit_fetches": 45,
+      "first_hit_bytes": 430466,
+      "other_top_folder": 0
+    },
+    "reisememo:gap": {
+      "questions": 4,
+      "evaluable": 4,
+      "incomplete": 0,
+      "found": 4,
+      "unanswered": 0,
+      "top1": 4,
+      "top3": 4,
+      "first_hit_fetches": 21,
+      "first_hit_bytes": 201037,
+      "other_top_folder": 0
+    },
+    "travelmemo:control": {
+      "questions": 6,
+      "evaluable": 6,
+      "incomplete": 0,
+      "found": 6,
+      "unanswered": 0,
+      "top1": 3,
+      "top3": 4,
+      "first_hit_fetches": 15,
+      "first_hit_bytes": 201989,
+      "other_top_folder": 0
+    },
+    "reisememo:control": {
+      "questions": 6,
+      "evaluable": 6,
+      "incomplete": 0,
+      "found": 6,
+      "unanswered": 0,
+      "top1": 4,
+      "top3": 5,
+      "first_hit_fetches": 24,
+      "first_hit_bytes": 229429,
+      "other_top_folder": 0
+    }
+  },
+  "results": [
+    {
+      "id": "morteratsch-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "switzerland/hiking/morteratsch-glacier-winter-hike.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 39322
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 118802,
+        "documents": 268
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "morteratsch-glacier-winter-hike.md",
+          "folder": "switzerland/hiking",
+          "score": 5
+        },
+        {
+          "file": "eiger-moench-jungfrau-bernese-oberland-panorama-in-the-swiss-alps.md",
+          "folder": "switzerland/hiking/mountain-lake-hike",
+          "score": 4
+        },
+        {
+          "file": "sunny-afternoon-rapperswil-switzerland.md",
+          "folder": "switzerland/hiking/mountain-lake-hike",
+          "score": 4
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "morteratsch-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "schweiz/wanderungen/graubuenden/morteratschgletscher-winterwanderung.md",
+      "first_hit": {
+        "fetches": 8,
+        "bytes": 61545
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 127048,
+        "documents": 304
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "morteratschgletscher-winterwanderung.md",
+          "folder": "schweiz/wanderungen/graubuenden",
+          "score": 4
+        },
+        {
+          "file": "winterwanderung-laax-vorab-kretenwanderung.md",
+          "folder": "schweiz/wintersport",
+          "score": 4
+        },
+        {
+          "file": "einsiedeln-winterwanderung-chatzenstrick.md",
+          "folder": "schweiz/wanderungen",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "fluhalp-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "switzerland/dining/winter-hike-fluhalp-matterhorn.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 39322
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 118802,
+        "documents": 268
+      },
+      "rank": 2,
+      "top1": false,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "morteratsch-glacier-winter-hike.md",
+          "folder": "switzerland/hiking",
+          "score": 4
+        },
+        {
+          "file": "winter-hike-fluhalp-matterhorn.md",
+          "folder": "switzerland/dining",
+          "score": 4
+        },
+        {
+          "file": "sunny-afternoon-rapperswil-switzerland.md",
+          "folder": "switzerland/hiking/mountain-lake-hike",
+          "score": 4
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "fluhalp-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "schweiz/ausfluege/fluhalp-winterwanderung-matterhorn.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 42650
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 127048,
+        "documents": 304
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "fluhalp-winterwanderung-matterhorn.md",
+          "folder": "schweiz/ausfluege",
+          "score": 5
+        },
+        {
+          "file": "heliskiing-air-zermatt-matterhorn-rothorn.md",
+          "folder": "schweiz",
+          "score": 3
+        },
+        {
+          "file": "einsiedeln-winterwanderung-chatzenstrick.md",
+          "folder": "schweiz/wanderungen",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "weissenberge-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "switzerland/hiking/hiking-tour-glarus-weissenberge-staefeli.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 39322
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 118802,
+        "documents": 268
+      },
+      "rank": 2,
+      "top1": false,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "hiking-tour-glarus-ennenda-holzflue.md",
+          "folder": "switzerland/hiking",
+          "score": 4
+        },
+        {
+          "file": "hiking-tour-glarus-weissenberge-staefeli.md",
+          "folder": "switzerland/hiking",
+          "score": 4
+        },
+        {
+          "file": "day-hike-vitznau-rigi-scheidegg.md",
+          "folder": "switzerland/hiking",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "weissenberge-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "schweiz/wanderungen/rundwanderung-glarus-weissenberge-staefeli.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 42650
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 127048,
+        "documents": 304
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "rundwanderung-glarus-weissenberge-staefeli.md",
+          "folder": "schweiz/wanderungen",
+          "score": 4
+        },
+        {
+          "file": "baumwipfelpfad-mogelsberg-rundwanderung-degersheim.md",
+          "folder": "schweiz/wanderungen",
+          "score": 3
+        },
+        {
+          "file": "buergenstock-wandertipp-haemmetschwand-lift.md",
+          "folder": "schweiz/wanderungen",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "holzflue-en",
+      "site": "travelmemo",
+      "kind": "gap",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "switzerland/hiking/hiking-tour-glarus-ennenda-holzflue.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 39322
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 118802,
+        "documents": 268
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "hiking-tour-glarus-ennenda-holzflue.md",
+          "folder": "switzerland/hiking",
+          "score": 5
+        },
+        {
+          "file": "day-hike-vitznau-rigi-scheidegg.md",
+          "folder": "switzerland/hiking",
+          "score": 3
+        },
+        {
+          "file": "eiger-panorama-trail-bachalpsee-bussalp.md",
+          "folder": "switzerland/hiking",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "holzflue-de",
+      "site": "reisememo",
+      "kind": "gap",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "schweiz/wanderungen/glarus/glarus-rundwanderung-ennenda-holzflue.md",
+      "first_hit": {
+        "fetches": 7,
+        "bytes": 54192
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 127048,
+        "documents": 304
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "glarus-rundwanderung-ennenda-holzflue.md",
+          "folder": "schweiz/wanderungen/glarus",
+          "score": 4
+        },
+        {
+          "file": "hulftegg-schnebelhorn-wanderung.md",
+          "folder": "schweiz/wanderungen",
+          "score": 3
+        },
+        {
+          "file": "wanderung-chuebodensee-glarnerland.md",
+          "folder": "schweiz/wanderungen/glarus",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "mythen-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "switzerland/hiking/climbing-grosser-mythen-hiking.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 39322
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 118802,
+        "documents": 268
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "climbing-grosser-mythen-hiking.md",
+          "folder": "switzerland/hiking",
+          "score": 3
+        },
+        {
+          "file": "day-hike-vitznau-rigi-scheidegg.md",
+          "folder": "switzerland/hiking",
+          "score": 3
+        },
+        {
+          "file": "eiger-panorama-trail-bachalpsee-bussalp.md",
+          "folder": "switzerland/hiking",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "mythen-de",
+      "site": "reisememo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "schweiz/wanderungen/schwyz/grosser-mythen-wanderung-schwyz.md",
+      "first_hit": {
+        "fetches": 4,
+        "bytes": 45778
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 127048,
+        "documents": 304
+      },
+      "rank": 2,
+      "top1": false,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "etzel-wanderung.md",
+          "folder": "schweiz/wanderungen/schwyz",
+          "score": 3
+        },
+        {
+          "file": "grosser-mythen-wanderung-schwyz.md",
+          "folder": "schweiz/wanderungen/schwyz",
+          "score": 3
+        },
+        {
+          "file": "sattel-hochstuckli-rundwanderung.md",
+          "folder": "schweiz/wanderungen/schwyz",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "glacier-express-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "switzerland/glacier-express-stmoritz-zermatt.md",
+      "first_hit": {
+        "fetches": 2,
+        "bytes": 34607
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 118802,
+        "documents": 268
+      },
+      "rank": 4,
+      "top1": false,
+      "top3_hit": false,
+      "top3": [
+        {
+          "file": "4-vallees-winter-wonderland-in-valais.md",
+          "folder": "switzerland",
+          "score": 3
+        },
+        {
+          "file": "goldenpass-panoramic-train.md",
+          "folder": "switzerland",
+          "score": 3
+        },
+        {
+          "file": "morteratsch-glacier-winter-hike.md",
+          "folder": "switzerland/hiking",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "glacier-express-de",
+      "site": "reisememo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "schweiz/panoramazuege/glacier-express-stmoritz-zermatt.md",
+      "first_hit": {
+        "fetches": 10,
+        "bytes": 76220
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 138975,
+        "documents": 320
+      },
+      "rank": 40,
+      "top1": false,
+      "top3_hit": false,
+      "top3": [
+        {
+          "file": "bernina-express-chur-stmoritz-tirano.md",
+          "folder": "schweiz/panoramazuege",
+          "score": 4
+        },
+        {
+          "file": "4-vallees-wallis.md",
+          "folder": "schweiz/wintersport",
+          "score": 3
+        },
+        {
+          "file": "belalp-wallis-winterwandern.md",
+          "folder": "schweiz/wintersport",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "gordes-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "france/gordes-tips-provence.md",
+      "first_hit": {
+        "fetches": 2,
+        "bytes": 30312
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 96545,
+        "documents": 226
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "gordes-tips-provence.md",
+          "folder": "france",
+          "score": 4
+        },
+        {
+          "file": "les-baux-de-provence-saint-remy-alpilles.md",
+          "folder": "france",
+          "score": 4
+        },
+        {
+          "file": "saint-tropez-ramatuelle-gassin-port-grimaud.md",
+          "folder": "france",
+          "score": 2
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "gordes-de",
+      "site": "reisememo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "frankreich/gordes-tipps-provence.md",
+      "first_hit": {
+        "fetches": 2,
+        "bytes": 24291
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 96597,
+        "documents": 245
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "gordes-tipps-provence.md",
+          "folder": "frankreich",
+          "score": 3
+        },
+        {
+          "file": "les-baux-de-provence-saint-remy-alpilles.md",
+          "folder": "frankreich",
+          "score": 3
+        },
+        {
+          "file": "saint-tropez-ramatuelle-gassin-port-grimaud.md",
+          "folder": "frankreich",
+          "score": 2
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "gili-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "maldives/gili-lankanfushi-barefoot-paradise-maldives.md",
+      "first_hit": {
+        "fetches": 2,
+        "bytes": 30361
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 96545,
+        "documents": 226
+      },
+      "rank": 2,
+      "top1": false,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "farewell-nine-years-maldives.md",
+          "folder": "maldives",
+          "score": 2
+        },
+        {
+          "file": "gili-lankanfushi-barefoot-paradise-maldives.md",
+          "folder": "maldives",
+          "score": 2
+        },
+        {
+          "file": "hospitality-gili-lankanfushi.md",
+          "folder": "maldives",
+          "score": 2
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "gili-de",
+      "site": "reisememo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "malediven/gili-lankanfushi-barfuss-resort-malediven.md",
+      "first_hit": {
+        "fetches": 2,
+        "bytes": 26048
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 96597,
+        "documents": 245
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "gili-lankanfushi-barfuss-resort-malediven.md",
+          "folder": "malediven",
+          "score": 4
+        },
+        {
+          "file": "mirihi-malediven-tauchen-wasservilla.md",
+          "folder": "malediven",
+          "score": 3
+        },
+        {
+          "file": "abschied-9-jahre-malediven.md",
+          "folder": "malediven",
+          "score": 2
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "kulala-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "namibia/lodging/little-kulala-luxury-camp-namibia-desert.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 32317
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 96633,
+        "documents": 227
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "little-kulala-luxury-camp-namibia-desert.md",
+          "folder": "namibia/lodging",
+          "score": 3
+        },
+        {
+          "file": "wolwedans-dunes-lodge-namibrand.md",
+          "folder": "namibia/lodging",
+          "score": 3
+        },
+        {
+          "file": "rhino-safari.md",
+          "folder": "namibia",
+          "score": 2
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "kulala-de",
+      "site": "reisememo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "namibia/hotels/little-kulala-wilderness-camp-namib-wueste.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 26444
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 95986,
+        "documents": 241
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "little-kulala-wilderness-camp-namib-wueste.md",
+          "folder": "namibia/hotels",
+          "score": 4
+        },
+        {
+          "file": "namibia-rundreise-reisetipps-safari.md",
+          "folder": "namibia",
+          "score": 3
+        },
+        {
+          "file": "wolwedans-dunes-lodge-namibrand.md",
+          "folder": "namibia/hotels",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "oitavos-en",
+      "site": "travelmemo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "portugal/lodging/oitavos-design-hotel-golf-cascais-lisbon.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 35070
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 98287,
+        "documents": 228
+      },
+      "rank": 4,
+      "top1": false,
+      "top3_hit": false,
+      "top3": [
+        {
+          "file": "golf-hotel-cascais-lisbon-onyria-marinha.md",
+          "folder": "portugal/lodging",
+          "score": 4
+        },
+        {
+          "file": "boutique-hotel-golf-tour-lisbon.md",
+          "folder": "portugal",
+          "score": 3
+        },
+        {
+          "file": "golf-algarve-vila-valverde-portugal.md",
+          "folder": "portugal",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    },
+    {
+      "id": "oitavos-de",
+      "site": "reisememo",
+      "kind": "control",
+      "complete": true,
+      "failed": [],
+      "found": true,
+      "path": "portugal/hotels/design-hotel-oitavos-cascais.md",
+      "first_hit": {
+        "fetches": 3,
+        "bytes": 30648
+      },
+      "scan": {
+        "fetches": 25,
+        "bytes": 96400,
+        "documents": 241
+      },
+      "rank": 1,
+      "top1": true,
+      "top3_hit": true,
+      "top3": [
+        {
+          "file": "design-hotel-oitavos-cascais.md",
+          "folder": "portugal/hotels",
+          "score": 4
+        },
+        {
+          "file": "golfplatz-lissabon-cascais-estoril-golf.md",
+          "folder": "portugal",
+          "score": 3
+        },
+        {
+          "file": "golf-hotel-boutique-hotel-rundreise-lissabon.md",
+          "folder": "portugal/hotels",
+          "score": 3
+        }
+      ],
+      "other_top_folder": 0
+    }
+  ]
+}
