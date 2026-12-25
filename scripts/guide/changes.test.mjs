@@ -92,6 +92,14 @@ describe('shared changes (#231)', () => {
     const after = graph({ status: { a: {}, b: {}, c: {}, fresh: {} }, parents: [['a', 'c'], ['a', 'b'], ['b', 'a'], ['fresh', 'a']] });
     expect(sharedChanges(before, after)).toEqual({ added: ['fresh'], removed: [{ key: 'gone', label: { en: 'gone', de: 'gone' } }], reparented: ['b'] });
   });
+  it('reports a deletion as the only change, and beside a changed entity', () => {
+    const post = ['travelmemo', 1, ['gone']];
+    const before = on('2026-12-20', { status: { a: {}, gone: {} }, posts: [post] });
+    const removed = [{ key: 'gone', label: { en: 'gone', de: 'gone' } }];
+    const run = (current) => buildChanges(current, findBaselines(current, feed(before), 30), 30);
+    expect(run(on('2027-02-01'))).toMatchObject({ entities: {}, removed });
+    expect(run(on('2027-02-01', { posts: [['travelmemo', 1, ['a']]] }))).toMatchObject({ entities: { a: { travelmemo: { added: 1, removed: 0, links: 0 } } }, removed });
+  });
   it('dates a reparenting between two blog baselines by the snapshot both share', () => {
     // EN is complete only on the 20th, DE on the 24th too; the parent changed on the 22nd.
     const status = { a: {}, b: {} };
@@ -128,7 +136,8 @@ describe.skipIf(shallow)('the bulk tag change of December 2026', () => {
   });
 });
 
-describe('build-changes CLI', () => {
+// Git and Node start several times per test, which can pass the default five seconds on Windows.
+describe('build-changes CLI', { timeout: 30_000 }, () => {
   let tmp;
   const cli = join(root, 'scripts/build-changes.mjs');
   const git = (dir, ...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { stdio: 'pipe' });

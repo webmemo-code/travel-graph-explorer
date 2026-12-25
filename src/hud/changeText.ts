@@ -22,7 +22,17 @@ const stateText = (s: ChangeState, n: number, one: string, many: string): string
   return n ? `${n} ${n === 1 ? one : many} changed since ${day}` : `no changes since ${day}`;
 };
 
-/** One line per comparison: each blog's, then the parents both blogs share. */
+/**
+ * How many entities the filter reports: the changed rows, and the entities no longer in the
+ * ontology, which have no row (Astra on #239). Null without any baseline, where a 0 would read as
+ * "nothing changed".
+ */
+export function changeTotal(changes: Changes | null | undefined): number | null {
+  if (!changes || ![...Object.values(changes.sites), changes.shared].some((s) => s.state === 'ok')) return null;
+  return Object.keys(changes.entities).length + changes.removed.length;
+}
+
+/** One line per comparison: each blog's, the parents both blogs share, and removed entities when there are any. */
 export function changeStates(changes: Changes | null): { name: string; text: string }[] {
   if (!changes) return [{ name: 'EN, DE', text: 'comparison unavailable' }];
   const entities = Object.values(changes.entities);
@@ -32,6 +42,9 @@ export function changeStates(changes: Changes | null): { name: string; text: str
       return { name: label, text: stateText(changes.sites[site], entities.filter((e) => e[site]).length, 'entity', 'entities') };
     }),
     { name: 'Parents', text: stateText(changes.shared, entities.filter((e) => e.parents).length, 'entity', 'entities') },
+    ...(changes.removed.length && changes.shared.state === 'ok'
+      ? [{ name: 'Removed', text: `${changes.removed.length} ${changes.removed.length === 1 ? 'entity' : 'entities'} since ${dayLabel(changes.shared.since) ?? changes.shared.since}, listed below the table` }]
+      : []),
   ];
 }
 

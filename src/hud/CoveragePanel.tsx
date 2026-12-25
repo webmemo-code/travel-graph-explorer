@@ -1,7 +1,7 @@
 import { useMemo, useRef, type KeyboardEvent } from 'react';
 import { COVERAGE_FILTERS, SIDES, STATUS_MARK, coverageRows, filterCounts, filterRows, filterShows, sortRows, type CoverageFilter, type CoverageOrder, type CoverageRow, type CoverageSort, type GapScope, type Side } from '../data/coverage';
 import type { Changes, Graph, SiteMode, SiteStats } from '../data/types';
-import { changeParts, changeStates, changesLabel, unchangedText } from './changeText';
+import { changeParts, changeStates, changeTotal, changesLabel, unchangedText } from './changeText';
 import { HEALTH_MARK, healthRows } from './snapshotHealth';
 import { PanelHead } from './PanelHead';
 
@@ -138,8 +138,6 @@ export function CoveragePanel({ graph, changes, compact, mode, filter, onFilter,
   const all = useMemo(() => coverageRows(graph, changes), [graph, changes]);
   const counts = useMemo(() => filterCounts(all), [all]);
   const rows = useMemo(() => sortRows(filterRows(all, filter), sort.by, sort.dir, lang, shows), [all, filter, sort, lang, shows]);
-  // Without any baseline a 0 would read as "nothing changed".
-  const comparable = !!changes && [...Object.values(changes.sites), changes.shared].some((s) => s.state === 'ok');
   const body = useRef<HTMLTableSectionElement>(null);
 
   const onSort = (by: CoverageSort) => {
@@ -173,7 +171,7 @@ export function CoveragePanel({ graph, changes, compact, mode, filter, onFilter,
       <div className="cov-filters" role="group" aria-label="Filter">
         {COVERAGE_FILTERS.map((f) => (
           <button key={f.key} className={`${filter === f.key ? 'on' : ''}${f.key === 'changed' ? ' dated' : ''}`} aria-pressed={filter === f.key} title={f.title} onClick={() => onFilter(f.key)}>
-            {f.key === 'changed' ? changesLabel(changes) : f.label} <b>{f.key === 'changed' && !comparable ? '–' : counts[f.key]}</b>
+            {f.key === 'changed' ? changesLabel(changes) : f.label} <b>{f.key === 'changed' ? (changeTotal(changes) ?? '–') : counts[f.key]}</b>
           </button>
         ))}
       </div>
