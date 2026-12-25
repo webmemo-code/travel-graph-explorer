@@ -33,21 +33,25 @@ export function healthRows(graph: Pick<Graph, 'sites'>): HealthRow[] {
     const unreached = c.expected - c.checked - c.failed;
     const counts = [
       `${c.confirmed}/${c.expected} OKF confirmed`,
-      `${c.failed} failed`,
+      ...(c.failed > 0 ? [`${c.failed} failed`] : []),
       ...(unreached > 0 ? [`${unreached} not reached`] : []),
       ...(c.no_document > 0 ? [`${c.no_document} without a document`] : []),
       ...(c.excluded > 0 ? [`${c.excluded} excluded`] : []),
     ].join(' · ');
     const last = dayLabel(c.last_complete);
+    // Only an explicit false is complete, as in scripts/guide/lib.mjs.
+    const state = c.incomplete === false ? 'complete' : 'incomplete';
+    const checked = `Checked ${dayLabel(c.as_of) ?? 'on an unknown date'}`;
     return {
       key,
       name,
       lang,
-      // Only an explicit false is complete, as in scripts/guide/lib.mjs.
-      state: c.incomplete === false ? 'complete' : 'incomplete',
+      state,
       counts,
-      dates: `Checked ${dayLabel(c.as_of) ?? 'on an unknown date'} · ${last ? `last complete ${last}` : 'no complete check recorded'}`,
-      gps: `Photo location: ${c.with_gps} public · ${c.no_public_gps} no public GPS`,
+      // A complete check is its own last complete one; the earlier date matters only after a failure.
+      dates: state === 'complete' ? checked : `${checked} · ${last ? `last complete ${last}` : 'no complete check recorded'}`,
+      // Of the documents read: most photos without a location never carried one, so nothing says "withheld".
+      gps: `Photo location: ${c.with_gps} of ${c.confirmed} articles`,
     };
   });
 }

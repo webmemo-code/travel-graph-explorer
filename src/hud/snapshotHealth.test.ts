@@ -9,7 +9,7 @@ const partial: OkfCoverage = { as_of: '2026-12-23', last_complete: '2026-12-22',
 describe('healthRows (#192)', () => {
   it('shows an incomplete blog beside a complete one', () => {
     const [en, de] = healthRows({ sites: [site('travelmemo', complete), site('reisememo', partial)] });
-    expect(en).toMatchObject({ state: 'complete', counts: '490/490 OKF confirmed · 0 failed', dates: 'Checked 23 Dec 2026 · last complete 23 Dec 2026' });
+    expect(en).toMatchObject({ state: 'complete', counts: '490/490 OKF confirmed', dates: 'Checked 23 Dec 2026' });
     expect(de).toMatchObject({ state: 'incomplete', counts: '685/696 OKF confirmed · 11 failed', dates: 'Checked 23 Dec 2026 · last complete 22 Dec 2026' });
   });
 
@@ -17,15 +17,15 @@ describe('healthRows (#192)', () => {
     expect(healthRows({ sites: [site('travelmemo')] })[0]).toMatchObject({ state: 'unrecorded', dates: null, gps: null });
   });
 
-  it('keeps missing public GPS apart from failed fetches', () => {
+  it('counts photo locations among the documents read, apart from failed fetches', () => {
     const [de] = healthRows({ sites: [site('reisememo', partial)] });
-    expect(de.gps).toBe('Photo location: 360 public · 325 no public GPS');
+    expect(de.gps).toBe('Photo location: 360 of 685 articles');
     expect(de.gps).not.toMatch(/failed/);
   });
 
   it('names articles without a document, unreached ones and a missing complete date', () => {
     const [de] = healthRows({ sites: [site('reisememo', { ...partial, last_complete: null, checked: 600, confirmed: 597, no_document: 3, failed: 0 })] });
-    expect(de.counts).toBe('597/696 OKF confirmed · 0 failed · 96 not reached · 3 without a document');
+    expect(de.counts).toBe('597/696 OKF confirmed · 96 not reached · 3 without a document');
     expect(de.dates).toMatch(/no complete check recorded/);
     expect(de.state).toBe('incomplete');
   });

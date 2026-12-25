@@ -152,7 +152,8 @@ panel as before. Its "Delivery trace" lists what the snapshot records about
 the article (page, translation, OKF document, tags, photo location); checks
 the export does not publish yet read "not checked yet". The Coverage panel
 opens with each blog's nightly OKF check from `graph.json`: complete or
-incomplete, confirmed and failed counts, and the last complete date.
+incomplete, the confirmed count and the check date. Failed articles and the
+last complete date appear only when a check was incomplete.
 `?coverage=unlinked` lists entities by their articles without a linked
 counterpart on the other blog. Each count opens those articles, also when the
 globe shows the other blog; `?select=<entity>&unlinked=en|de|both` shares that
