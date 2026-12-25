@@ -7,7 +7,7 @@ import { TOUR, stopFor, tourLayout, type TourLayout } from './tour';
 import { postKey } from './data/globe';
 import { readSelect, withParam, withSelect } from './hud/deeplink';
 import { CoveragePanel } from './hud/CoveragePanel';
-import { SIDES, defaultOrder, gapViewFor, isCoverageFilter, isGapScope, unlinkedPosts, type CoverageFilter, type CoverageOrder, type GapScope, type GapView, type Side } from './data/coverage';
+import { SIDES, defaultOrder, filterShows, gapViewFor, isCoverageFilter, isGapScope, unlinkedPosts, type CoverageFilter, type CoverageOrder, type GapScope, type GapView, type Side } from './data/coverage';
 import { loadAtlas, type Atlas } from './data/atlas';
 import { agentRows, botName, citiesReady, demoLive, fetchLive, fetchResolver, LIVE_POLL_MS, tierOf, type LiveBySite, type LiveSnapshot } from './data/live';
 import { AgentsPanel } from './hud/AgentsPanel';
@@ -26,7 +26,7 @@ import { enqueue, headListed, mayFly, nextFollow, visitorOf, type Baseline, type
 import { READER_COLOR, TIER_COLORS } from './three/live';
 import { installSound, sound } from './sound';
 import { CLASS_COLORS, CLASS_NAMES, PERF_RANK, cooccurring, descendants, labelFor, needKey, needOf, placeTree, postsFor, postsForNeed, slugTitle, statsFor } from './data/model';
-import type { Graph, GraphNode, GraphPost, Perf, SiteKey, SiteMode, SystemNumbers } from './data/types';
+import type { Changes, Graph, GraphNode, GraphPost, Perf, SiteKey, SiteMode, SystemNumbers } from './data/types';
 
 const PERF_TEXT: Record<Perf, string> = {
   top10: 'Top 10% in search',
@@ -120,10 +120,23 @@ function Viewer({ graph }: { graph: Graph }) {
   // sheet is open, and the review must resume where it was (Codex on #211).
   const [coverageSort, setCoverageSort] = useState<CoverageOrder>(() => defaultOrder(coverage ?? 'all'));
   const pickFilter = (f: CoverageFilter) => {
-    // The unlinked filter shows other numbers in the blog columns, so it opens with its own order.
-    if (f === 'unlinked' || coverage === 'unlinked' || coverageSort.by === 'gap') setCoverageSort(defaultOrder(f));
+    // The unlinked and changed filters show other numbers in the blog columns, so each opens with its own order.
+    if (filterShows(f) !== 'stats' || (coverage && filterShows(coverage) !== 'stats') || coverageSort.by === 'total') setCoverageSort(defaultOrder(f));
     setCoverage(f);
   };
+  // What changed since an earlier snapshot (#231), written by the build and read when Coverage first
+  // opens: undefined while loading, null when it cannot be read (the dev server has no such file).
+  const changesRequested = useRef(false);
+  const [changes, setChanges] = useState<Changes | null | undefined>(undefined);
+  const coverageOpen = coverage !== null;
+  useEffect(() => {
+    if (!coverageOpen || changesRequested.current) return;
+    changesRequested.current = true;
+    fetch('changes.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c: Changes | null) => setChanges(c?.schema === 'ontology-cube/changes@1' ? c : null))
+      .catch(() => setChanges(null));
+  }, [coverageOpen]);
   // ?unlinked=en|de|both with ?select=<entity>: the details list that blog's unlinked articles (#230),
   // whatever blog the globe shows. It belongs to one entity and ends with its selection.
   const [gapView, setGapView] = useState<GapView | null>(() => {
@@ -885,6 +898,7 @@ function Viewer({ graph }: { graph: Graph }) {
   const coverageEl = coverage !== null && (
     <CoveragePanel
       graph={graph}
+      changes={changes}
       compact={mobile}
       mode={mode}
       filter={coverage}

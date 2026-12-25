@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { coverageRows, defaultOrder, filterCounts, filterRows, gapViewFor, isCoverageFilter, isGapScope, sortRows, unlinkedPosts } from './coverage';
-import type { Graph, GraphNode, SiteStats } from './types';
+import { coverageRows, defaultOrder, filterCounts, filterRows, filterShows, gapViewFor, isCoverageFilter, isGapScope, sortRows, unlinkedPosts } from './coverage';
+import type { Changes, Graph, GraphNode, SiteStats } from './types';
 
 const s = (status: SiteStats['status'], posts: number, subtree = posts): SiteStats => ({ status, posts, subtree, perf: 'none' });
 const node = (key: string, en: string, sites: GraphNode['sites'], de = en): GraphNode =>
@@ -32,7 +32,7 @@ describe('coverage rows (#192)', () => {
   });
 
   it('counts each filter', () => {
-    expect(filterCounts(rows)).toEqual({ all: 5, 'en-orphan': 1, 'de-orphan': 1, thin: 1, differs: 3, unlinked: 0 });
+    expect(filterCounts(rows)).toEqual({ all: 5, 'en-orphan': 1, 'de-orphan': 1, thin: 1, differs: 3, unlinked: 0, changed: 0 });
   });
 
   it('sorts a blog column weakest first, a missing blog before an orphan', () => {
@@ -80,9 +80,9 @@ describe('unlinked articles (#230)', () => {
   });
   it('opens with the largest combined gap, and sorts each blog by its own count', () => {
     const { by, dir } = defaultOrder('unlinked');
-    expect(keys(sortRows(rows, by, dir, 'en', true))).toEqual(['places/b', 'places/a']);
-    expect(keys(sortRows(rows, 'en', 'desc', 'en', true))).toEqual(['places/a', 'places/b']);
-    expect(keys(sortRows(rows, 'de', 'desc', 'en', true))).toEqual(['places/b', 'places/a']);
+    expect(keys(sortRows(rows, by, dir, 'en', 'gap'))).toEqual(['places/b', 'places/a']);
+    expect(keys(sortRows(rows, 'en', 'desc', 'en', 'gap'))).toEqual(['places/a', 'places/b']);
+    expect(keys(sortRows(rows, 'de', 'desc', 'en', 'gap'))).toEqual(['places/b', 'places/a']);
   });
   it('lists the articles behind a count', () => {
     for (const r of rows) for (const side of ['en', 'de'] as const) expect(unlinkedPosts(g, side, r.node.key)).toHaveLength(r.gap[side]);
@@ -107,5 +107,29 @@ describe('the committed snapshot', () => {
     const counts = filterCounts(coverageRows(JSON.parse(text)));
     expect(counts['en-orphan']).toBeGreaterThan(0);
     expect(counts['de-orphan']).toBeGreaterThan(0);
+  });
+});
+
+describe('changes since an earlier snapshot (#231)', () => {
+  const change = (added: number, removed: number) => ({ added, removed, links: 0 });
+  const changes = {
+    entities: {
+      'places/zermatt': { travelmemo: change(1, 1) },
+      'places/algarve': { reisememo: change(3, 0) },
+      'places/lugano': { parents: true },
+    },
+  } as unknown as Changes;
+  const keys = (rs: ReturnType<typeof coverageRows>) => rs.map((r) => r.node.key);
+  const rows = filterRows(coverageRows(graph, changes), 'changed');
+
+  it('keeps only changed entities, and none before the comparison has loaded', () => {
+    expect(keys(rows)).toEqual(['places/zermatt', 'places/algarve', 'places/lugano']);
+    expect(filterRows(coverageRows(graph), 'changed')).toEqual([]);
+  });
+
+  it('opens with the most changes first, and sorts a blog column by its own changes', () => {
+    const { by, dir } = defaultOrder('changed');
+    expect(keys(sortRows(rows, by, dir, 'en', filterShows('changed')))).toEqual(['places/algarve', 'places/zermatt', 'places/lugano']);
+    expect(keys(sortRows(rows, 'en', 'desc', 'en', 'change'))[0]).toBe('places/zermatt');
   });
 });

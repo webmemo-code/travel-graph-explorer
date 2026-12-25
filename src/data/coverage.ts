@@ -1,12 +1,16 @@
 // Coverage list (#192): each entity's standing on both blogs, side by side, so an
 // editor can find gaps without hunting through the globe. A difference between the
 // blogs is a review candidate, not an error: one blog may cover a place on purpose.
-import type { Graph, GraphNode, GraphPost, SiteKey, SiteStats, Status } from './types';
+import type { Changes, EntityChange, Graph, GraphNode, GraphPost, SiteKey, SiteStats, Status } from './types';
 
-export type CoverageFilter = 'all' | 'en-orphan' | 'de-orphan' | 'thin' | 'differs' | 'unlinked';
-/** `gap` is both blogs' unlinked articles together; it has no column of its own. */
-export type CoverageSort = 'entity' | 'en' | 'de' | 'gap';
+export type CoverageFilter = 'all' | 'en-orphan' | 'de-orphan' | 'thin' | 'differs' | 'unlinked' | 'changed';
+/** `total` is an entity's unlinked articles or changes on both blogs together; it has no column of its own. */
+export type CoverageSort = 'entity' | 'en' | 'de' | 'total';
 export type CoverageOrder = { by: CoverageSort; dir: 'asc' | 'desc' };
+
+/** What the blog columns show under a filter: coverage, unlinked articles (#230) or changes (#231). */
+export type CoverageShows = 'stats' | 'gap' | 'change';
+export const filterShows = (filter: CoverageFilter): CoverageShows => (filter === 'unlinked' ? 'gap' : filter === 'changed' ? 'change' : 'stats');
 
 /** A blog as the list's columns name it, and the blog its articles would link to. */
 export type Side = 'en' | 'de';
@@ -35,6 +39,8 @@ export interface CoverageRow {
   de: SiteStats | null;
   /** Articles on the entity itself without a linked counterpart. An article counts once per entity: never sum rows. */
   gap: Record<Side, number>;
+  /** What changed since the baselines (#231); null when nothing did, or nothing could be compared. */
+  change: EntityChange | null;
   flags: Set<Exclude<CoverageFilter, 'all'>>;
 }
 
@@ -45,6 +51,7 @@ export const COVERAGE_FILTERS: { key: CoverageFilter; label: string; title: stri
   { key: 'thin', label: 'Thin', title: 'Thin on at least one blog' },
   { key: 'differs', label: 'Status differs', title: 'A different status on each blog' },
   { key: 'unlinked', label: 'No EN/DE link', title: 'Articles without a linked counterpart on the other blog' },
+  { key: 'changed', label: 'Changes', title: 'Articles, status, parents or translation links changed since an earlier snapshot' },
 ];
 
 export const isCoverageFilter = (v: string | null): v is CoverageFilter => COVERAGE_FILTERS.some((f) => f.key === v);
@@ -61,8 +68,8 @@ const STATUS_RANK: Record<Status, number> = { hub: 3, covered: 2, thin: 1, orpha
 /** A blog's orphan whose entity has articles on the other blog. */
 const orphanWithOther = (here: SiteStats | null, there: SiteStats | null) => here?.status === 'orphan' && (there?.posts ?? 0) > 0;
 
-/** One row per entity, in snapshot order. */
-export function coverageRows(graph: Graph): CoverageRow[] {
+/** One row per entity, in snapshot order. `changes` arrives after the list opens. */
+export function coverageRows(graph: Graph, changes?: Changes | null): CoverageRow[] {
   const gaps = new Map<string, Record<Side, number>>(graph.nodes.map((n) => [n.key, { en: 0, de: 0 }]));
   for (const p of graph.posts) {
     if (p.pair) continue;
@@ -81,15 +88,17 @@ export function coverageRows(graph: Graph): CoverageRow[] {
     if (en?.status === 'thin' || de?.status === 'thin') flags.add('thin');
     if (en && de && en.status !== de.status) flags.add('differs');
     if (gap.en + gap.de > 0) flags.add('unlinked');
-    return { node, en, de, gap, flags };
+    const change = changes?.entities[node.key] ?? null;
+    if (change) flags.add('changed');
+    return { node, en, de, gap, change, flags };
   });
 }
 
 /** Rows a filter keeps. */
 export const filterRows = (rows: CoverageRow[], filter: CoverageFilter) => (filter === 'all' ? rows : rows.filter((r) => r.flags.has(filter)));
 
-/** The order a filter opens with: the largest combined gap first for unlinked articles, else by name. */
-export const defaultOrder = (filter: CoverageFilter): CoverageOrder => (filter === 'unlinked' ? { by: 'gap', dir: 'desc' } : { by: 'entity', dir: 'asc' });
+/** The order a filter opens with: the most unlinked articles or changes first, else by name. */
+export const defaultOrder = (filter: CoverageFilter): CoverageOrder => (filterShows(filter) === 'stats' ? { by: 'entity', dir: 'asc' } : { by: 'total', dir: 'desc' });
 
 /** How many rows each filter keeps, for the filter buttons. */
 export function filterCounts(rows: CoverageRow[]): Record<CoverageFilter, number> {
@@ -102,16 +111,27 @@ export function filterCounts(rows: CoverageRow[]): Record<CoverageFilter, number
 /** A blog column's order: status, then articles in the subtree, then direct articles; a missing blog last. */
 const statsOrder = (s: SiteStats | null) => (s ? STATUS_RANK[s.status] * 1e6 + s.subtree * 1e3 + s.posts : -1);
 
+/** How much changed on one blog: each article added, removed or relinked, and a new status. */
+const sideChanges = (r: CoverageRow, side: Side) => {
+  const c = r.change?.[SIDES[side].site];
+  return c ? c.added + c.removed + c.links + (c.status ? 1 : 0) : 0;
+};
+const totalChanges = (r: CoverageRow) => sideChanges(r, 'en') + sideChanges(r, 'de') + (r.change?.parents ? 1 : 0) + (r.change?.isNew ? 1 : 0);
+
 /**
  * Rows sorted by entity name (in `lang`) or a blog's coverage. Ascending puts the weakest
- * coverage first, the rows an editor reviews; ties fall back to the name. With `byGap` the blog
- * columns sort by their unlinked articles instead, as the list then shows those.
+ * coverage first, the rows an editor reviews; ties fall back to the name. The blog columns sort by
+ * what they show: coverage, unlinked articles or changes.
  */
-export function sortRows(rows: CoverageRow[], by: CoverageSort, dir: 'asc' | 'desc', lang: 'en' | 'de', byGap = false): CoverageRow[] {
+export function sortRows(rows: CoverageRow[], by: CoverageSort, dir: 'asc' | 'desc', lang: 'en' | 'de', shows: CoverageShows = 'stats'): CoverageRow[] {
   const name = (r: CoverageRow) => r.node.label[lang] || r.node.label.en || r.node.key;
   const byName = (a: CoverageRow, b: CoverageRow) => name(a).localeCompare(name(b), lang);
   const sign = dir === 'asc' ? 1 : -1;
-  const value = (r: CoverageRow, col: Side | 'gap') => (col === 'gap' ? r.gap.en + r.gap.de : byGap ? r.gap[col] : statsOrder(r[col]));
+  const value = (r: CoverageRow, col: Side | 'total') => {
+    if (shows === 'change') return col === 'total' ? totalChanges(r) : sideChanges(r, col);
+    if (col === 'total') return r.gap.en + r.gap.de;
+    return shows === 'gap' ? r.gap[col] : statsOrder(r[col]);
+  };
   const cmp =
     by === 'entity'
       ? (a: CoverageRow, b: CoverageRow) => sign * byName(a, b)

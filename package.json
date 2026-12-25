@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/build-guide.mjs",
+    "build": "tsc -b && vite build && node scripts/build-guide.mjs && node scripts/build-changes.mjs",
+    "build:changes": "node scripts/build-changes.mjs",
     "build:guide": "node scripts/build-guide.mjs",
     "check:snapshot": "node scripts/check-snapshot.mjs",
     "okf:discovery": "node scripts/okf-discovery.mjs",

@@ -582,6 +582,8 @@ a.ext:hover { text-decoration: underline; }
   font: inherit; font-family: var(--mono); font-size: var(--fs-label); padding: 3px 8px; border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.18); background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap;
 }
+/* The changed filter names a date per blog when they differ: longer than a phone is wide. */
+.cov-filters button.dated { white-space: normal; text-align: left; }
 .cov-filters button b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .cov-filters button.on { border-color: var(--orange); color: var(--ink); }
 /* The list keeps its header and a few rows; where the card is shorter than that, the card scrolls (#229). */
@@ -607,12 +609,20 @@ a.ext:hover { text-decoration: underline; }
 /* A count that opens its articles (#230): underlined, as it is the one number here that acts. */
 .cov-gap { background: none; border: 0; padding: 5px 0; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
 .cov-gap:hover { color: var(--orange-ink); }
+/* Changes since an earlier snapshot (#231): a cell wraps between its phrases, on a wide card never inside one. */
+.cov-cell.cov-change { white-space: normal; }
+.cov-part { white-space: nowrap; }
+.cov-tag { display: inline-block; margin: 0 6px 5px 2px; font-family: var(--mono); font-size: var(--fs-label); color: var(--muted); }
+.cov-states { flex: none; list-style: none; margin: 8px 0 0; padding: 0; font-family: var(--mono); font-size: var(--fs-meta); color: var(--text); }
+.cov-states b { color: var(--ink); font-weight: 600; }
+.cov-removed { margin: 8px 2px; font-size: var(--fs-meta); color: var(--text); }
 .unlinked { margin-top: 12px; }
 .cov-n { margin-left: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* On a phone the Coverage card takes half the screen: a list needs rows, the globe keeps the top half. */
 @media (max-width: 767px), (orientation: landscape) and (max-height: 520px) {
   .hud-cards > .coverage { display: flex; flex-direction: column; }
   .hud-cards > .coverage .note { display: none; }
+  .cov-part { white-space: normal; } /* three columns in 320px: a phrase may break too */
 }
 @media (max-width: 767px) and (orientation: portrait) {
   .hud-cards:has(> .coverage), .hud-cards > .coverage { max-height: 50vh; }

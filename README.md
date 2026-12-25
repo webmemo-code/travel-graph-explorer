@@ -154,7 +154,12 @@ incomplete, confirmed and failed counts, and the last complete date.
 `?coverage=unlinked` lists entities by their articles without a linked
 counterpart on the other blog. Each count opens those articles, also when the
 globe shows the other blog; `?select=<entity>&unlinked=en|de|both` shares that
-list.
+list. `?coverage=changed` lists entities whose articles, status, parents or
+translation links changed since each blog's newest complete snapshot that is at
+least 30 days old. `pnpm build` works this out from Git history and writes
+`dist/changes.json`, so the dev server has no comparison. While the history is
+young, `pnpm build:changes --days 4` followed by `pnpm preview` shows one over a
+shorter window. Complete snapshots start on 20 December 2026.
 
 `pnpm okf:discovery` walks both OKF bundles for a fixed bilingual question
 set (`--set hard`: place aliases and season) and writes a dated result to

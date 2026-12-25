@@ -19,10 +19,10 @@
 // a missing baseline or unreadable Git history fails unless --no-baseline is given.
 // Exit 1 with every problem listed; exit 0 with the per-blog post counts.
 
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { committedSnapshots, gitIn, isShallow } from './guide/history.mjs';
 import { REQUIRED_SITES, completenessLosses, lastCompleteBySite, validateRemovals, validateSnapshot } from './guide/lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,24 +39,16 @@ const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const graph = read(graphPath);
 const headings = read(headingsPath);
 
-const git = (...a) => execFileSync('git', ['-C', baselineDir, ...a], { encoding: 'utf8', maxBuffer: 2 ** 28, stdio: 'pipe' });
-/** The committed snapshots of the baseline directory, newest first, each read only when reached. */
-function* committedSnapshots() {
-  for (const commit of git('log', '--format=%H', '--', 'graph.json', 'headings.json').split('\n').filter(Boolean)) {
-    yield { commit, graph: JSON.parse(git('show', `${commit}:./graph.json`)) };
-  }
-}
-
 /** Losses since each blog's last complete snapshot, and a note naming what was compared. */
 function lossesSinceComplete(next, removals) {
-  const complete = lastCompleteBySite(committedSnapshots());
+  const complete = lastCompleteBySite(committedSnapshots(baselineDir));
   const missing = REQUIRED_SITES.filter((s) => !complete.has(s));
   // A shallow clone may simply lack the commit, so "none found" proves nothing there.
-  if (missing.length && git('rev-parse', '--is-shallow-repository').trim() === 'true')
+  if (missing.length && isShallow(baselineDir))
     throw new Error(`no complete snapshot for ${missing.join(', ')} in a shallow clone; fetch the full history`);
   const found = [];
   for (const [site, { commit, graph: g }] of complete) {
-    const base = { graph: g, headings: JSON.parse(git('show', `${commit}:./headings.json`)) };
+    const base = { graph: g, headings: JSON.parse(gitIn(baselineDir, 'show', `${commit}:./headings.json`)) };
     const since = `since the last complete check, ${g.sites.find((s) => s.key === site).okf_coverage.as_of} (${commit.slice(0, 7)})`;
     found.push(...completenessLosses(base, next, removals, undefined, [site]).map((e) => `${e} [${since}]`));
   }

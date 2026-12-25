@@ -1,6 +1,7 @@
 import { useMemo, useRef, type KeyboardEvent } from 'react';
-import { COVERAGE_FILTERS, SIDES, STATUS_MARK, coverageRows, filterCounts, filterRows, sortRows, type CoverageFilter, type CoverageOrder, type CoverageRow, type CoverageSort, type GapScope, type Side } from '../data/coverage';
-import type { Graph, SiteMode, SiteStats } from '../data/types';
+import { COVERAGE_FILTERS, SIDES, STATUS_MARK, coverageRows, filterCounts, filterRows, filterShows, sortRows, type CoverageFilter, type CoverageOrder, type CoverageRow, type CoverageSort, type GapScope, type Side } from '../data/coverage';
+import type { Changes, Graph, SiteMode, SiteStats } from '../data/types';
+import { changeParts, changeStates, changesLabel, unchangedText } from './changeText';
 import { HEALTH_MARK, healthRows } from './snapshotHealth';
 import { PanelHead } from './PanelHead';
 
@@ -31,6 +32,39 @@ function GapCell({ row, side, name, onPick }: { row: CoverageRow; side: Side; na
         {text}
       </button>
     </td>
+  );
+}
+
+/** One blog's changes to the entity since its baseline (#231), one phrase per line where the column is narrow. */
+function ChangeCell({ row, side, changes }: { row: CoverageRow; side: Side; changes: Changes | null | undefined }) {
+  const c = row.change?.[SIDES[side].site];
+  if (!c) return <td className="cov-cell cov-change none">{unchangedText(changes, side)}</td>;
+  return (
+    <td className="cov-cell cov-change">
+      {changeParts(c).map((part, i) => (
+        <span key={part}>
+          {i > 0 && ' · '}
+          <span className="cov-part">{part}</span>
+        </span>
+      ))}
+    </td>
+  );
+}
+
+/** What each comparison could tell. Always shown with the filter, also on a phone, where notes are hidden. */
+function ChangeStates({ changes }: { changes: Changes | null | undefined }) {
+  return (
+    <ul className="cov-states" role="status">
+      {changes === undefined ? (
+        <li>Loading the comparison…</li>
+      ) : (
+        changeStates(changes).map((s) => (
+          <li key={s.name}>
+            <b>{s.name}</b> {s.text}
+          </li>
+        ))
+      )}
+    </ul>
   );
 }
 
@@ -68,14 +102,23 @@ const COLUMNS: { key: CoverageSort; label: string; gap: string }[] = [
   { key: 'de', label: 'DE', gap: 'DE, no EN link' },
 ];
 
+const NOTES = {
+  stats: 'Differences are review candidates, not errors. Articles: on the entity / with its sub-entities. Photo location counts can’t say why a single article has none.',
+  gap: 'Articles on the entity itself without a link to the other blog. They are review candidates, not errors, and one article counts under each of its entities.',
+  change: 'Two snapshots compared, so an edit undone in between doesn’t show. Articles are those on the entity itself, and one article counts under each of its entities.',
+};
+
 /**
  * The Coverage list (#192): every entity with its Travelmemo and Reisememo standing side by
  * side, filterable and sortable. Picking a row selects the entity on the globe, which flies
  * there and opens the details panel. Arrow keys move between rows; Enter picks. With the unlinked
- * filter each blog's count opens that blog's unlinked articles, the entity name both lists.
+ * filter each blog's count opens that blog's unlinked articles, the entity name both lists. The changed
+ * filter shows what each blog gained and lost since an earlier snapshot.
  */
-export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, onSort: setSort, selected, onPick, onClose }: {
+export function CoveragePanel({ graph, changes, compact, mode, filter, onFilter, sort, onSort: setSort, selected, onPick, onClose }: {
   graph: Graph;
+  /** What changed since an earlier snapshot (#231): undefined while loading, null when unavailable. */
+  changes: Changes | null | undefined;
   /** A phone, in either orientation. */
   compact: boolean;
   mode: SiteMode;
@@ -90,14 +133,17 @@ export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, on
   onClose: () => void;
 }) {
   const lang = mode === 'reisememo' ? 'de' : 'en';
-  const gaps = filter === 'unlinked';
-  const all = useMemo(() => coverageRows(graph), [graph]);
+  const shows = filterShows(filter);
+  const gaps = shows === 'gap';
+  const all = useMemo(() => coverageRows(graph, changes), [graph, changes]);
   const counts = useMemo(() => filterCounts(all), [all]);
-  const rows = useMemo(() => sortRows(filterRows(all, filter), sort.by, sort.dir, lang, gaps), [all, filter, sort, lang, gaps]);
+  const rows = useMemo(() => sortRows(filterRows(all, filter), sort.by, sort.dir, lang, shows), [all, filter, sort, lang, shows]);
+  // Without any baseline a 0 would read as "nothing changed".
+  const comparable = !!changes && [...Object.values(changes.sites), changes.shared].some((s) => s.state === 'ok');
   const body = useRef<HTMLTableSectionElement>(null);
 
   const onSort = (by: CoverageSort) => {
-    const first = gaps && by !== 'entity' ? 'desc' : 'asc'; // the largest gap is what an editor looks for
+    const first = shows !== 'stats' && by !== 'entity' ? 'desc' : 'asc'; // the largest gap or change is what an editor looks for
     setSort({ by, dir: sort.by !== by ? first : sort.dir === 'asc' ? 'desc' : 'asc' });
   };
   const onKey = (e: KeyboardEvent<HTMLTableSectionElement>) => {
@@ -126,16 +172,13 @@ export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, on
       <SnapshotHealth graph={graph} compact={compact} />
       <div className="cov-filters" role="group" aria-label="Filter">
         {COVERAGE_FILTERS.map((f) => (
-          <button key={f.key} className={filter === f.key ? 'on' : ''} aria-pressed={filter === f.key} title={f.title} onClick={() => onFilter(f.key)}>
-            {f.label} <b>{counts[f.key]}</b>
+          <button key={f.key} className={`${filter === f.key ? 'on' : ''}${f.key === 'changed' ? ' dated' : ''}`} aria-pressed={filter === f.key} title={f.title} onClick={() => onFilter(f.key)}>
+            {f.key === 'changed' ? changesLabel(changes) : f.label} <b>{f.key === 'changed' && !comparable ? '–' : counts[f.key]}</b>
           </button>
         ))}
       </div>
-      <p className="note">
-        {gaps
-          ? 'Articles on the entity itself without a link to the other blog. They are review candidates, not errors, and one article counts under each of its entities.'
-          : 'Differences are review candidates, not errors. Articles: on the entity / with its sub-entities. Photo location counts can’t say why a single article has none.'}
-      </p>
+      {shows === 'change' && <ChangeStates changes={changes} />}
+      <p className="note">{NOTES[shows]}</p>
       <div className="cov-scroll">
         <table className="cov-table">
           <thead>
@@ -155,9 +198,13 @@ export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, on
               <tr key={r.node.key} data-cov={r.node.key} aria-current={r.node.key === selected || undefined}>
                 <th scope="row">
                   <button onClick={() => onPick(r.node.key, gaps ? 'both' : undefined)}>{r.node.label[lang] || r.node.label.en}</button>
+                  {shows === 'change' && r.change?.isNew && <span className="cov-tag"> new</span>}
+                  {shows === 'change' && r.change?.parents && <span className="cov-tag"> parent changed</span>}
                 </th>
                 {(['en', 'de'] as const).map((side) =>
-                  gaps ? (
+                  shows === 'change' ? (
+                    <ChangeCell key={side} row={r} side={side} changes={changes} />
+                  ) : gaps ? (
                     <GapCell key={side} row={r} side={side} name={r.node.label[lang] || r.node.label.en} onPick={() => onPick(r.node.key, side)} />
                   ) : (
                     <Cell key={side} s={r[side]} />
@@ -167,7 +214,10 @@ export function CoveragePanel({ graph, compact, mode, filter, onFilter, sort, on
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && <p className="note">No entity matches this filter.</p>}
+        {rows.length === 0 && shows !== 'change' && <p className="note">No entity matches this filter.</p>}
+        {shows === 'change' && !!changes?.removed.length && (
+          <p className="cov-removed">No longer in the ontology: {changes.removed.map((r) => r.label[lang] || r.label.en).join(', ')}</p>
+        )}
       </div>
     </section>
   );
