@@ -176,6 +176,8 @@ export function CoveragePanel({ graph, changes, compact, mode, filter, onFilter,
         ))}
       </div>
       {shows === 'change' && <ChangeStates changes={changes} />}
+      {/* Not a note: those are hidden on a phone, and "18/64" reads as 18 of 64 checked without it (Astra on #242). */}
+      {shows === 'stats' && <p className="cov-key">Articles · direct / including sub-entities</p>}
       {NOTES[shows] && <p className="note">{NOTES[shows]}</p>}
       <div className="cov-scroll">
         <table className="cov-table">
