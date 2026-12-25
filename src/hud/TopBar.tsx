@@ -55,7 +55,7 @@ function Brand() {
         <i />
       </span>
       <span className="brand-words">
-        <span className="t">Travel</span> Ontology
+        <span className="t">Travel</span> Graph Explorer
       </span>
     </div>
   );
