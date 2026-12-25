@@ -1,6 +1,6 @@
 import { useId, useState, type Ref } from 'react';
 import { PanelHead } from './PanelHead';
-import { ESTIMATE_SCOPE, SERVED_GROUPS, servedText, type Served, type ShareEstimate } from './derive';
+import { ESTIMATE_SCOPE, REFERRAL_SCOPE, SERVED_GROUPS, servedText, type Served, type ShareEstimate } from './derive';
 import { AGENT_ROWS } from '../data/live';
 import { useBump } from './useBump';
 
@@ -31,12 +31,16 @@ const COUNTED: [string, string][] = [
   ['30-day estimate', ESTIMATE_SCOPE],
 ];
 
+/** Explained only while the line shows (#240). */
+const REFERRALS_COUNTED: [string, string] = ['30-day AI referrals', REFERRAL_SCOPE];
+
 /**
  * What was served in the window, page views apart from bot fetches (#192): a strip on
  * desktop, a list card on phones. `share` is the 30-day estimate from system.json (#122),
  * set apart under a divider with its own heading so it is not read as part of the live counts.
+ * `referrals` (#240) is the split of article requests that came from AI answers, on a line below it.
  */
-export function ServedStrip({ served, share, list, ref, scope }: { served: Served; share?: ShareEstimate | null; list?: boolean; ref?: Ref<HTMLElement>; scope?: string }) {
+export function ServedStrip({ served, share, referrals, list, ref, scope }: { served: Served; share?: ShareEstimate | null; referrals?: ShareEstimate | null; list?: boolean; ref?: Ref<HTMLElement>; scope?: string }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const groups = SERVED_GROUPS.map((g) => (
@@ -54,7 +58,7 @@ export function ServedStrip({ served, share, list, ref, scope }: { served: Serve
   );
   const counted = (
     <dl id={id} className="counted" hidden={!open}>
-      {COUNTED.map(([t, d]) => (
+      {(referrals ? [...COUNTED, REFERRALS_COUNTED] : COUNTED).map(([t, d]) => (
         <div key={t}>
           <dt>{t}</dt>
           <dd>{d}</dd>
@@ -67,12 +71,18 @@ export function ServedStrip({ served, share, list, ref, scope }: { served: Serve
       <b>{share.head}</b> · both blogs · images excluded: {share.parts}
     </p>
   );
+  const referred = referrals && (
+    <p className="note share">
+      <b>{referrals.head}</b> · both blogs · article requests: {referrals.parts}
+    </p>
+  );
   return (
     <section ref={ref} className={list ? 'hud panel served-list' : 'hud served'} aria-label="Served, last 30 minutes">
       <PanelHead tone="orange" label={SERVED_TITLE} right={toggle} />
       <div className="served-pairs">{groups}</div>
       {counted}
       {estimate}
+      {referred}
     </section>
   );
 }

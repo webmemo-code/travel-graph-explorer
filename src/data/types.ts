@@ -114,4 +114,10 @@ export interface SystemNumbers {
    * Absent in older files and on an empty window.
    */
   retrieval_share?: Record<string, number>;
+  /**
+   * Each assistant's share of observed AI-referred article requests on covered days, both blogs
+   * pooled, whole percents (0.5 = below 1%), largest first, `others` last (entity-map#572).
+   * Absent until enough days and requests were counted.
+   */
+  ai_referral_share?: Record<string, number>;
 }

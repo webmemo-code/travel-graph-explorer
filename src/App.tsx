@@ -15,7 +15,7 @@ import { ReadersPanel, ReadersStrip, ReadingPanel } from './hud/ReadersPanel';
 import { ServedStrip } from './hud/ServedStrip';
 import { CardDots } from './hud/CardDots';
 import { TopBar } from './hud/TopBar';
-import { ARRIVE_MS, NONE, SPARK_BARS, byFirstSeen, cuedArrivals, observeArrivals, type FeedBaseline, demoHistory, liveStats, observeReaders, readerIds, readerPlace, readerRowId, sampleOf, shareEstimate, shareOf, type FirstSeen, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
+import { ARRIVE_MS, NONE, SPARK_BARS, byFirstSeen, cuedArrivals, observeArrivals, type FeedBaseline, demoHistory, liveStats, observeReaders, readerIds, readerPlace, readerRowId, sampleOf, referralShares, shareEstimate, shareOf, type FirstSeen, type IsArticle, type ReadingRow, type Sample } from './hud/derive';
 import { useMedia } from './hud/useMedia';
 import { SwissLensPanel } from './hud/SwissLensPanel';
 import { SWISS_LEAVING, destinationResolver, swissLens, swissStatus } from './hud/swissLens';
@@ -880,6 +880,7 @@ function Viewer({ graph }: { graph: Graph }) {
   const readingRows = useMemo(() => byFirstSeen(reading.readers, firstSeen), [reading.readers, firstSeen]);
   const readingPanel = <ReadingPanel rows={readingRows} pageViews={stats.total} onPick={pickHit} active={followed} follow={follow} hold={hold} onFollow={toggleFollow} fresh={cued} />;
   const retrievalShare = shareEstimate(graph.system);
+  const referrals = referralShares(graph.system);
   const agentsPanel = <AgentsPanel rows={reading.bots} count={stats.bots} onPick={pickHit} active={followed} fresh={cued} scope={mode} />;
 
   const coverageEl = coverage !== null && (
@@ -1042,7 +1043,7 @@ function Viewer({ graph }: { graph: Graph }) {
           </div>
           {servedShown && (
             <div className="served-wrap">
-              <ServedStrip scope={mode} ref={servedRef} served={stats.served} share={retrievalShare} />
+              <ServedStrip scope={mode} ref={servedRef} served={stats.served} share={retrievalShare} referrals={referrals} />
             </div>
           )}
         </>
@@ -1055,7 +1056,7 @@ function Viewer({ graph }: { graph: Graph }) {
           {coverageShown && coverageEl}
           {showLive && readingPanel}
           {showLive && agentsPanel}
-          {showLive && <ServedStrip scope={mode} served={stats.served} share={retrievalShare} list />}
+          {showLive && <ServedStrip scope={mode} served={stats.served} share={retrievalShare} referrals={referrals} list />}
           {legendEl}
         </div>
       )}

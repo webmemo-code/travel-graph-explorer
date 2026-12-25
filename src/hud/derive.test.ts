@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { READING_MAX, breakdownLine, cuedArrivals, observeArrivals, type FeedBaseline, liveStats, readerPlace, NBSP, agentsCount, agentsNote, readingNote, routeLabel, SERVED_GROUPS, servedText, shareEstimate, TIER_LABELS, type IsArticle } from './derive';
+import { READING_MAX, breakdownLine, cuedArrivals, observeArrivals, type FeedBaseline, liveStats, readerPlace, NBSP, agentsCount, agentsNote, readingNote, routeLabel, SERVED_GROUPS, servedText, referralShares, shareEstimate, TIER_LABELS, type IsArticle } from './derive';
 import type { LiveBySite, LiveSnapshot } from '../data/live';
 import { bumpStep } from './useBump';
 
@@ -187,6 +187,25 @@ describe('30-day estimate (#122, #192)', () => {
     expect(shareEstimate(null)).toBeNull();
     expect(shareEstimate(undefined)).toBeNull();
     expect(shareEstimate({ window_days: 30, retrieval_share: {} })).toBeNull();
+  });
+});
+
+describe('referralShares (#240)', () => {
+  const system = { as_of: '2027-01-06', window_days: 30 };
+  it('names the assistants in the exporter’s order and heads the line with its window', () => {
+    expect(referralShares({ ...system, ai_referral_share: { chatgpt: 82, perplexity: 11, 'copy.ai': 0.5, others: 7 } })).toEqual({
+      head: '30-day AI referrals · through Jan 6',
+      parts: `ChatGPT${NBSP}82% · Perplexity${NBSP}11% · copy.ai${NBSP}<1% · Others${NBSP}7%`,
+    });
+  });
+  it('drops a missing window or date, not the line', () => {
+    expect(referralShares({ ai_referral_share: { gemini: 100 } })).toEqual({ head: 'AI referrals', parts: `Gemini${NBSP}100%` });
+  });
+  it('hides until the exporter publishes the field', () => {
+    expect(referralShares(system)).toBeNull();
+    expect(referralShares({ ...system, ai_referral_share: {} })).toBeNull();
+    expect(referralShares(null)).toBeNull();
+    expect(referralShares(undefined)).toBeNull();
   });
 });
 
