@@ -3,7 +3,7 @@ import type { Feature, GeoJsonProperties, MultiLineString, Polygon, Position } f
 import { mesh } from 'topojson-client';
 import world from 'world-atlas/countries-50m.json';
 import graphText from '../../public/graph.json?raw';
-import { UNTAGGED_ISLANDS, articleSpot, articleSpots, mainCoast } from './atlas';
+import { NAMED_ISLANDS, articleSpot, articleSpots, mainCoast } from './atlas';
 import type { Graph } from './types';
 
 // A 10 x 10 degree square country; d3-geo wants exterior rings clockwise.
@@ -59,7 +59,7 @@ describe('mainCoast (#236)', () => {
     }
   });
 
-  it.each(Object.entries(UNTAGGED_ISLANDS))('finds the named island %s on the map', (_, spot) => {
+  it.each(Object.entries(NAMED_ISLANDS))('finds the named island %s on the map', (_, spot) => {
     expect(mainCoast(all, [spot]).coordinates).toHaveLength(bare.length + 1);
   });
 

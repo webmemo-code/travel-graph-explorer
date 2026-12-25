@@ -39,18 +39,21 @@ export function articleSpot(country: Feature<Geometry, GeoJsonProperties>, geo?:
   return [lat, lon];
 }
 
-/** Islands below this area (km²) are left out of the contours, unless an article is set on them. */
+/** Islands below this area (km²) are left out of the contours, unless an article is set on them or NAMED_ISLANDS lists them. */
 export const MIN_ISLAND_KM2 = 50000;
 const EARTH_R_KM = 6371;
 /** Coast points closer than this to the last one kept (degrees) are skipped: a rough shape to recognise, not a map. */
 export const COAST_STEP_DEG = 1;
 
 /**
- * Islands with articles that are tagged only with their country, as [lat, lon] inside each. The
- * others (Mallorca, Sardinia, Madeira, ...) are found by their place tag or photo GPS.
+ * Islands kept by name, as [lat, lon] inside each: those whose articles are tagged only with the
+ * country, plus Corsica and Crete, which have no article but belong to the picture. The others
+ * (Mallorca, Sardinia, Madeira, ...) are found by their articles' place tag or photo GPS.
  */
-export const UNTAGGED_ISLANDS: Record<string, [number, number]> = {
+export const NAMED_ISLANDS: Record<string, [number, number]> = {
   sicily: [37.5, 14.2],
+  corsica: [42.2, 9.1],
+  crete: [35.2, 24.9],
   tenerife: [28.27, -16.6],
   lanzarote: [29.03, -13.65],
   santorini: [36.4, 25.44],
@@ -67,13 +70,13 @@ export const UNTAGGED_ISLANDS: Record<string, [number, number]> = {
   kangaroo: [-35.8, 137.2],
 };
 
-/** Where the articles are set, as [lat, lon]: their tagged places, their photo GPS and UNTAGGED_ISLANDS. */
+/** Where the articles are set, as [lat, lon]: their tagged places, their photo GPS and NAMED_ISLANDS. */
 export function articleSpots(graph: Pick<Graph, 'nodes' | 'posts'>): [number, number][] {
   const places = new Map(graph.nodes.flatMap((n) => (n.class === 'places' && n.geo ? [[n.key, n.geo] as const] : [])));
   const spots = new Map<string, [number, number]>();
   for (const p of graph.posts)
     for (const geo of [p.geo, ...p.entities.map((k) => places.get(k))]) if (geo) spots.set(`${geo.lat},${geo.lon}`, [geo.lat, geo.lon]);
-  return [...spots.values(), ...Object.values(UNTAGGED_ISLANDS)];
+  return [...spots.values(), ...Object.values(NAMED_ISLANDS)];
 }
 
 /**
