@@ -630,6 +630,7 @@ a.ext:hover { text-decoration: underline; }
 }
 @media (max-width: 767px) and (orientation: portrait) {
   .hud-cards:has(> .coverage), .hud-cards > .coverage { max-height: 50vh; }
+  .cov-n { display: block; margin-left: 0; } /* under the status: side by side, the DE counts were cut off */
 }
 .topbar .tb-row .coverage-btn { flex: none; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: var(--fs-meta); }
 .topbar .tb-row .coverage-btn.on { border-color: var(--orange); color: var(--orange-ink); }
