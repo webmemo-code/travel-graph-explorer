@@ -181,7 +181,7 @@ const assistantName = (key: string) => ASSISTANT_NAMES[key] ?? (key.includes('.'
 
 /** What the AI referral line counts (#240). Requests, not people. */
 export const REFERRAL_SCOPE =
-  'Article requests that arrived with an AI assistant’s link tag or referrer, on days with enough log coverage. Reloads count too, so these are requests, not people, and clicks that carry neither mark are missing. Assistants with few requests are grouped under Others.';
+  'Article requests that arrived with an AI assistant’s link tag or referrer, on days with enough log coverage. These are requests, not people: reloads and browser prefetches can count. Clicks without a recognized link tag or referrer are missed. Assistants with few requests are grouped under Others.';
 
 /**
  * Each assistant's share of observed AI-referred article requests (#240, entity-map#572), in the

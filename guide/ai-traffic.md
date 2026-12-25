@@ -41,8 +41,8 @@ Reisememo log sources cover, only one is used, so no fetch is counted twice.
 A request for an article counts as AI-referred when it carries an assistant's
 link tag (`utm_source`) or referrer. It is counted in the logs, so it does not
 depend on analytics consent, and only on days with enough log coverage.
-These are requests, not people: a reload counts again, and a click that carries
-neither mark is missed.
+These are requests, not people: reloads and browser prefetches can count.
+Clicks without a recognized link tag or referrer are missed.
 
 The Explorer shows each assistant's share, both blogs together, once each blog
 has two thirds of the window covered and enough requests were counted.
