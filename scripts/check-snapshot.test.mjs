@@ -53,7 +53,8 @@ describe('check-snapshot CLI', () => {
 });
 
 // Ten more Reisememo links gone each night, every night within the limit of 13 (#192).
-describe('losses that add up over incomplete nights', () => {
+// Many Git commits and Node starts per test, which can pass the default five seconds on Windows.
+describe('losses that add up over incomplete nights', { timeout: 30_000 }, () => {
   let repo;
   let staged;
   const read = (f) => JSON.parse(readFileSync(join(pub, f), 'utf8'));

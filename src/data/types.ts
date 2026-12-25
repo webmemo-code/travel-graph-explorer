@@ -115,3 +115,40 @@ export interface SystemNumbers {
    */
   retrieval_share?: Record<string, number>;
 }
+
+/** One comparison in changes.json: done, too little history yet, or not possible in this build. */
+export type ChangeState =
+  | { state: 'ok'; since: string }
+  /** `available`: the first date with enough history; null while no complete snapshot exists. */
+  | { state: 'short'; available: string | null }
+  | { state: 'unavailable' };
+
+/** One blog's changes to an entity since its baseline (#231). */
+export interface SiteChange {
+  added: number;
+  removed: number;
+  /** Articles the entity had at both dates whose translation link changed. */
+  links: number;
+  /** [from, to]; null where the blog had, or has, no entry for the entity: not an orphan. */
+  status?: [Status | null, Status | null];
+}
+
+export type EntityChange = Partial<Record<SiteKey, SiteChange>> & {
+  /** Not in the ontology at the shared baseline. */
+  isNew?: true;
+  /** Under other parents than at the shared baseline. */
+  parents?: true;
+};
+
+/** changes.json ("ontology-cube/changes@1"), written by scripts/build-changes.mjs. */
+export interface Changes {
+  schema: string;
+  days: number;
+  sites: Record<SiteKey, ChangeState>;
+  /** The comparison of what both blogs share: the entities themselves and their parents. */
+  shared: ChangeState;
+  /** Only entities that changed. */
+  entities: Record<string, EntityChange>;
+  /** Entities no longer in the ontology. */
+  removed: { key: string; label: { en: string; de: string } }[];
+}
