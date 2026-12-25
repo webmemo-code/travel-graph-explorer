@@ -36,6 +36,18 @@ The travel blogs' crawler counts come from the edge and server logs, loaded
 nightly into BigQuery, so they count article pages as well. On a day that both
 Reisememo log sources cover, only one is used, so no fetch is counted twice.
 
+## Requests that arrive from AI answers
+
+A request for an article counts as AI-referred when it carries an assistant's
+link tag (`utm_source`) or referrer. It is counted in the logs, so it does not
+depend on analytics consent, and only on days with enough log coverage.
+These are requests, not people: reloads and browser prefetches can count.
+Clicks without a recognized link tag or referrer are missed.
+
+The Explorer shows each assistant's share, both blogs together, once each blog
+has two thirds of the window covered and enough requests were counted.
+Assistants with only a few requests are grouped under "Others".
+
 ## Rules for publishing figures
 
 - **Relative figures only on public views.** The Explorer, this guide and any
@@ -49,5 +61,7 @@ Reisememo log sources cover, only one is used, so no fetch is counted twice.
 
 An entity's cylinder height is how often AI agents fetched it in the last 30
 days, relative to the rest of its class. In live mode, AI agents appear as
-satellites coloured by purpose, and readers glow at their city. See
+satellites coloured by purpose, and readers glow at their city. Under Served,
+one 30-day line shows what AI crawlers fetched, and a second one, when there is
+enough data, which assistants sent article requests. See
 [Using the Explorer](explorer.md).

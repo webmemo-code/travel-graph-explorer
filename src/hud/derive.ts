@@ -159,13 +159,41 @@ export type ShareEstimate = { head: string; parts: string };
 export function shareEstimate(system?: { as_of?: string; window_days?: number; retrieval_share?: Record<string, number> } | null): ShareEstimate | null {
   const share = system?.retrieval_share;
   if (!share) return null;
-  const parts = SHARE_BUCKETS.filter(([k]) => typeof share[k] === 'number').map(
-    ([k, label]) => `${label.split(' ').join(NBSP)}${NBSP}${share[k] > 0 && share[k] < 1 ? '<1' : Math.round(share[k])}%`,
-  );
+  const parts = SHARE_BUCKETS.filter(([k]) => typeof share[k] === 'number').map(([k, label]) => sharePart(label, share[k]));
   if (parts.length === 0) return null;
-  const end = asOfDay(system?.as_of);
-  const head = [system?.window_days ? `${system.window_days}-day estimate` : 'Estimate', end && `through ${end}`].filter(Boolean).join(' · ');
-  return { head, parts: parts.join(' · ') };
+  return { head: shareHead(system?.window_days ? `${system.window_days}-day estimate` : 'Estimate', system?.as_of), parts: parts.join(' · ') };
+}
+
+/** "OKF 6%", kept on one line; the exporter's 0.5 marks a positive share below one percent. */
+const sharePart = (label: string, n: number) => `${label.split(' ').join(NBSP)}${NBSP}${n > 0 && n < 1 ? '<1' : Math.round(n)}%`;
+
+/** A share line's heading: what it is, and the day its window ends. */
+function shareHead(name: string, asOf?: string): string {
+  const end = asOfDay(asOf);
+  return end ? `${name} · through ${end}` : name;
+}
+
+/** Assistants whose exporter label is not just their name in lower case. */
+const ASSISTANT_NAMES: Record<string, string> = { chatgpt: 'ChatGPT', deepseek: 'DeepSeek', notebooklm: 'NotebookLM', meta: 'Meta AI', you: 'You.com' };
+
+/** "gemini" → "Gemini"; a label that is a host ("copy.ai") stays as it is. */
+const assistantName = (key: string) => ASSISTANT_NAMES[key] ?? (key.includes('.') ? key : key.charAt(0).toUpperCase() + key.slice(1));
+
+/** What the AI referral line counts (#240). Requests, not people. */
+export const REFERRAL_SCOPE =
+  'Article requests that arrived with an AI assistant’s link tag or referrer, on days with enough log coverage. These are requests, not people: reloads and browser prefetches can count. Clicks without a recognized link tag or referrer are missed. Assistants with few requests are grouped under Others.';
+
+/**
+ * Each assistant's share of observed AI-referred article requests (#240, entity-map#572), in the
+ * exporter's order: largest first, Others last. Null until the exporter publishes the field,
+ * which it does only once enough days and requests were counted.
+ */
+export function referralShares(system?: { as_of?: string; window_days?: number; ai_referral_share?: Record<string, number> } | null): ShareEstimate | null {
+  const parts = Object.entries(system?.ai_referral_share ?? {})
+    .filter(([, n]) => typeof n === 'number' && n > 0)
+    .map(([k, n]) => sharePart(assistantName(k), n));
+  if (parts.length === 0) return null;
+  return { head: shareHead(system?.window_days ? `${system.window_days}-day AI referrals` : 'AI referrals', system?.as_of), parts: parts.join(' · ') };
 }
 
 /** "Dec 3" from system.json's "2026-12-03"; empty when absent or not a date. */

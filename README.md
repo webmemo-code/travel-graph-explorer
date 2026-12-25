@@ -97,7 +97,9 @@ keep their places between polls.
   entity pages and EntityMap files apart; under
   it, a line from `system.json` gives the real 30-day split of AI-crawler
   requests across both blogs (cached pages included, images excluded), hidden
-  when the file lacks it. Each satellite and each row
+  when the file lacks it. A second line splits the article requests that came
+  from AI answers by assistant (`ai_referral_share`), once enough days and
+  requests were counted. Each satellite and each row
   in the AI agents panel carries the company's site icon
   (`node scripts/fetch-bot-icons.mjs` refreshes them), its purpose and route
   as one line after the name, and a jade EN or grey DE chip saying which blog

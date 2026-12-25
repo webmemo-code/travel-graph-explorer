@@ -171,6 +171,9 @@ button, input { font: inherit; color: inherit; }
 /* The 30-day breakdown is a different measure: its own line under a divider (#170). */
 .served .share { flex-basis: 100%; margin: 0; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); text-align: left; }
 .served-list .share { margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+/* A second 30-day line (#240) sits under the first, inside the same divider. */
+.served .share + .share, .served-list .share + .share { margin-top: 0; padding-top: 0; border-top: 0; }
+.served-list .share + .share { margin-top: 4px; }
 .served > .ph { flex: none; }
 .agents .note.sample { margin: -2px 0 6px; }
 .served-pairs { display: grid; gap: 4px; font-family: var(--mono); font-size: var(--fs-meta); }
