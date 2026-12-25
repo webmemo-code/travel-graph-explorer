@@ -103,7 +103,7 @@ const COLUMNS: { key: CoverageSort; label: string; gap: string }[] = [
 ];
 
 const NOTES = {
-  stats: 'Differences are review candidates, not errors. Articles: on the entity / with its sub-entities. Photo location counts can’t say why a single article has none.',
+  stats: null,
   gap: 'Articles on the entity itself without a link to the other blog. They are review candidates, not errors, and one article counts under each of its entities.',
   change: 'Two snapshots compared, so an edit undone in between doesn’t show. Articles are those on the entity itself, and one article counts under each of its entities.',
 };
@@ -176,7 +176,7 @@ export function CoveragePanel({ graph, changes, compact, mode, filter, onFilter,
         ))}
       </div>
       {shows === 'change' && <ChangeStates changes={changes} />}
-      <p className="note">{NOTES[shows]}</p>
+      {NOTES[shows] && <p className="note">{NOTES[shows]}</p>}
       <div className="cov-scroll">
         <table className="cov-table">
           <thead>
