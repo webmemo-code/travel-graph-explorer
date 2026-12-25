@@ -36,6 +36,7 @@ read them. Click any tile for a plain-language explanation.
 | Encoding | Meaning |
 |---|---|
 | Dotted land | True geography (Natural Earth); a selected country is outlined |
+| Soft grey coastline | A rough outline of continents and large islands, from outside only; it stays when an AI agent's light hides the dotted land |
 | Dot | One article at the place it is about (orange Travelmemo, grey Reisememo); brightness and size = relative search tier |
 | Two bars on a country | Articles per blog on a log scale: orange Travelmemo, grey Reisememo |
 

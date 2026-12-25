@@ -1,8 +1,8 @@
 // True country borders (Natural Earth via world-atlas, public domain), used as
 // a faint ghost layer under the cartogram so the distortion is visible.
 import { feature, mesh } from 'topojson-client';
-import { geoArea, geoCentroid, geoContains } from 'd3-geo';
-import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, MultiLineString } from 'geojson';
+import { geoArea, geoCentroid, geoContains, geoDistance } from 'd3-geo';
+import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, MultiLineString, Position } from 'geojson';
 import atlasUrl from 'world-atlas/countries-50m.json?url';
 import type { Graph } from './types';
 
@@ -20,7 +20,7 @@ export interface Atlas {
   byNode: Map<string, Feature<Geometry, { name: string }>>;
   /** Share of the world's land area, 0..1. */
   landShare: Map<string, number>;
-  /** Coastlines only (borders no other country shares), for continent contours. */
+  /** Coastlines only (borders no other country shares), without small islands, for continent contours. */
   coast: MultiLineString;
 }
 
@@ -37,6 +37,35 @@ export function articleSpot(country: Feature<Geometry, GeoJsonProperties>, geo?:
   if (geo && near(geo.lat, geo.lon)) return [geo.lat, geo.lon];
   const [lon, lat] = geoCentroid(country);
   return [lat, lon];
+}
+
+/** Islands below this area (km²) are left out of the contours: Ireland and Sri Lanka stay, Sicily and Taiwan do not. */
+export const MIN_ISLAND_KM2 = 50000;
+const EARTH_R_KM = 6371;
+/** Coast points closer than this to the last one kept (degrees) are skipped: a rough shape to recognise, not a map. */
+export const COAST_STEP_DEG = 1;
+
+/**
+ * The coastlines that outline continents and large islands. Every coastline is a closed ring, so
+ * its area decides. This also drops the map cuts, which are no coast: the 180° meridian through
+ * Fiji's small islands and the zero-area ring around the South Pole. What stays is thinned to
+ * COAST_STEP_DEG: a calmer line, and cheap to draw on phones.
+ */
+export function mainCoast(coast: MultiLineString): MultiLineString {
+  const km2 = (ring: Position[]) => {
+    const a = geoArea({ type: 'Polygon', coordinates: [ring] });
+    return Math.min(a, 4 * Math.PI - a) * EARTH_R_KM ** 2; // whichever way the ring winds
+  };
+  const step = (COAST_STEP_DEG * Math.PI) / 180;
+  const thin = (ring: Position[]) => {
+    let last = ring[0];
+    return ring.filter((p, i) => {
+      const keep = i === 0 || i === ring.length - 1 || geoDistance(last as [number, number], p as [number, number]) >= step;
+      if (keep) last = p;
+      return keep;
+    });
+  };
+  return { type: 'MultiLineString', coordinates: coast.coordinates.filter((ring) => km2(ring) >= MIN_ISLAND_KM2).map(thin) };
 }
 
 export async function loadAtlas(graph: Graph): Promise<Atlas> {
@@ -58,5 +87,5 @@ export async function loadAtlas(graph: Graph): Promise<Atlas> {
   }
   // Arcs used by one country only are coastlines: the continents' contour.
   const coast = mesh(topo, topo.objects.countries, (a: unknown, b: unknown) => a === b) as MultiLineString;
-  return { features: fc.features, byNode, landShare, coast };
+  return { features: fc.features, byNode, landShare, coast: mainCoast(coast) };
 }

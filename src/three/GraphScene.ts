@@ -10,6 +10,7 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { withDetailFade } from './detailFade';
 import { columnTime, pickCapped, withLightColumn } from './lightColumn';
 import { createBloomComposer, type BloomComposerResult } from './bloomComposer';
+import { buildCoastline, coastlineFade, type Coastline } from './coastline';
 import { clearAndDispose } from './disposeTree';
 import { SceneClock, easeFor, frameDue, hiddenShift, pixelRatioFor } from './renderPacing';
 import { Labels, screenRect, type Rect } from './label';
@@ -305,6 +306,7 @@ export class GraphScene {
   private nodes: Map<string, GraphNode>;
   private atlas: Atlas | null = null;
   private ghost = new THREE.Group();
+  private coastline: Coastline | null = null;
   private ghostFocus = new THREE.Group();
   private globeDetail = { value: 0 };
   /** The wheel's own detail: it fades with the globe's on the way out, then returns from afar (#88). */
@@ -1109,12 +1111,17 @@ export class GraphScene {
     this.photoSky.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2;
   }
 
-  /** Show the true borders as a ghost under the cartogram. */
+  /** The dotted land and the continents' contour, both on the true map. */
   setAtlas(atlas: Atlas) {
     this.atlas = atlas;
     clearAndDispose(this.ghost);
     this.articles.setAtlas(atlas);
-    // No border or coast lines: the dotted land draws the map; only a selection is outlined.
+    // Outside, a soft coastline keeps the continents readable when the agents' light hides the land dots (#236).
+    // No country borders: only a selection or a flash outlines one.
+    const coast: number[] = [];
+    borderSegments(atlas.coast, coast);
+    this.coastline = buildCoastline(coast, GHOST_R);
+    this.ghost.add(this.coastline);
     this.system.setLand(atlas.features);
     this.refreshGhostFocus();
     this.refreshLive(); // readers are placed by country, which needs the atlas
@@ -2629,6 +2636,7 @@ export class GraphScene {
       scaleBox(v, 1 + 0.12 * Math.sin(t * 4));
       v.mesh.rotation.y = v.outline.rotation.y = t * 0.8;
     }
+    if (this.coastline) coastlineFade(this.coastline, this.camera.position.length());
     this.drawFlashes(t);
     // Entities an agent is fetching: the outline breathes in the agent's colour.
     if (this.live.group.visible)
